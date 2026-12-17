@@ -432,7 +432,7 @@
     "tsup": "^8.5.1",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "unplugin-vue-components": "^32.1.0",
-    "vite": "^8.2.2",
+    "vite": "^8.4.4",
     "webpack": "^5.110.3"
   },
   "publishConfig": {
