@@ -102,8 +102,8 @@
     }
   },
   "devDependencies": {
-    "vite": "^8.2.2",
-    "webpack": "^5.110.3",
+    "vite": "^8.4.4",
+    "webpack": "^5.113.0",
     "rollup": "^4.63.1"
   },
   "publishConfig": {
