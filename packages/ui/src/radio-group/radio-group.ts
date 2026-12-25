@@ -1,5 +1,7 @@
 import { html, nothing, type PropertyValues } from "lit";
 import { customElement, property, queryAssignedElements, state } from "lit/decorators.js";
+import { classMap } from "lit/directives/class-map.js";
+import { styleMap } from "lit/directives/style-map.js";
 import { when } from "lit/directives/when.js";
 import { FormControlBase, type FormState } from "../internals/form/form-control-base.js";
 import { FieldValidationController } from "../internals/form/field-validation-controller.js";
@@ -11,29 +13,30 @@ import {
 import { unshadowFormControlFields } from "../internals/form/unshadow-fields.js";
 import { slotOrPropVisible } from "../internals/utils/slot.js";
 import { VuRadio } from "../radio/radio.js";
-import type { VuRadioColor, VuRadioSize, VuRadioTone, VuRadioVariant } from "../radio/radio.types.js";
+import type { VuRadioSize, VuRadioVariant } from "../radio/radio.types.js";
 import {
   radioGroupClaimAttribute,
   radioGroupClaimBooleanAttribute,
+  radioGroupForwardVariant,
   radioGroupReleaseAttribute,
   type RadioGroupAttrOwnership,
 } from "./internals/radio-group-attrs.js";
 import { radioGroupStyles } from "./radio-group.style.js";
-import type {
-  VuRadioGroupChangeDetail,
-  VuRadioGroupOrientation,
-  VuRadioGroupValidationErrorDetail,
-} from "./radio-group.types.js";
+import type { VuRadioGroupChangeDetail, VuRadioGroupOrientation } from "./radio-group.types.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
+import type { VuRadioGroupValidationErrorDetail } from "./radio-group.types.js";
 export type {
   VuRadioGroupChangeDetail,
   VuRadioGroupOrientation,
   VuRadioGroupValidationErrorDetail,
-} from "./radio-group.types.js";
+};
 
 const MEMBER_SELECTOR = "vu-radio";
-const FORWARDABLE = ["variant", "color", "tone", "size"] as const;
+const FORWARDABLE = ["size"] as const;
+
+/** Validator signature for `validations` (inherited from the form control base). */
+export type { VuFormValidation } from "../internals/form/form-control-base.js";
 
 /**
  * @element vu-radio-group
@@ -51,17 +54,16 @@ const FORWARDABLE = ["variant", "color", "tone", "size"] as const;
  * @slot - One or more `<vu-radio>` members (other nodes are ignored for forwarding).
  * @slot label - Rich field label; takes precedence over string `label` when assigned.
  * @slot hint - Optional helper copy (HTML); overrides string `hint` when assigned.
- * @slot error - Replaces default validation message list when assigned.
+ * @slot error - Replaces the default messages while a validation fails.
  * @slot legend - Rich legend inside the group; takes precedence over string `legend` when assigned.
  *
- * @property {VuRadioGroupOrientation} orientation - `horizontal` (default) wraps members; `vertical` stacks them.
+ * @property {VuRadioGroupOrientation} orientation - `vertical` (default) stacks members, as radio groups do (and like `vu-checkbox-group`); `horizontal` wraps them in a row.
+ * @property {number} columns - Lays members out in a grid of at most this many equal columns, with fewer when they would get narrower than `--radio-group-column-min`; a high number fits as many as there is room for. `0` follows `orientation`. Default: `0`.
+ * @property {VuRadioVariant} variant - `card` makes every member that omits its own `variant` a selectable card. Default: `"plain"`.
  * @property {string} legend - Plain-text in-group caption (muted vs string label); use slot="legend" for markup.
  * @property {string} label - Plain-text field label above the group; use slot="label" for markup.
  * @property {string} hint - Plain-text helper under the group; use `slot="hint"` for markup.
  * @property {string} ariaLabel - Accessible name when there is no visible label or legend.
- * @property {VuRadioVariant} variant - Forwarded to members that omit their own `variant`.
- * @property {VuRadioColor} color - Forwarded to members that omit their own `color`.
- * @property {VuRadioTone} tone - Forwarded to members that omit their own `tone`.
  * @property {VuRadioSize} size - Forwarded to members that omit their own `size`.
  * @property {string} name - Form field name forwarded to every member. Default: `""`.
  * @property {string} defaultvalue - Value restored on `<form reset>` (`defaultvalue` attr).
@@ -70,7 +72,6 @@ const FORWARDABLE = ["variant", "color", "tone", "size"] as const;
  * @property {boolean} readonly - Forwarded to members; blocks selection (inherited from `FormControlBase`).
  * @property {boolean} required - When true, `checkValidity` / `reportValidity` fail until one member is selected.
  * @property {string} requiredMessage - Message for host `valueMissing` when `required` and nothing is selected.
- * @property {boolean} compact - Tighter hint and error spacing.
  * @property {boolean} showerrors - Shows validation after activation (`showerrors` attr). Default: `false`.
  * @property {boolean} validationactive - Drives invalid styling after activation (`validationactive` attr). Default: `false`.
  * @property {boolean} invalid - True when last validation found errors (`invalid` attr). Default: `false`.
@@ -90,6 +91,8 @@ const FORWARDABLE = ["variant", "color", "tone", "size"] as const;
  * @csspart hint - Helper text region (string `hint` or `hint` slot).
  * @csspart error-message - Region for `slot="error"` or stacked default validation lines.
  * @csspart error-line - One default validation string when `slot="error"` is empty.
+ *
+ * @cssproperty --radio-group-column-min - Narrowest grid column before `columns` drops one. Default: `12rem`.
  */
 @customElement("vu-radio-group")
 @withComponentPresets
@@ -108,9 +111,15 @@ export class VuRadioGroup extends FormControlBase {
     unshadowFormControlFields(this);
   }
 
-  /** `horizontal` wraps members; `vertical` stacks them. */
+  /** `vertical` (default) stacks members; `horizontal` wraps them in a row. */
   @property({ type: String, reflect: true })
-  orientation: VuRadioGroupOrientation = "horizontal";
+  orientation: VuRadioGroupOrientation = "vertical";
+
+  /** Most columns of an equal-width grid; `0` follows `orientation`. */
+  @property({ type: Number, reflect: true }) columns = 0;
+
+  /** Look forwarded to members that have not set `variant`. */
+  @property({ type: String, reflect: true }) variant: VuRadioVariant = "plain";
 
   /** Plain legend inside the group; slotted `legend` wins when it has assigned content. */
   @property({ type: String }) legend = "";
@@ -124,18 +133,6 @@ export class VuRadioGroup extends FormControlBase {
   /** Accessible name when no visible label row and no legend. */
   @property({ type: String })
   override ariaLabel = "";
-
-  /** Visual treatment forwarded to members that have not set `variant`. */
-  @property({ type: String, reflect: true })
-  variant: VuRadioVariant = "default";
-
-  /** Intent forwarded to members that have not set `color`. */
-  @property({ type: String, reflect: true })
-  color: VuRadioColor = "primary";
-
-  /** Idle-ring weight forwarded to members that have not set `tone`. */
-  @property({ type: String, reflect: true })
-  tone: VuRadioTone = "normal";
 
   /** Scale forwarded to members that have not set `size`. */
   @property({ type: String, reflect: true })
@@ -157,10 +154,6 @@ export class VuRadioGroup extends FormControlBase {
   @property({ type: String })
   override requiredMessage = "This field is required.";
 
-  /** Tighter hint and error spacing. */
-  @property({ type: Boolean, reflect: true })
-  compact = false;
-
   /** Shows validation after activation. */
   @property({ type: Boolean, reflect: true })
   showErrors = false;
@@ -173,9 +166,9 @@ export class VuRadioGroup extends FormControlBase {
   @property({ type: Boolean, reflect: true })
   invalid = false;
 
-  /** Selected member `value`; set from JS to control selection. Omit to stay uncontrolled. */
-  @property({ type: String, attribute: false })
-  value: string | undefined = undefined;
+  /** Selected member `value` (HTML attribute `value` sets the initial selection); set from JS to control selection. Omit to stay uncontrolled. */
+  @property({ type: String })
+  value: string | null | undefined = undefined;
 
   @queryAssignedElements({ flatten: true, selector: MEMBER_SELECTOR })
   private _members!: VuRadio[];
@@ -189,15 +182,27 @@ export class VuRadioGroup extends FormControlBase {
   private readonly _ownedAttrs: RadioGroupAttrOwnership = new WeakMap();
   private _formDefaultCaptured = false;
 
-  override connectedCallback(): void {
-    super.connectedCallback();
-    this.addEventListener("vu-change", this._onChildNuChange);
-    queueMicrotask(() => this._syncMembers());
+  /** A blocked native submit (or `checkValidity()`) reports here; `vu-form` handles its own fields first. */
+  private _onInvalid = (): void => {
+    this._validation.validateNow(this._fieldValidators(), {
+      syncValidity: () => this.syncValidity(),
+    });
+  };
+
+  /** Host `aria-label` names the group (the `ariaLabel` prop maps to `arialabel`). */
+  static override get observedAttributes(): string[] {
+    return [...super.observedAttributes, "aria-label"];
   }
 
-  override disconnectedCallback(): void {
-    this.removeEventListener("vu-change", this._onChildNuChange);
-    super.disconnectedCallback();
+  override attributeChangedCallback(name: string, old: string | null, value: string | null): void {
+    super.attributeChangedCallback(name, old, value);
+    if (name === "aria-label" && old !== value) this.requestUpdate();
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.addEventListener("invalid", this._onInvalid);
+    queueMicrotask(() => this._syncMembers());
   }
 
   override async firstUpdated(_changed: PropertyValues<this>): Promise<void> {
@@ -207,10 +212,8 @@ export class VuRadioGroup extends FormControlBase {
 
   override updated(changed: PropertyValues<this>): void {
     if (
-      changed.has("variant") ||
-      changed.has("color") ||
-      changed.has("tone") ||
       changed.has("size") ||
+      changed.has("variant") ||
       changed.has("disabled") ||
       changed.has("name") ||
       changed.has("readonly")
@@ -234,8 +237,9 @@ export class VuRadioGroup extends FormControlBase {
 
   /** Returns selected value; when `value` is set, returns it (controlled), else reads the checked member. */
   getSelectedValue(): string {
+    /* `null` is a controlled "nothing chosen". */
     if (this.value !== undefined) {
-      return this.value;
+      return this.value ?? "";
     }
     return this._readValueFromMembers();
   }
@@ -282,7 +286,8 @@ export class VuRadioGroup extends FormControlBase {
 
   private get _ariaLabel(): string | typeof nothing {
     if (this._hasLabelRow || this._showLegend()) return nothing;
-    const a = this.ariaLabel.trim();
+    const a =
+      this.ariaLabel.trim() || this.getAttribute("aria-label")?.trim() || this.externalLabelText();
     return a ? a : nothing;
   }
 
@@ -292,9 +297,7 @@ export class VuRadioGroup extends FormControlBase {
   }
 
   private _fieldValidators() {
-    return [
-      requiredFieldValidator(this.required, () => this.isEmpty(), this.requiredMessage),
-    ];
+    return [requiredFieldValidator(this.required, () => this.isEmpty(), this.requiredMessage)];
   }
 
   /** Runs validators; `vu-form` aggregates `validationErrors`. */
@@ -309,6 +312,8 @@ export class VuRadioGroup extends FormControlBase {
     const t = e.target;
     if (!(t instanceof VuRadio) || !this.contains(t)) return;
 
+    /* Intercepted inside the shadow tree (on the composed path before the host), so
+       listeners on the group only ever see the group-shaped detail. */
     e.stopImmediatePropagation();
     if (this.disabled || this.readonly) return;
     const next = this._readValueFromMembers();
@@ -329,6 +334,27 @@ export class VuRadioGroup extends FormControlBase {
     });
   };
 
+  private _memberSyncQueued = false;
+
+  /**
+   * @internal Called by a member whose `checked` changed (including programmatic
+   * `checked =` / `check()` that fire no `vu-change`). Coalesced; runs after any pending
+   * group update so a just-assigned controlled value is applied first.
+   */
+  _onMemberCheckedChange(): void {
+    if (this._memberSyncQueued) return;
+    this._memberSyncQueued = true;
+    void this.updateComplete.then(() => {
+      this._memberSyncQueued = false;
+      if (this.value !== undefined) {
+        const next = this._readValueFromMembers();
+        if (next !== (this.value ?? "")) this.value = next;
+      }
+      this.syncFormValue();
+      this.syncValidity();
+    });
+  }
+
   private _onChromeSlotChange = (): void => {
     this.requestUpdate();
   };
@@ -341,16 +367,25 @@ export class VuRadioGroup extends FormControlBase {
     this._syncMembers();
     await this.updateComplete;
     this._captureFormDefaultIfReady();
+    /* The validity anchor is a member's inner input, which exists only once members rendered. */
+    await Promise.all(this._members.map((el) => el.updateComplete));
+    this.syncValidity();
   }
 
   private _syncMembers(): void {
     for (const el of this._members ?? []) {
       if (!(el instanceof VuRadio)) continue;
       if (this.name) el.name = this.name;
-      el.readonly = this.readonly;
+      /* Claim/release like `disabled`: a member's own `readonly` survives. */
+      if (this.readonly) {
+        radioGroupClaimBooleanAttribute(this._ownedAttrs, el, "readonly", true);
+      } else {
+        radioGroupReleaseAttribute(this._ownedAttrs, el, "readonly");
+      }
       for (const attr of FORWARDABLE) {
         radioGroupClaimAttribute(this._ownedAttrs, el, attr, this[attr] as string);
       }
+      radioGroupForwardVariant(this._ownedAttrs, el, this.variant);
       if (this.disabled) {
         radioGroupClaimBooleanAttribute(this._ownedAttrs, el, "disabled", true);
       } else {
@@ -408,7 +443,7 @@ export class VuRadioGroup extends FormControlBase {
 
   protected override getValidityAnchor(): HTMLElement | undefined {
     for (const el of this._members ?? []) {
-      if (!(el instanceof VuRadio)) continue;
+      if (!(el instanceof VuRadio) || el.disabled) continue;
       const input = el.shadowRoot?.querySelector('input[type="radio"]') as HTMLElement | null;
       if (input) return input;
     }
@@ -433,6 +468,18 @@ export class VuRadioGroup extends FormControlBase {
   }
 
   protected override onFormReset(): void {
+    this._restoreResetSnapshot();
+    this._validation.clear();
+    /* `form.reset()` runs reset callbacks in tree order — members reset after the group
+       and would overwrite the snapshot with their own defaults. Re-apply once they ran. */
+    queueMicrotask(() => {
+      this._restoreResetSnapshot();
+      this.syncFormValue();
+      this.syncValidity();
+    });
+  }
+
+  private _restoreResetSnapshot(): void {
     const raw = this.defaultValue;
     const initial = typeof raw === "string" ? raw : "";
     if (this.value !== undefined) {
@@ -443,10 +490,21 @@ export class VuRadioGroup extends FormControlBase {
         el.checked = !!initial && el.value === initial;
       }
     }
-    this._validation.clear();
+  }
+
+  /** Grid and card spacing; plain groups keep a bare element. */
+  private get _fieldsLayout() {
+    const columns = Math.floor(Number(this.columns));
+    const grid = Number.isFinite(columns) && columns > 0;
+    const cards = this.variant === "card";
+    return {
+      classes: grid || cards ? classMap({ grid, cards }) : nothing,
+      styles: grid ? styleMap({ "--_columns": String(columns) }) : nothing,
+    };
   }
 
   override render() {
+    const layout = this._fieldsLayout;
     const showLegend = this._showLegend();
     const hasLabel = this._hasLabelRow;
     return html`
@@ -468,6 +526,8 @@ export class VuRadioGroup extends FormControlBase {
         <div
           part="base"
           role="radiogroup"
+          aria-readonly=${this.readonly ? "true" : nothing}
+          aria-required=${this.required ? "true" : nothing}
           aria-labelledby=${this._ariaLabelledBy}
           aria-label=${this._ariaLabel}
           aria-describedby=${this._ariaDescribedBy}
@@ -477,20 +537,23 @@ export class VuRadioGroup extends FormControlBase {
           <div part="legend" id=${this._legendId} aria-hidden=${!showLegend ? "true" : nothing}>
             <slot name="legend" @slotchange=${this._onChromeSlotChange}>${this.legend}</slot>
           </div>
-          <div part="fields">
+          <div
+            part="fields"
+            class=${layout.classes}
+            style=${layout.styles}
+            @vu-change=${this._onChildNuChange}
+          >
             <slot @slotchange=${this._onDefaultSlotChange}></slot>
           </div>
         </div>
-        ${when(
-          this._validation.showHint,
-          () =>
-            renderFieldHint({
-              hintId: this._validation.hintId,
-              hintText: this.hint,
-              hintClass: "radio-hint field-hint",
-              hintTag: "div",
-              ariaLive: "polite",
-            }),
+        ${when(this._validation.showHint, () =>
+          renderFieldHint({
+            hintId: this._validation.hintId,
+            hintText: this.hint,
+            hintClass: "radio-hint field-hint",
+            hintTag: "div",
+            ariaLive: "polite",
+          }),
         )}
         ${when(this._validation.showError, () =>
           renderFieldErrors({

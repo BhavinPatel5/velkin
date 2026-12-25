@@ -3,6 +3,7 @@ import { classMap } from "lit/directives/class-map.js";
 import { repeat } from "lit/directives/repeat.js";
 import { when } from "lit/directives/when.js";
 import { styleMap } from "lit/directives/style-map.js";
+import { ifDefined } from "lit/directives/if-defined.js";
 import { ICONS } from "../../internals/icon.js";
 import { msg } from "../../internals/utils/localize.js";
 import type { PopoverController } from "../../internals/controllers/popover-controller.js";
@@ -18,9 +19,9 @@ export type NotificationRenderHost = Pick<
   | "mergeDuplicates"
   | "notifications"
   | "closeLabel"
-  | "withProgress"
-  | "withOverflowCount"
-  | "withSwipeDismiss"
+  | "showProgress"
+  | "showOverflowCount"
+  | "swipeDismiss"
   | "paused"
 > & {
   readonly _displayItems: VuNotificationItem[];
@@ -33,6 +34,11 @@ export type NotificationRenderHost = Pick<
   _onAction(id: number): void;
   _onListPointerEnter(): void;
   _onListPointerLeave(): void;
+  _onListPointerDown(): void;
+  _onListMouseDown(event: MouseEvent): void;
+  _onListFocusIn(event: FocusEvent): void;
+  _onListFocusOut(event: FocusEvent): void;
+  _onListKeydown(event: KeyboardEvent): void;
   _onItemPointerDown(id: number, event: PointerEvent): void;
   _onItemPointerMove(id: number, event: PointerEvent): void;
   _onItemPointerUp(id: number, event: PointerEvent): void;
@@ -58,7 +64,7 @@ function renderClose(host: NotificationRenderHost, item: VuNotificationItem) {
 
 function renderProgress(host: NotificationRenderHost, item: VuNotificationItem) {
   return when(
-    host.withProgress && item.durationMs && item.durationMs > 0 && !item.removing,
+    host.showProgress && item.durationMs && item.durationMs > 0 && !item.removing,
     () => html`
       <div
         part="progress"
@@ -106,26 +112,22 @@ function renderPresetBody(host: NotificationRenderHost, item: VuNotificationItem
             </div>
           `,
         )}
+        ${when(
+          item.actionLabel,
+          () => html`
+            <vu-button
+              part="action"
+              .size=${"sm"}
+              .variant=${"soft"}
+              @click=${() => host._onAction(item.id)}
+            >
+              ${item.actionLabel}
+            </vu-button>
+          `,
+        )}
       </div>
     </div>
-    ${when(
-      item.actionLabel,
-      () => html`
-        <vu-button
-          part="action"
-          .size=${"sm"}
-          .variant=${"ghost"}
-          @click=${() => host._onAction(item.id)}
-        >
-          ${item.actionLabel}
-        </vu-button>
-      `,
-    )}
   `;
-}
-
-function itemAriaLive(item: VuNotificationItem): "polite" | "assertive" {
-  return item.color === "danger" ? "assertive" : "polite";
 }
 
 function itemClassMap(item: VuNotificationItem) {
@@ -148,14 +150,13 @@ function renderItem(host: NotificationRenderHost, item: VuNotificationItem, idx:
       part="item"
       id=${notificationItemDomId(item.id)}
       color=${item.color}
-      variant=${item.variant}
       class=${itemClassMap(item)}
       style=${styleMap({
         ...(host.layout === "stack" ? { "--nt-stack-index": String(idx) } : {}),
         ...(item.itemStyle ?? {}),
       })}
-      role="status"
-      aria-live=${itemAriaLive(item)}
+      role="group"
+      aria-label=${ifDefined(item.title || undefined)}
       aria-busy=${item.state === "loading" ? "true" : nothing}
       @pointerdown=${
         host._allowsSwipe
@@ -182,6 +183,21 @@ function renderItem(host: NotificationRenderHost, item: VuNotificationItem, idx:
 export function renderNotification(host: NotificationRenderHost): TemplateResult {
   return html`
     <div part="base">
+      <!-- Persistent live regions (outside the popover) so new toasts are announced. -->
+      <div
+        class="live"
+        data-live="polite"
+        role="status"
+        aria-live="polite"
+        aria-atomic="false"
+      ></div>
+      <div
+        class="live"
+        data-live="assertive"
+        role="alert"
+        aria-live="assertive"
+        aria-atomic="false"
+      ></div>
       <div part="anchor" aria-hidden="true"></div>
       <div
         part="panel"
@@ -195,9 +211,14 @@ export function renderNotification(host: NotificationRenderHost): TemplateResult
           class=${classMap({ "is-paused": host.paused })}
           @pointerenter=${() => host._onListPointerEnter()}
           @pointerleave=${() => host._onListPointerLeave()}
+          @pointerdown=${() => host._onListPointerDown()}
+          @mousedown=${(e: MouseEvent) => host._onListMouseDown(e)}
+          @focusin=${(e: FocusEvent) => host._onListFocusIn(e)}
+          @focusout=${(e: FocusEvent) => host._onListFocusOut(e)}
+          @keydown=${(e: KeyboardEvent) => host._onListKeydown(e)}
         >
           ${when(
-            host.withOverflowCount && host._overflowCount > 0,
+            host.showOverflowCount && host._overflowCount > 0,
             () => html`
               <div part="overflow" aria-live="polite">
                 +${host._overflowCount}

@@ -5,7 +5,6 @@ import { adaptiveItemStyles } from "./adaptive-item.style.js";
 import type { VuAdaptiveItemSize, VuAdaptiveItemSizeDetail } from "./adaptive-item.types.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
-
 export type { VuAdaptiveItemSize, VuAdaptiveItemSizeDetail } from "./adaptive-item.types.js";
 
 /**
@@ -21,7 +20,7 @@ export type { VuAdaptiveItemSize, VuAdaptiveItemSizeDetail } from "./adaptive-it
  * @slot - Item content (buttons, links, labels, icons, or any markup).
  *
  * @property {VuAdaptiveItemSize} size - Padding and gap scale. Default: `"md"`.
- * @property {boolean} disabled - Dims the item and blocks pointer events.
+ * @property {boolean} disabled - Dims the item and makes its slotted content `inert` (no pointer, keyboard, or focus); the parent bar skips it in the overflow menu.
  * @fires {CustomEvent<VuAdaptiveItemSizeDetail>} vu-resize - Fired when the component size changes.
  * @method getSize Returns the current element bounding rect.
  * @method isInOverflow Returns whether the item is in the overflow menu.
@@ -46,7 +45,7 @@ export class VuAdaptiveItem extends LitElement {
   @property({ type: String, reflect: true })
   size: VuAdaptiveItemSize = "md";
 
-  /** Dims the item and blocks pointer events. */
+  /** Dims the item and makes its content inert (blocks pointer, keyboard, and focus). */
   @property({ type: Boolean, reflect: true })
   disabled = false;
 
@@ -73,20 +72,29 @@ export class VuAdaptiveItem extends LitElement {
         this.removeAttribute("inoverflow");
         this.setAttribute("role", "listitem");
       }
-      this._measureAndReportSize();
+      /* A real size change from re-slotting reaches the ResizeObserver; only report here without one. */
+      if (!this._resizeObserver) this._measureAndReportSize(true);
     }
   }
 
+  /** @internal Last size reported through `vu-resize`. */
+  private _lastReported: { width: number; height: number } | null = null;
+
   /** @internal */
-  private _measureAndReportSize() {
+  private _measureAndReportSize(onlyIfChanged = false) {
+    const width = this.offsetWidth;
+    const height = this.offsetHeight;
+    const last = this._lastReported;
+    if (onlyIfChanged && last && last.width === width && last.height === height) return;
+    this._lastReported = { width, height };
     this.dispatchEvent(
       new CustomEvent<VuAdaptiveItemSizeDetail>("vu-resize", {
         bubbles: true,
         composed: true,
         detail: {
           element: this,
-          width: this.offsetWidth,
-          height: this.offsetHeight,
+          width,
+          height,
         },
       }),
     );
@@ -137,6 +145,7 @@ export class VuAdaptiveItem extends LitElement {
         part=${partTokens}
         class="item-container"
         aria-disabled=${this.disabled ? "true" : nothing}
+        ?inert=${this.disabled}
       >
         <slot></slot>
       </div>

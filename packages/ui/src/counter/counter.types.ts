@@ -20,12 +20,3 @@ export type VuCounterInvalidDetail = {
 
 /** Discrete control scale; mirrors `VuButtonSize`. */
 export type VuCounterSize = "sm" | "md" | "lg";
-
-/** Explicit corner preset; `full` is capsule ends, `none` is square. */
-export type VuCounterRadius = "none" | "sm" | "md" | "lg" | "full";
-
-/** Neutral surface weight for the stepper chrome (`variant` + `tone`, no intent `color`). */
-export type { VuSurfaceTone as VuCounterTone } from "../internals/utils/surface-tone.js";
-
-/** Visual treatment of the stepper chrome (Role E field variants). */
-export type { VuFieldVariant as VuCounterVariant } from "../internals/utils/field-variant.js";

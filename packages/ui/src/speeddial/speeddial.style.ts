@@ -1,10 +1,12 @@
 import { css } from "lit";
 import { overlaySurfaceGuard } from "../internals/styles/overlay-surface-guard.css.js";
 import { controlSizeMetricsTokens } from "../internals/styles/control-size-metrics.css.js";
+import { pressFeedback, pressFeedbackTokens } from "../internals/styles/press-feedback.css.js";
 
 export const speeddialStyles = css`
   ${overlaySurfaceGuard}
   ${controlSizeMetricsTokens}
+  ${pressFeedbackTokens}
 
   :host {
     position: relative;
@@ -12,6 +14,8 @@ export const speeddialStyles = css`
     font-family: var(--vu-font-sans);
     -webkit-tap-highlight-color: transparent;
 
+    /* FAB and actions share the Role A height (32 / 40 / 48), so a FAB matches an icon-only
+       vu-button of the same size. */
     --speeddial-fab-size: var(--vu-csm-action-min-block-size);
     --speeddial-action-size: var(--vu-csm-action-min-block-size);
     --speeddial-icon-size: var(--vu-csm-action-icon-size);
@@ -24,9 +28,15 @@ export const speeddialStyles = css`
       var(--vu-color-accent) 92%,
       var(--vu-color-foreground) 8%
     );
+    --speeddial-fab-shadow: var(--vu-shadow-overlay);
     --speeddial-action-bg: var(--vu-color-surface);
-    --speeddial-action-fg: var(--vu-color-foreground);
-    --speeddial-action-hover-fg: var(--vu-color-accent);
+    --speeddial-action-fg: var(--vu-color-surface-foreground);
+    --speeddial-action-hover-bg: var(--vu-color-surface-hover);
+    --speeddial-action-hover-fg: var(--vu-color-accent-text);
+    --speeddial-action-shadow: var(--vu-shadow-raised);
+    --speeddial-icon-transition:
+      rotate var(--vu-duration-normal) var(--vu-ease-out-cubic),
+      opacity var(--vu-duration-fast) var(--vu-ease-out-cubic);
   }
 
   :host([size="sm"]) {
@@ -39,52 +49,7 @@ export const speeddialStyles = css`
     --speeddial-offset: var(--vu-space-3);
   }
 
-  :host([color="default"]) {
-    --speeddial-fab-bg: var(--vu-color-default);
-    --speeddial-fab-fg: var(--vu-color-default-foreground);
-    --speeddial-fab-hover: var(--vu-color-default-hover);
-  }
-
-  :host([color="primary"]) {
-    --speeddial-fab-bg: var(--vu-color-accent);
-    --speeddial-fab-fg: var(--vu-color-accent-foreground);
-    --speeddial-fab-hover: color-mix(
-      in oklab,
-      var(--vu-color-accent) 92%,
-      var(--vu-color-foreground) 8%
-    );
-  }
-
-  :host([color="success"]) {
-    --speeddial-fab-bg: var(--vu-color-success);
-    --speeddial-fab-fg: var(--vu-color-success-foreground);
-    --speeddial-fab-hover: color-mix(
-      in oklab,
-      var(--vu-color-success) 92%,
-      var(--vu-color-foreground) 8%
-    );
-  }
-
-  :host([color="warning"]) {
-    --speeddial-fab-bg: var(--vu-color-warning);
-    --speeddial-fab-fg: var(--vu-color-warning-foreground);
-    --speeddial-fab-hover: color-mix(
-      in oklab,
-      var(--vu-color-warning) 92%,
-      var(--vu-color-foreground) 8%
-    );
-  }
-
-  :host([color="danger"]) {
-    --speeddial-fab-bg: var(--vu-color-danger);
-    --speeddial-fab-fg: var(--vu-color-danger-foreground);
-    --speeddial-fab-hover: color-mix(
-      in oklab,
-      var(--vu-color-danger) 92%,
-      var(--vu-color-foreground) 8%
-    );
-  }
-
+  /* Neutral FAB: one step stronger than surface-secondary (matches vu-button solid default). */
   [part="root"] {
     position: relative;
     display: flex;
@@ -92,6 +57,7 @@ export const speeddialStyles = css`
     justify-content: center;
   }
 
+  /* FAB — the most prominent action in the cluster, so it carries the higher elevation. */
   [part="fab"] {
     box-sizing: border-box;
     inline-size: var(--speeddial-fab-size);
@@ -100,12 +66,14 @@ export const speeddialStyles = css`
     background: var(--speeddial-fab-bg);
     color: var(--speeddial-fab-fg);
     border: var(--vu-border-width) solid transparent;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+    display: inline-grid;
+    place-items: center;
     cursor: pointer;
-    box-shadow: var(--vu-shadow-surface);
-    transition: transform var(--vu-duration-normal) var(--vu-ease-out-cubic);
+    box-shadow: var(--speeddial-fab-shadow);
+    transition:
+      background-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
+      box-shadow var(--vu-duration-normal) var(--vu-ease-out-cubic),
+      var(--press-transition);
     font: inherit;
     padding: 0;
   }
@@ -116,13 +84,12 @@ export const speeddialStyles = css`
     }
   }
 
-  [part="fab"]:active {
-    transform: scale(0.92);
-  }
+  ${pressFeedback('[part="fab"]', { mode: "scale", transition: false })}
 
+  /* Focus layers the ring over the elevation instead of replacing it. */
   [part="fab"]:focus-visible {
     outline: none;
-    box-shadow: var(--vu-focus-ring);
+    box-shadow: var(--speeddial-fab-shadow), var(--vu-focus-ring);
   }
 
   vu-icon {
@@ -132,6 +99,27 @@ export const speeddialStyles = css`
     block-size: 1em;
   }
 
+  /* FAB icon morph: closed and open glyphs share one grid cell and cross-rotate.
+     Without a distinct open icon the closed glyph turns 45deg (plus -> close). */
+  [part="fab"] .fab-icon {
+    grid-area: 1 / 1;
+    transition: var(--speeddial-icon-transition);
+  }
+  [part="fab"] .fab-icon-open {
+    opacity: 0;
+    rotate: -45deg;
+  }
+  :host([open]) [part="fab"] .fab-icon-closed {
+    rotate: 45deg;
+  }
+  :host([open]) [part="fab"] .fab-icon-closed.has-open {
+    opacity: 0;
+  }
+  :host([open]) [part="fab"] .fab-icon-open {
+    opacity: 1;
+    rotate: 0deg;
+  }
+
   [part="actions"] {
     position: fixed;
     /* Override UA [popover] centering (inset:0 + margin:auto) so left/top stick. */
@@ -139,6 +127,7 @@ export const speeddialStyles = css`
     left: var(--speeddial-menu-left, 0px);
     top: var(--speeddial-menu-top, 0px);
     display: flex;
+    align-items: center;
     gap: var(--speeddial-gap);
     margin: 0;
     padding: 0;
@@ -148,7 +137,9 @@ export const speeddialStyles = css`
     outline: none;
     inline-size: max-content;
     block-size: max-content;
-    z-index: var(--vu-z-popover, 50);
+    z-index: var(--vu-z-popover);
+    /* Room so the action shadows and focus rings are not clipped by the top layer box. */
+    overflow: visible;
   }
 
   :host([data-expand="top"]) [part="actions"] {
@@ -164,6 +155,7 @@ export const speeddialStyles = css`
     flex-direction: row;
   }
 
+  /* Native action buttons — round, bordered, raised one step below the FAB. */
   ::slotted(button) {
     box-sizing: border-box;
     inline-size: var(--speeddial-action-size);
@@ -172,48 +164,62 @@ export const speeddialStyles = css`
     background: var(--speeddial-action-bg);
     color: var(--speeddial-action-fg);
     font-size: var(--speeddial-icon-size);
-    font-weight: var(--vu-font-weight-semibold, 600);
+    font-weight: var(--vu-font-weight-semibold);
     border: var(--vu-border-width) solid var(--vu-color-border);
     outline: none;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    box-shadow: var(--vu-shadow-overlay);
+    box-shadow: var(--speeddial-action-shadow);
     transition:
-      transform var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      color var(--vu-duration-fast) var(--vu-ease-out-cubic);
+      background-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
+      color var(--vu-duration-fast) var(--vu-ease-out-cubic),
+      box-shadow var(--vu-duration-normal) var(--vu-ease-out-cubic),
+      var(--press-transition);
   }
 
   @media (hover: hover) {
-    ::slotted(button:hover) {
+    ::slotted(button:hover:not(:disabled)) {
+      background: var(--speeddial-action-hover-bg);
       color: var(--speeddial-action-hover-fg);
     }
   }
 
-  ::slotted(button:active) {
-    transform: scale(0.92);
-  }
-
-  ::slotted(vu-button) {
-    display: inline-flex;
-    vertical-align: middle;
+  /* Press (rule 71) — pressFeedback can't wrap ::slotted() in :is(), so the same tokens apply here. */
+  ::slotted(button:active:not(:disabled)) {
+    scale: var(--press-scale);
   }
 
   ::slotted(button:focus-visible) {
     outline: none;
-    box-shadow: var(--vu-focus-ring);
+    box-shadow: var(--speeddial-action-shadow), var(--vu-focus-ring);
+  }
+
+  /* Disabled native action — dimmed, no hover tint, no press. */
+  ::slotted(button:disabled) {
+    opacity: var(--vu-opacity-disabled-control);
+    cursor: not-allowed;
+  }
+
+  /* vu-button actions — speeddial relays size + radius="full" (see speeddial-actions.ts); the host
+     carries the same elevation as native actions. Its own styles handle hover / press / disabled. */
+  ::slotted(vu-button) {
+    display: inline-flex;
+    vertical-align: middle;
+    border-radius: var(--vu-radius-full);
+    box-shadow: var(--speeddial-action-shadow);
   }
 
   @media (prefers-reduced-motion: reduce) {
     [part="fab"],
+    [part="fab"] .fab-icon,
     ::slotted(button) {
       transition-duration: var(--vu-duration-instant);
     }
 
-    [part="fab"]:active,
     ::slotted(button:active) {
-      transform: none;
+      scale: none;
     }
   }
 
@@ -228,10 +234,21 @@ export const speeddialStyles = css`
     [part="fab"],
     ::slotted(button) {
       forced-color-adjust: none;
-      border-color: CanvasText;
+      border-color: ButtonText;
       background: ButtonFace;
       color: ButtonText;
       box-shadow: none;
+    }
+
+    [part="fab"]:focus-visible,
+    ::slotted(button:focus-visible) {
+      outline: var(--vu-border-width-emphasis) solid Highlight;
+      outline-offset: var(--vu-border-width);
+    }
+
+    ::slotted(button:disabled) {
+      border-color: GrayText;
+      color: GrayText;
     }
   }
 `;

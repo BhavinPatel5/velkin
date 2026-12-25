@@ -4,7 +4,6 @@ import {
   resolveModeVars,
   VU_THEME_EVENT,
   VU_THEME_KEYFRAMES_CSS,
-  VU_VIBRANT_PALETTE_CSS,
   VU_GLASS_CSS,
   type VuThemeConfig,
 } from "./theme-core.js";
@@ -40,12 +39,6 @@ export function setRootThemeAttrs(mode: "light" | "dark"): void {
   (de.style as CSSStyleDeclaration & { colorScheme?: string }).colorScheme = mode;
 }
 
-/** Applies `data-vibrant-palette` on the document root. */
-export function setRootVibrantPalette(enabled: boolean): void {
-  if (!canUseDocument()) return;
-  document.documentElement.toggleAttribute("data-vibrant-palette", enabled);
-}
-
 /** Applies `data-glass` on the document root (orthogonal to light/dark). */
 export function setRootGlass(enabled: boolean): void {
   if (!canUseDocument()) return;
@@ -71,9 +64,7 @@ function ensureGlobalBaselineStyles(): void {
   ensureStyleTag(THEME_STYLE_IDS.keyframes, VU_THEME_KEYFRAMES_CSS);
   ensureStyleTag(
     THEME_STYLE_IDS.global,
-    `${VU_VIBRANT_PALETTE_CSS}
-
-${VU_GLASS_CSS}
+    `${VU_GLASS_CSS}
 
       html {
         scrollbar-width: var(--vu-scrollbar-width);
@@ -107,9 +98,7 @@ function resetHostVariableSheet(
   if (sheet.hostSheet) {
     try {
       sheet.hostSheet.replaceSync(":host{}");
-    } catch {
-
-    }
+    } catch {}
   }
   if (sheet.hostStyleEl) {
     sheet.hostStyleEl.textContent = ":host{}";
@@ -166,17 +155,16 @@ export type ApplyThemeVariablesOptions = {
   mode: "light" | "dark";
   scope: "root" | "host" | "both";
   injectStyles: boolean;
-  /** Minimal author config; derived tokens and raw `vars` resolve here. */
+  /** Author config; derived tokens resolve here. */
   theme?: VuThemeConfig;
   preference: "light" | "dark" | "system";
   broadcast?: boolean;
-  vibrantPalette?: boolean;
   glass?: boolean;
 };
 
 export function applyThemeVariables(opts: ApplyThemeVariablesOptions): void {
   const full = createTheme(opts.theme, opts.el);
-  const vars = resolveModeVars(full, opts.mode, opts.el);
+  const vars = resolveModeVars(full, opts.mode);
 
   opts.el.toggleAttribute("data-theme-light", opts.mode === "light");
   opts.el.toggleAttribute("data-theme-dark", opts.mode === "dark");
@@ -184,11 +172,11 @@ export function applyThemeVariables(opts: ApplyThemeVariablesOptions): void {
   opts.el.toggleAttribute("data-glass", opts.glass === true);
 
   if (!opts.injectStyles) {
-    clearInjectedRootStyles();
+    // The document tags belong to root / both providers; a nested host one must leave them.
+    if (opts.scope !== "host") clearInjectedRootStyles();
     resetHostVariableSheet(opts.renderRoot, opts.sheet);
     if (opts.scope === "root" || opts.scope === "both") {
       setRootThemeAttrs(opts.mode);
-      setRootVibrantPalette(opts.vibrantPalette === true);
       setRootGlass(opts.glass === true);
       if (opts.broadcast) broadcastThemeGlobal(opts.mode, opts.preference);
     }
@@ -202,7 +190,6 @@ export function applyThemeVariables(opts: ApplyThemeVariablesOptions): void {
   if (opts.scope === "root" || opts.scope === "both") {
     ensureStyleTag(THEME_STYLE_IDS.rootVars, buildVarCSS(vars, ":root"));
     setRootThemeAttrs(opts.mode);
-    setRootVibrantPalette(opts.vibrantPalette === true);
     setRootGlass(opts.glass === true);
     ensureGlobalBaselineStyles();
 
@@ -218,7 +205,7 @@ export function applyThemeVariables(opts: ApplyThemeVariablesOptions): void {
 
 export function detachHostThemeSheet(
   sheet: ThemeHostSheetState,
-  scope: "root" | "host" | "both",
+  _scope: "root" | "host" | "both",
   renderRoot?: Element | DocumentFragment,
 ): void {
   if (sheet.hostSheet && renderRoot && "adoptedStyleSheets" in renderRoot) {
@@ -233,8 +220,10 @@ export function detachHostThemeSheet(
     sheet.hostStyleEl = null;
   }
 
-  if (scope === "host") {
-    document.getElementById(THEME_STYLE_IDS.global)?.remove();
-    document.getElementById(THEME_STYLE_IDS.keyframes)?.remove();
-  }
+  /*
+   * The document-global baseline / keyframes tags are created and owned by
+   * root/both-scope providers (ensureGlobalBaselineStyles). A host-scoped
+   * provider never creates them, so it must not remove them on unmount —
+   * that stripped animations and baseline CSS app-wide.
+   */
 }

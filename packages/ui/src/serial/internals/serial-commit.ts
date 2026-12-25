@@ -5,16 +5,19 @@ export type SerialCommitHost = {
   disabled: boolean;
   value: string;
   _lastCommitted: string;
-  _activateAndValidate(): void;
+  _syncAndValidate(entryDone: boolean): void;
   dispatchEvent(event: Event): boolean;
 };
 
-/** Commits the current value, validates, and emits `vu-change` when it changed. */
-export function commitSerialValue(host: SerialCommitHost & { _lastCommitted: string }): void {
+/** Emits `vu-change` when the value changed; `entryDone` also turns on error display. */
+export function commitSerialValue(
+  host: SerialCommitHost & { _lastCommitted: string },
+  entryDone: boolean,
+): void {
   if (host.disabled) return;
 
   const canonical = host.value ?? "";
-  host._activateAndValidate();
+  host._syncAndValidate(entryDone);
 
   if (canonical !== host._lastCommitted) {
     host._lastCommitted = canonical;

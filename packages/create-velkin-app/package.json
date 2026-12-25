@@ -1,6 +1,6 @@
 {
   "name": "create-velkin-app",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Scaffold a Velkin UI app (Next.js, Vite React, or Vite Vue) with theme, plugins, and MCP agent files.",
   "type": "module",
   "bin": {
@@ -11,6 +11,9 @@
     "templates",
     "README.md"
   ],
+  "scripts": {
+    "test": "vitest run --mode production --config ../vitest.config.ts --dir ."
+  },
   "license": "MIT",
   "engines": {
     "node": ">=18"

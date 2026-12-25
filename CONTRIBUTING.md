@@ -10,7 +10,7 @@ Consumer contract (install, imports, theme): [velkinui.com/AGENTS.md](https://ve
 
 - Prefer Lit components under `packages/ui/src/<component>/`.
 - React and Vue wrappers are generated from Lit. Change them only for wrapper-specific bugs.
-- Do not add Pro components or Pro engines (`date-engine`, `table-engine`).
+- Do not add Pro components or Pro engines (`chart-engine`, `chart-ui`, `date-engine`, `scheduler-engine`, `table-engine`).
 
 ## Setup
 

@@ -1,10 +1,12 @@
-import { parseCssColor, rgbToHsv } from "../../internals/utils/color-conversion.js";
+import { parseCssColor } from "../../internals/utils/color-conversion.js";
 import type { VuColorAreaChangeDetail } from "../../color-area/color-area.js";
 import type { VuColorSliderChangeDetail } from "../../color-slider/color-slider.js";
 import type { VuColorSwatchSelectDetail } from "../../color-swatch/color-swatch.js";
 import type { VuColorPickerFormat } from "../color-picker.types.js";
 import {
-  formatCurrent,
+  committedText,
+  hsvKeepingAchromatic,
+  isEmptyColor,
   publish,
   setHsva,
   type ColorPickerStateHost,
@@ -34,22 +36,34 @@ export type ColorPickerHandlers = {
 
 /** Factory for picker event handlers that stop inner propagation and re-emit picker detail. */
 export function createColorPickerHandlers(host: ColorPickerHandlerHost): ColorPickerHandlers {
+  /**
+   * HSV from the area's native channel state (never from its quantized RGB): hue is kept
+   * unless it is a plane axis (or the plane is an RGB cube face), and HSL planes are
+   * converted analytically so saturation survives black / white.
+   */
+  const areaHsv = (detail: VuColorAreaChangeDetail): { h: number; s: number; v: number } => {
+    const hueIsAxis = detail.xChannel === "hue" || detail.yChannel === "hue";
+    const h = detail.colorSpace === "rgb" || hueIsAxis ? detail.hue : host._h;
+    if (detail.colorSpace !== "hsl") {
+      return { h, s: detail.saturation, v: detail.brightness };
+    }
+    const sl = detail.saturation / 100;
+    const l = detail.brightness / 100;
+    const v = l + sl * Math.min(l, 1 - l);
+    const s = v === 0 ? host._s : 2 * (1 - l / v) * 100;
+    return { h, s, v: v * 100 };
+  };
+
   const onAreaInput = (event: Event): void => {
     event.stopPropagation();
-    const detail = (event as CustomEvent<VuColorAreaChangeDetail>).detail;
-    const { hsv, rgb } = detail;
-    const gray = rgb.r === rgb.g && rgb.g === rgb.b;
-    const h = gray ? host._h : hsv.h;
-    setHsva(host, h, hsv.s, hsv.v, host._a, ["vu-input"]);
+    const { h, s, v } = areaHsv((event as CustomEvent<VuColorAreaChangeDetail>).detail);
+    setHsva(host, h, s, v, host._a, ["vu-input"]);
   };
 
   const onAreaChange = (event: Event): void => {
     event.stopPropagation();
-    const detail = (event as CustomEvent<VuColorAreaChangeDetail>).detail;
-    const { hsv, rgb } = detail;
-    const gray = rgb.r === rgb.g && rgb.g === rgb.b;
-    const h = gray ? host._h : hsv.h;
-    setHsva(host, h, hsv.s, hsv.v, host._a, ["vu-change"]);
+    const { h, s, v } = areaHsv((event as CustomEvent<VuColorAreaChangeDetail>).detail);
+    setHsva(host, h, s, v, host._a, ["vu-change"]);
     host.validateField();
   };
 
@@ -84,14 +98,13 @@ export function createColorPickerHandlers(host: ColorPickerHandlerHost): ColorPi
   };
 
   const onSwatchSelect = (event: Event): void => {
-    if (host.readonly) return;
     event.stopPropagation();
+    if (host.readonly) return;
     const detail = (event as CustomEvent<VuColorSwatchSelectDetail>).detail;
     const parsed = parseCssColor(detail.color);
     if (!parsed) return;
-    const hsv = rgbToHsv(parsed.rgb);
-    const h = parsed.rgb.r === parsed.rgb.g && parsed.rgb.g === parsed.rgb.b ? host._h : hsv.h;
-    setHsva(host, h, hsv.s, hsv.v, parsed.alpha, ["vu-input", "vu-change"]);
+    const hsv = hsvKeepingAchromatic(host, parsed.rgb);
+    setHsva(host, hsv.h, hsv.s, hsv.v, parsed.alpha, ["vu-input", "vu-change"]);
     host.validateField();
   };
 
@@ -103,9 +116,8 @@ export function createColorPickerHandlers(host: ColorPickerHandlerHost): ColorPi
     const parsed = parseCssColor(target.value);
     if (parsed) {
       host._inputInvalid = false;
-      const hsv = rgbToHsv(parsed.rgb);
-      const h = parsed.rgb.r === parsed.rgb.g && parsed.rgb.g === parsed.rgb.b ? host._h : hsv.h;
-      setHsva(host, h, hsv.s, hsv.v, parsed.alpha, ["vu-input"]);
+      const hsv = hsvKeepingAchromatic(host, parsed.rgb);
+      setHsva(host, hsv.h, hsv.s, hsv.v, parsed.alpha, ["vu-input"]);
     } else {
       host._inputInvalid = true;
     }
@@ -115,28 +127,29 @@ export function createColorPickerHandlers(host: ColorPickerHandlerHost): ColorPi
     if (host.readonly) return;
     host._inputDirty = false;
     if (host._inputInvalid) {
-      host._inputDraft = formatCurrent(host);
+      host._inputDraft = committedText(host);
       host._inputInvalid = false;
     }
-    publish(host, ["vu-change"]);
+    if (!isEmptyColor(host)) publish(host, ["vu-change"]);
     host.validateField();
   };
 
   const onInputBlur = (): void => {
     host._inputDirty = false;
-    host._inputDraft = formatCurrent(host);
+    host._inputDraft = committedText(host);
     host._inputInvalid = false;
     host.validateField();
   };
 
   const onFormatChange = (event: Event): void => {
+    event.stopPropagation();
     if (host.readonly) return;
     const detail = (event as CustomEvent<{ value: string }>).detail;
     if (detail && detail.value) {
       host.format = detail.value as VuColorPickerFormat;
     }
-    host._inputDraft = formatCurrent(host);
-    publish(host, ["vu-change"]);
+    host._inputDraft = committedText(host);
+    if (!isEmptyColor(host)) publish(host, ["vu-change"]);
     host.validateField();
   };
 

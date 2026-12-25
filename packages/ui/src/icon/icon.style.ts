@@ -1,6 +1,15 @@
 import { css } from "lit";
+import { directionHost } from "../internals/styles/direction.css.js";
 
 export const iconStyles = css`
+  ${directionHost}
+
+  /* Directional glyph (set from the icon name): points along the reading direction. A component
+     that sets its own 'scale' on the icon overrides this (one flip, never two). */
+  :host([data-rtl-mirror]) {
+    scale: var(--vu-dir, 1) 1;
+  }
+
   :host {
     display: inline-flex;
     align-items: center;
@@ -9,7 +18,10 @@ export const iconStyles = css`
     line-height: 0;
   }
 
+  /* Icon box = 1em square: size with font-size, colour with CSS color (currentColor). */
   [part="icon"] {
+    inline-size: 1em;
+    block-size: 1em;
     display: flex;
     align-items: center;
     justify-content: center;

@@ -1,0 +1,369 @@
+import { css } from "lit";
+import { forcedColorsIndicator } from "../internals/styles/forced-colors.css.js";
+import { forcedColorsFocusRing } from "../internals/styles/forced-colors.css.js";
+
+export const chatQuestionStyles = css`
+  :host {
+    display: block;
+    font-family: var(--vu-font-sans);
+    font-size: var(--vu-font-size-sm);
+    color: var(--vu-color-foreground);
+  }
+
+  :host([hidden]) {
+    display: none !important;
+  }
+
+  [part="base"] {
+    position: relative;
+    display: grid;
+    gap: var(--vu-space-3);
+    padding: var(--vu-space-3);
+    border: var(--vu-border-width) solid var(--vu-color-border);
+    border-radius: var(--vu-radius-lg);
+    background: var(--vu-color-surface);
+  }
+
+  .body {
+    display: grid;
+    gap: var(--vu-space-3);
+    min-inline-size: 0;
+  }
+
+  /* A long name without a break would run out of the card. */
+  .body,
+  .summaries {
+    overflow-wrap: anywhere;
+  }
+
+  .body.moved {
+    animation: question-in var(--vu-duration-normal) var(--vu-ease-out-fluid);
+  }
+
+  @keyframes question-in {
+    from {
+      opacity: 0;
+      transform: translateY(var(--vu-space-1));
+    }
+  }
+
+  .close {
+    position: absolute;
+    inset-block-start: var(--vu-space-1-5);
+    inset-inline-end: var(--vu-space-1-5);
+    z-index: 1;
+  }
+
+  /* The question wraps before the dismiss button. */
+  :host([closable]) .head {
+    padding-inline-end: calc(var(--vu-spacing) * 7);
+  }
+
+  .head,
+  .done {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--vu-space-2);
+  }
+
+  .lead {
+    flex: 0 0 auto;
+    margin-block-start: 1px;
+    color: var(--vu-color-accent-text);
+    font-size: 1.1rem;
+  }
+
+  [part="question"] {
+    font-weight: var(--vu-font-weight-semibold);
+  }
+
+  .detail {
+    margin-block-start: var(--vu-space-half);
+    color: var(--vu-color-muted);
+    font-size: var(--vu-font-size-xs);
+  }
+
+  /* One grouped list: full-bleed rows with hairlines that start at the label. */
+  .options {
+    display: grid;
+    margin-inline: calc(var(--vu-space-3) * -1);
+  }
+
+  [part="option"] {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: var(--vu-space-2);
+    padding: var(--vu-space-2-5) var(--vu-space-3);
+    cursor: pointer;
+    transition: background-color var(--vu-duration-fast) var(--vu-ease-out-cubic);
+  }
+
+  [part="option"]:not(:first-child)::before {
+    content: "";
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: calc(var(--vu-space-3) + 1rem + var(--vu-space-2)) 0;
+    border-block-start: var(--vu-border-width) solid var(--vu-color-separator);
+  }
+
+  @media (hover: hover) {
+    [part="option"]:hover {
+      background: var(--vu-color-fill-secondary);
+    }
+  }
+
+  [part="option"].checked {
+    background: color-mix(in oklab, var(--vu-color-accent) 8%, transparent);
+  }
+
+  [part="option"] input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  [part="option"]:has(input:focus-visible) .box {
+    box-shadow: var(--vu-focus-ring);
+  }
+
+  ${forcedColorsFocusRing('[part="option"]:has(input:focus-visible) .box')}
+
+  .box {
+    display: inline-grid;
+    flex: 0 0 auto;
+    place-items: center;
+    inline-size: 1rem;
+    block-size: 1rem;
+    /* Centred on the label's first line. */
+    margin-block-start: calc((1lh - 1rem) / 2);
+    border: 1.5px solid var(--vu-color-control-border);
+    border-radius: var(--vu-radius-full);
+    color: var(--vu-color-accent-foreground);
+  }
+
+  .box vu-icon {
+    font-size: 0.7rem;
+  }
+
+  .options.multiple .box {
+    border-radius: var(--vu-radius-xs);
+  }
+
+  .checked .box {
+    border-color: var(--vu-color-accent);
+    background: var(--vu-color-accent);
+  }
+
+  .text {
+    display: grid;
+    flex: 1 1 auto;
+    gap: 2px;
+    min-inline-size: 0;
+  }
+
+  .description {
+    color: var(--vu-color-muted);
+    font-size: var(--vu-font-size-xs);
+  }
+
+  .key {
+    flex: 0 0 auto;
+    min-inline-size: 1.25rem;
+    padding: 1px var(--vu-space-1);
+    border-radius: var(--vu-radius-xs);
+    background: var(--vu-color-fill-secondary);
+    color: var(--vu-color-muted);
+    font-size: var(--vu-font-size-2xs);
+    text-align: center;
+  }
+
+  [part="other"] {
+    margin: var(--vu-space-1) var(--vu-space-3) 0;
+    block-size: calc(var(--vu-spacing) * 8);
+    padding-inline: var(--vu-space-2-5);
+    border: var(--vu-border-width) solid var(--vu-color-field-border);
+    border-radius: calc(var(--vu-radius) * 0.8);
+    background: var(--vu-color-field);
+    color: inherit;
+    font: inherit;
+  }
+
+  [part="other"]:focus-visible {
+    outline: none;
+    border-color: var(--vu-color-field-border-focus);
+    box-shadow: var(--vu-focus-ring);
+  }
+
+  ${forcedColorsFocusRing('[part="other"]:focus-visible')}
+
+  .footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--vu-space-2);
+  }
+
+  [part="actions"] {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--vu-space-1-5);
+    margin-inline-start: auto;
+  }
+
+  [part="progress"] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--vu-space-1) var(--vu-space-2);
+    min-inline-size: 0;
+  }
+
+  .dots {
+    display: flex;
+    flex-wrap: wrap;
+    /* The first dot lines up with the question icon, not with its hit box. */
+    margin-inline-start: calc((var(--vu-space-2) - var(--vu-target-min)) / 2);
+  }
+
+  /* A 24px target around a small dot. */
+  [part="step"] {
+    display: grid;
+    place-items: center;
+    inline-size: var(--vu-target-min);
+    block-size: var(--vu-target-min);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--vu-radius-full);
+    background: none;
+    cursor: pointer;
+  }
+
+  /* Hollow: no answer yet. Filled: answered. Larger, in the accent: shown now. */
+  [part="step"]::before {
+    content: "";
+    box-sizing: border-box;
+    inline-size: var(--vu-space-2);
+    block-size: var(--vu-space-2);
+    border: 1.5px solid var(--vu-color-muted);
+    border-radius: var(--vu-radius-full);
+    transition:
+      background-color var(--vu-duration-fast) var(--vu-ease-out-cubic),
+      border-color var(--vu-duration-fast) var(--vu-ease-out-cubic),
+      scale var(--vu-duration-fast) var(--vu-ease-out-cubic);
+  }
+
+  [part="step"].answered::before {
+    background: var(--vu-color-muted);
+  }
+
+  [part="step"][aria-current="step"]::before {
+    border-color: var(--vu-color-accent);
+    scale: 1.25;
+  }
+
+  [part="step"].answered[aria-current="step"]::before {
+    background: var(--vu-color-accent);
+  }
+
+  @media (hover: hover) {
+    [part="step"]:hover::before {
+      border-color: var(--vu-color-accent);
+    }
+  }
+
+  [part="step"]:active::before {
+    scale: 0.96;
+  }
+
+  [part="step"]:focus-visible {
+    outline: none;
+    box-shadow: var(--vu-focus-ring);
+  }
+
+  ${forcedColorsIndicator('[part="step"].answered::before', "CanvasText")}
+  ${forcedColorsIndicator('[part="step"].answered[aria-current="step"]::before')}
+
+  @media (forced-colors: active) {
+    [part="step"][aria-current="step"]::before {
+      border-color: Highlight;
+    }
+
+    [part="step"]:focus-visible {
+      outline: 2px solid Highlight;
+    }
+  }
+
+  .count {
+    color: var(--vu-color-muted);
+    font-size: var(--vu-font-size-xs);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .count + .count::before {
+    content: "·";
+    margin-inline-end: var(--vu-space-2);
+  }
+
+  .visually-hidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .body.moved {
+      animation: none;
+    }
+
+    [part="step"]::before {
+      transition-duration: var(--vu-duration-instant);
+    }
+
+    [part="step"]:active::before {
+      scale: none;
+    }
+  }
+
+  .done {
+    padding-block: var(--vu-space-2);
+  }
+
+  .done:focus-visible {
+    outline: none;
+    box-shadow: var(--vu-focus-ring);
+  }
+
+  ${forcedColorsFocusRing(".done:focus-visible")}
+
+  .summaries {
+    display: grid;
+    gap: var(--vu-space-2);
+    min-inline-size: 0;
+  }
+
+  .summary {
+    display: grid;
+    gap: 2px;
+  }
+
+  .summary [part="question"] {
+    color: var(--vu-color-muted);
+    font-weight: var(--vu-font-weight-normal);
+  }
+
+  .answer {
+    font-weight: var(--vu-font-weight-medium);
+  }
+
+  .answer.skipped {
+    color: var(--vu-color-muted);
+    font-style: italic;
+  }
+`;

@@ -25,7 +25,9 @@ export const listStyles = css`
     padding: 0;
     list-style: none;
     border: var(--vu-border-width) solid var(--vu-color-border);
-    border-radius: var(--vu-radius-md);
+    border-radius: var(--vu-radius-surface);
+    /* Same resting elevation as the other bordered panels (accordion solid, card). */
+    box-shadow: var(--vu-shadow-surface);
     /* Clip corners on the shell; clip-margin keeps listitem focus rings visible. */
     overflow: clip;
     overflow-clip-margin: var(--vu-space-1-5);
@@ -40,14 +42,15 @@ export const listStyles = css`
     -webkit-backdrop-filter: var(--vu-surface-backdrop-filter);
   }
 
+  /* Same two-tone token ring as rows, cards and accordion headers. */
   [part="base"]:focus-visible {
-    outline: var(--vu-border-width-emphasis) solid var(--vu-color-focus);
-    outline-offset: var(--vu-space-half);
+    outline: none;
+    box-shadow: var(--vu-focus-ring), var(--vu-shadow-surface);
   }
 
   ::slotted(vu-listitem[data-subheader]:first-child) [part="subheader"] {
-    border-start-start-radius: var(--vu-radius-md);
-    border-start-end-radius: var(--vu-radius-md);
+    border-start-start-radius: var(--vu-radius-surface);
+    border-start-end-radius: var(--vu-radius-surface);
   }
 
   @media (prefers-contrast: more) {
@@ -56,7 +59,9 @@ export const listStyles = css`
     }
 
     [part="base"]:focus-visible {
-      outline-width: calc(var(--vu-border-width-emphasis) * 2);
+      box-shadow: none;
+      outline: calc(var(--vu-border-width-emphasis) * 2) solid var(--vu-color-focus);
+      outline-offset: var(--vu-space-half);
     }
   }
 
@@ -74,6 +79,7 @@ export const listStyles = css`
       border: var(--vu-border-width-emphasis) solid CanvasText;
       background: Canvas;
       color: CanvasText;
+      box-shadow: none;
     }
 
     [part="base"]:focus-visible {

@@ -1,5 +1,5 @@
-/** Intent hue for menu row copy and fills (Role A). */
-export type VuDropdownItemColor = "default" | "primary" | "success" | "warning" | "danger";
+/** Row role: `danger` marks a destructive action (destructive menu role). */
+export type VuDropdownItemColor = "default" | "danger";
 
 /** Density preset for row padding and type. */
 export type VuDropdownItemSize = "sm" | "md" | "lg";

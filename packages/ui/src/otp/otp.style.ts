@@ -3,16 +3,19 @@ import { fieldChromeVariantStyles } from "../internals/form/field-chrome.style.j
 import { fieldValidationStyles } from "../internals/form/field-validation.style.js";
 import { fieldToneSoftHost } from "../internals/styles/field-tone-soft.css.js";
 import { controlSizeMetricsTokens } from "../internals/styles/control-size-metrics.css.js";
+import { fieldShell, fieldShellTokens } from "../internals/styles/field-shell.css.js";
 
 export const otpStyles = css`
   ${fieldValidationStyles}
   ${fieldChromeVariantStyles}
   ${fieldToneSoftHost}
   ${controlSizeMetricsTokens}
+  ${fieldShellTokens}
 
   :host {
     display: inline-block;
     box-sizing: border-box;
+    max-inline-size: 100%;
     position: relative;
     font-family: var(--vu-font-sans);
     font-size: var(--vu-csm-field-font-size);
@@ -30,14 +33,13 @@ export const otpStyles = css`
 
     --otp-bg: var(--fc-bg);
     --otp-fg: var(--fc-fg);
-    --otp-border: var(--fc-border);
-    --otp-shadow: var(--fc-shadow);
     --otp-radius: var(--fc-radius);
-  }
 
-  :host([disabled]) {
-    pointer-events: none;
-    opacity: var(--vu-opacity-disabled-control);
+    /* Each cell is a Role E shell (fieldShell): one height, hover edge, ring, read-only. */
+    --field-shell-bg: var(--otp-bg);
+    --field-shell-fg: var(--otp-fg);
+    --field-shell-radius: var(--otp-radius);
+    --field-shell-block-size: var(--otp-cell-size);
   }
 
   :host([readonly]) .otp-label {
@@ -49,39 +51,12 @@ export const otpStyles = css`
     inline-size: 100%;
   }
 
-  :host([compact]) {
-    --otp-field-gap: var(--vu-space-1);
-  }
-
   :host([size="sm"]) {
     --otp-gap: var(--vu-space-1-5);
   }
 
   :host([size="lg"]) {
     --otp-gap: var(--vu-space-2-5);
-  }
-
-  :host([radius="none"]) {
-    --otp-radius: 0;
-    --fc-radius: 0;
-  }
-
-  :host([radius="sm"]) {
-    --otp-radius: var(--vu-control-radius-sm);
-  }
-  :host([radius="md"]) {
-    --otp-radius: var(--vu-control-radius-md);
-  }
-  :host([radius="lg"]) {
-    --otp-radius: var(--vu-control-radius-lg);
-  }
-  :host([radius="full"]) {
-    --otp-radius: var(--vu-radius-full);
-  }
-
-  :host([variant="underline"]) {
-    --otp-radius: 0;
-    --fc-radius: 0;
   }
 
   .otp-field {
@@ -94,7 +69,7 @@ export const otpStyles = css`
   .otp-label {
     display: block;
     color: var(--vu-color-foreground);
-    font-weight: var(--vu-font-weight-medium);
+    font-weight: var(--vu-font-weight-normal);
     font-size: inherit;
     line-height: var(--vu-line-height-snug);
     text-align: start;
@@ -106,6 +81,9 @@ export const otpStyles = css`
   }
 
   :host:not(:has([slot="label"])) .otp-label:not(:has([part="text"])) {
+    display: none;
+  }
+  :host([data-vu-slots]:not([data-vu-slots~="label"])) .otp-label:not(:has([part="text"])) {
     display: none;
   }
 
@@ -139,17 +117,41 @@ export const otpStyles = css`
   }
 
   @keyframes otp-shake {
-    0% { transform: translateX(0); }
-    25% { transform: translateX(calc(-1 * var(--vu-space-0-75))); }
-    50% { transform: translateX(var(--vu-space-0-75)); }
-    75% { transform: translateX(calc(-1 * var(--vu-space-0-75))); }
-    100% { transform: translateX(0); }
+    0% {
+      transform: translateX(0);
+    }
+    25% {
+      transform: translateX(calc(-1 * var(--vu-space-0-75)));
+    }
+    50% {
+      transform: translateX(var(--vu-space-0-75));
+    }
+    75% {
+      transform: translateX(calc(-1 * var(--vu-space-0-75)));
+    }
+    100% {
+      transform: translateX(0);
+    }
+  }
+
+  ${fieldShell(".otp-cell")}
+
+  /* Chunk break (3·3 for six digits): a wider gap instead of a glyph, so the code still reads
+     and pastes as one string. */
+  .otp-cell.group-end {
+    margin-inline-end: var(--vu-space-2);
+  }
+
+  /* RTL lays the row out reversed (codes stay left-to-right), so the gap sits on the start side. */
+  :dir(rtl) .otp-cell.group-end {
+    margin-inline-end: 0;
+    margin-inline-start: var(--vu-space-2);
   }
 
   .otp-cell {
-    box-sizing: border-box;
     inline-size: var(--otp-cell-size);
-    block-size: var(--otp-cell-size);
+    /* Long codes shrink their cells in a narrow card, down to the smallest touch target. */
+    min-inline-size: var(--vu-target-min);
     padding: 0;
     margin: 0;
     text-align: center;
@@ -157,96 +159,23 @@ export const otpStyles = css`
     font-size: var(--otp-cell-font);
     font-weight: var(--vu-font-weight-medium);
     line-height: var(--vu-line-height-none);
-    color: var(--otp-fg);
-    background: var(--otp-bg);
-    border: var(--otp-border);
-    border-radius: var(--otp-radius);
-    corner-shape: var(--vu-corner-shape, round);
-    box-shadow: var(--otp-shadow);
-    transition:
-      background-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      border-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      box-shadow var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      color var(--vu-duration-normal) var(--vu-ease-out-cubic);
     caret-color: var(--fc-interaction-color);
   }
 
-  :host([variant="underline"]) .otp-cell {
-    background: transparent;
-    border: var(--otp-border);
-    border-block-end: var(--vu-border-width) solid var(--vu-color-border);
-    border-radius: 0;
-    box-shadow: none;
-  }
-
-  :host([variant="underline"]) .otp-cell:focus-visible {
-    border-block-end-color: var(--fc-interaction-color);
-    box-shadow: none;
-  }
-
-  @media (hover: hover) {
-    :host(:not([disabled]):not([readonly])) .otp-cell:hover {
-      background: var(--otp-soft);
-    }
-
-    :host([variant="underline"]:not([disabled]):not([readonly])) .otp-cell:hover {
-      background: transparent;
-      border-block-end-color: var(--fc-interaction-color);
-    }
-  }
-
-  .otp-cell:focus {
-    outline: none;
-  }
-
+  /* The fieldShell ring (box-shadow on :focus-within) replaces the UA outline. */
   .otp-cell:focus-visible {
     outline: none;
-    box-shadow: var(--vu-focus-ring);
-  }
-
-  :host([variant="underline"]) .otp-cell:focus-visible {
-    box-shadow: none;
-  }
-
-  .otp-cell:disabled {
-    cursor: not-allowed;
-  }
-
-  .otp-cell[readonly] {
-    cursor: default;
   }
 
   @media (prefers-contrast: more) {
-    :host([variant="outline"]) .otp-cell {
-      border-width: var(--vu-border-width-emphasis);
-    }
-
-    :host([variant="underline"]) .otp-cell {
-      border-block-end-width: var(--vu-border-width-emphasis);
-    }
-  }
-
-  @media (prefers-reduced-transparency: reduce) {
-    :host([disabled]) {
-      opacity: 1;
-      filter: grayscale(1);
-    }
-  }
-
-  @media (forced-colors: active) {
-    .otp-cell:focus-visible {
-      outline: var(--vu-border-width-emphasis) solid CanvasText;
-      box-shadow: none;
+    .otp-cell {
+      --field-shell-border-width: var(--vu-border-width-emphasis);
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .otp-cells.shake {
       animation: none;
-    }
-
-    .otp-cell {
-      transition-duration: var(--vu-duration-instant);
     }
   }
 `;

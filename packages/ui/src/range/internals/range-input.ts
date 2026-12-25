@@ -24,10 +24,17 @@ function canMoveTo(host: RangeInputHost, value: number): boolean {
 
 /** Live `input` on the lower thumb. */
 export function handleRangeFromInput(host: RangeInputHost, event: Event): void {
-  if (host.disabled || host.readonly) return;
   const input = event.target as HTMLInputElement;
+  if (host.disabled || host.readonly) {
+    // Readonly stays focusable (not `disabled`); put the native thumb back.
+    input.value = String(host.from);
+    return;
+  }
   const clamped = clampRangeValue(host, Number(input.value));
-  if (!canMoveFrom(host, clamped)) return;
+  if (!canMoveFrom(host, clamped)) {
+    input.value = String(host.from);
+    return;
+  }
 
   if (host.commitOnly) {
     host.from = clamped;
@@ -36,7 +43,10 @@ export function handleRangeFromInput(host: RangeInputHost, event: Event): void {
   }
 
   const snapped = snapRangeValue(host, clamped);
-  if (!canMoveFrom(host, snapped)) return;
+  if (!canMoveFrom(host, snapped)) {
+    input.value = String(host.from);
+    return;
+  }
   if (snapped === host.from) return;
 
   host.from = snapped;
@@ -46,8 +56,12 @@ export function handleRangeFromInput(host: RangeInputHost, event: Event): void {
 
 /** Committed `change` on the lower thumb. */
 export function handleRangeFromChange(host: RangeInputHost, event: Event): void {
-  if (host.disabled || host.readonly) return;
   const input = event.target as HTMLInputElement;
+  if (host.disabled || host.readonly) {
+    // Readonly stays focusable (not `disabled`); put the native thumb back.
+    input.value = String(host.from);
+    return;
+  }
   const normalized = normalizeRangeSelection(host, Number(input.value), host.to);
   if (!normalized) {
     input.value = String(host.from);
@@ -64,10 +78,17 @@ export function handleRangeFromChange(host: RangeInputHost, event: Event): void 
 
 /** Live `input` on the upper thumb. */
 export function handleRangeToInput(host: RangeInputHost, event: Event): void {
-  if (host.disabled || host.readonly) return;
   const input = event.target as HTMLInputElement;
+  if (host.disabled || host.readonly) {
+    // Readonly stays focusable (not `disabled`); put the native thumb back.
+    input.value = String(host.to);
+    return;
+  }
   const clamped = clampRangeValue(host, Number(input.value));
-  if (!canMoveTo(host, clamped)) return;
+  if (!canMoveTo(host, clamped)) {
+    input.value = String(host.to);
+    return;
+  }
 
   if (host.commitOnly) {
     host.to = clamped;
@@ -76,7 +97,10 @@ export function handleRangeToInput(host: RangeInputHost, event: Event): void {
   }
 
   const snapped = snapRangeValue(host, clamped);
-  if (!canMoveTo(host, snapped)) return;
+  if (!canMoveTo(host, snapped)) {
+    input.value = String(host.to);
+    return;
+  }
   if (snapped === host.to) return;
 
   host.to = snapped;
@@ -86,8 +110,12 @@ export function handleRangeToInput(host: RangeInputHost, event: Event): void {
 
 /** Committed `change` on the upper thumb. */
 export function handleRangeToChange(host: RangeInputHost, event: Event): void {
-  if (host.disabled || host.readonly) return;
   const input = event.target as HTMLInputElement;
+  if (host.disabled || host.readonly) {
+    // Readonly stays focusable (not `disabled`); put the native thumb back.
+    input.value = String(host.to);
+    return;
+  }
   const normalized = normalizeRangeSelection(host, host.from, Number(input.value));
   if (!normalized) {
     input.value = String(host.to);

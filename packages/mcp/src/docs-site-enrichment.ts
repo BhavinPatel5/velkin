@@ -11,7 +11,9 @@ export type EnrichedComponentDoc = ComponentDocumentation & {
   enrichmentLayer?: "live" | "snapshot-only";
 };
 
-export async function enrichComponentDoc(doc: ComponentDocumentation): Promise<EnrichedComponentDoc> {
+export async function enrichComponentDoc(
+  doc: ComponentDocumentation,
+): Promise<EnrichedComponentDoc> {
   const base: EnrichedComponentDoc = {
     ...doc,
     enrichmentLayer: "snapshot-only",
@@ -30,24 +32,27 @@ export async function enrichComponentDoc(doc: ComponentDocumentation): Promise<E
     };
   }
 
+  /* The package describes the version that is installed. The website can be older or newer, so it only
+     fills in what the package does not have. */
   return {
     ...base,
     ...doc,
-    summary: live.body.description || doc.summary,
+    summary: doc.summary || (live.body.description ?? ""),
     docsUrl: live.body.docsUrl ?? base.docsUrl,
-    snippets: live.body.snippets ?? doc.snippets,
-    agentHints: live.body.agentHints?.length ? live.body.agentHints : doc.agentHints ?? base.agentHints,
+    snippets: doc.snippets ?? live.body.snippets,
+    agentHints:
+      [doc.agentHints, live.body.agentHints].find((hints) => hints?.length) ?? base.agentHints,
     related: live.body.related,
-    dependencies: live.body.dependencies?.length ? live.body.dependencies : doc.dependencies ?? base.dependencies,
+    dependencies:
+      [doc.dependencies, base.dependencies].find((names) => names?.length) ??
+      live.body.dependencies,
     docsSiteSource: live.url,
     enrichmentLayer: "live",
   };
 }
 
 function extractDependencies(doc: ComponentDocumentation): string[] {
-  return (doc.api.meta ?? [])
-    .filter((m) => m.label === "Dependency")
-    .map((m) => m.value);
+  return (doc.api.meta ?? []).filter((m) => m.label === "Dependency").map((m) => m.value);
 }
 
 function buildSnapshotHints(doc: ComponentDocumentation): string[] {

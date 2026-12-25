@@ -1,12 +1,15 @@
-import { html, LitElement, type PropertyValues } from "lit";
+import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { PopoverController } from "../internals/controllers/popover-controller.js";
 import { isClient } from "../internals/utils/env.js";
 import { releaseFocusWithin } from "../internals/utils/focus.js";
+import { readMotionDurationMs } from "../internals/utils/motion.js";
+import { cancelStagger, staggerEnter, staggerExit } from "../internals/utils/stagger.js";
 import {
   createMenuTypeaheadState,
   handleMenuKeydown,
+  isRtlElement,
   menuOrientationFromPlacement,
   menuRowLabel,
   type MenuTypeaheadState,
@@ -16,22 +19,23 @@ import {
   activeSpeeddialMenuRow,
   collectSpeeddialMenuRows,
   focusSpeeddialRowAt,
+  speeddialStaggerOffset,
   syncSpeeddialMenuRows,
 } from "./internals/speeddial-actions.js";
 import { speeddialPopoverOptions } from "./internals/speeddial.popover.js";
 import { speeddialStyles } from "./speeddial.style.js";
 import type {
   VuSpeeddialOpenChangeDetail,
-  VuSpeeddialColor,
-  VuSpeeddialDirection,
+  VuSpeeddialPlacement,
   VuSpeeddialSize,
 } from "./speeddial.types.js";
+import { defaultTruePresenceConverter } from "../internals/utils/boolean-attribute.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
+import { ignoreNestedOpenEvents } from "../internals/utils/nested-open-events.js";
 
 export type {
   VuSpeeddialOpenChangeDetail,
-  VuSpeeddialColor,
-  VuSpeeddialDirection,
+  VuSpeeddialPlacement,
   VuSpeeddialSize,
 } from "./speeddial.types.js";
 
@@ -50,7 +54,7 @@ const VIEWPORT_PAD = 100;
  *
  * @uiVModel open vu-open-change detail=open
  *
- * @slot - Action buttons (`<button>` or `<vu-button>`) shown when open.
+ * @slot - Action buttons (`<button>` or `<vu-button>`) shown when open. `<vu-button>` actions receive the dial's `size` and `radius="full"`.
  *
  * @csspart root - Positioning wrapper around the FAB and action cluster.
  * @csspart fab - Native toggle button for the speed dial.
@@ -60,17 +64,19 @@ const VIEWPORT_PAD = 100;
  * @cssproperty --speeddial-action-size - Slotted action button diameter.
  * @cssproperty --speeddial-gap - Gap between action buttons.
  * @cssproperty --speeddial-offset - Offset between FAB and the action cluster.
- * @cssproperty --speeddial-fab-bg - FAB background.
+ * @cssproperty --speeddial-fab-bg - FAB background. Default: the theme accent `var(--vu-color-accent)`.
  * @cssproperty --speeddial-fab-fg - FAB foreground.
+ * @cssproperty --speeddial-fab-shadow - FAB elevation (default `--vu-shadow-overlay`).
+ * @cssproperty --speeddial-action-shadow - Action elevation (default `--vu-shadow-raised`).
+ * @cssproperty --speeddial-action-hover-bg - Native action hover fill.
  *
  * @property {boolean} open - Whether the action cluster is open.
- * @property {VuSpeeddialDirection} direction - Preferred expansion side before viewport flip.
- * @property {VuSpeeddialColor} color - FAB intent color; defaults to `"primary"`.
+ * @property {VuSpeeddialPlacement} placement - Preferred expansion side before viewport flip.
  * @property {VuSpeeddialSize} size - FAB and action hit-target scale.
  * @property {string} icon - Iconify name for the FAB icon when closed.
- * @property {string} iconOpen - Iconify name when open (defaults to `ion:close`).
+ * @property {string} iconOpen - Iconify name when open (defaults to `ion:close`). The two glyphs cross-rotate; an empty string turns the closed glyph 45deg instead.
  * @property {string} label - Accessible name for the FAB (required when icon-only).
- * @property {boolean} closeOnEsc - Whether Escape closes the open cluster.
+ * @property {boolean} closeOnEscape - Whether Escape closes the open cluster.
  * @property {boolean} closeOnOutside - Whether pointer-down outside closes the open cluster.
  *
  * @method show - Opens the speed dial when actions are slotted.
@@ -93,9 +99,7 @@ export class VuSpeeddial extends LitElement {
   /** Whether the action cluster is open. */
   @property({ type: Boolean, reflect: true }) open = false;
   /** Preferred expansion side before viewport flip. */
-  @property({ type: String, reflect: true }) direction: VuSpeeddialDirection = "top";
-  /** FAB intent color; defaults to `"primary"`. */
-  @property({ type: String, reflect: true }) color: VuSpeeddialColor = "primary";
+  @property({ type: String, reflect: true }) placement: VuSpeeddialPlacement = "top";
   /** FAB and action hit-target scale. */
   @property({ type: String, reflect: true }) size: VuSpeeddialSize = "md";
   /** Iconify name for the FAB icon when closed. */
@@ -105,11 +109,13 @@ export class VuSpeeddial extends LitElement {
   /** Accessible name for the FAB (required when icon-only). */
   @property({ type: String }) label = "";
   /** Whether Escape closes the open cluster. */
-  @property({ type: Boolean, reflect: true }) closeOnEsc = true;
+  @property({ type: Boolean, reflect: true, converter: defaultTruePresenceConverter })
+  closeOnEscape = true;
   /** Whether pointer-down outside closes the open cluster. */
-  @property({ type: Boolean, reflect: true }) closeOnOutside = true;
+  @property({ type: Boolean, reflect: true, converter: defaultTruePresenceConverter })
+  closeOnOutside = true;
 
-  private _expand: VuSpeeddialDirection = "top";
+  private _expand: VuSpeeddialPlacement = "top";
 
   @query('[part="fab"]')
   private _fabEl?: HTMLButtonElement;
@@ -125,8 +131,13 @@ export class VuSpeeddial extends LitElement {
   private _ready = false;
   private _syncingOpen = false;
 
+  constructor() {
+    super();
+    ignoreNestedOpenEvents(this);
+  }
+
   /** Resolved expansion side after viewport clamping (read-only). */
-  get expand(): VuSpeeddialDirection {
+  get expand(): VuSpeeddialPlacement {
     return this._expand;
   }
 
@@ -143,21 +154,34 @@ export class VuSpeeddial extends LitElement {
   /** @internal Syncs PopoverController open state to the reflected `open` prop. */
   onActionsPopoverOpenChange(open: boolean): void {
     if (this._syncingOpen) return;
-    const wasOpen = this.open;
+    // Events, roving tabindex and the expand reset follow the `open` edge in `updated()`,
+    // so property / attribute driven changes report the same way as FAB / Escape / outside.
     if (this.open !== open) this.open = open;
-    if (!open) {
-      this._expand = this.direction;
+  }
+
+  override updated(changed: PropertyValues<this>): void {
+    if (!changed.has("open")) {
+      if (changed.has("size")) this._syncSlottedActions();
+      return;
+    }
+    const previous = changed.get("open") as boolean | undefined;
+    // `undefined` = first render (initial `open` attribute): not a transition.
+    const transition = this._ready && previous !== undefined && previous !== this.open;
+    // Choreograph against the side the cluster actually opened on, before the reset below.
+    if (transition) this._staggerActions(this.open);
+    if (!this.open) {
+      this._expand = this.placement;
       this._syncExpandAttr();
     }
-    if (this._ready && wasOpen !== open) {
-      this._emitOpenChange(open);
-    }
     this._syncSlottedActions();
+    if (transition) {
+      this._emitOpenChange(this.open);
+    }
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("direction") && !this.open) {
-      this._expand = this.direction;
+    if (changed.has("placement") && !this.open) {
+      this._expand = this.placement;
       this._syncExpandAttr();
     }
     if (changed.has("open") && changed.get("open") === true && !this.open) {
@@ -176,7 +200,7 @@ export class VuSpeeddial extends LitElement {
         this._syncingOpen = false;
       }
     }
-    if (changed.has("direction") && this.open) {
+    if (changed.has("placement") && this.open) {
       this._resolveExpandDirection();
       this._actionsPopover.position?.();
     }
@@ -228,10 +252,6 @@ export class VuSpeeddial extends LitElement {
     return explicit || "Speed dial";
   }
 
-  private _fabIcon(): string {
-    return this.open && this.iconOpen ? this.iconOpen : this.icon;
-  }
-
   private _syncExpandAttr(): void {
     const next = this._expand;
     if (this.getAttribute("data-expand") !== next) {
@@ -241,13 +261,13 @@ export class VuSpeeddial extends LitElement {
 
   private _resolveExpandDirection(): void {
     if (!isClient()) {
-      this._expand = this.direction;
+      this._expand = this.placement;
       return;
     }
 
     const rect = this.getBoundingClientRect();
     const { innerWidth, innerHeight } = window;
-    let next = this.direction;
+    let next = this.placement;
 
     if (next === "top" && rect.top < VIEWPORT_PAD) {
       next = "bottom";
@@ -274,7 +294,8 @@ export class VuSpeeddial extends LitElement {
     const rows = this._menuRows();
     if (rows.length === 0) return;
     const orientation = menuOrientationFromPlacement(this._expand);
-    const nextKey = orientation === "horizontal" ? "ArrowRight" : "ArrowDown";
+    const rowKey = isRtlElement(this) ? "ArrowLeft" : "ArrowRight";
+    const nextKey = orientation === "horizontal" ? rowKey : "ArrowDown";
     if (event.key === nextKey) {
       event.preventDefault();
       focusSpeeddialRowAt(rows, 0);
@@ -315,7 +336,37 @@ export class VuSpeeddial extends LitElement {
   };
 
   private _syncSlottedActions(): void {
-    syncSpeeddialMenuRows(this._menuRows(), this.open);
+    syncSpeeddialMenuRows(this._menuRows(), this.open, this.size);
+  }
+
+  /**
+   * Row choreography: rows settle in one after another (~30ms apart, capped),
+   * starting next to the FAB; on close they leave in reverse within the exit budget. The popover
+   * surface keeps the role preset. Reduced motion skips both (stagger.ts / PopoverController).
+   */
+  private _staggerActions(open: boolean): void {
+    const rows = this._menuRows();
+    if (rows.length === 0) return;
+    const offset = speeddialStaggerOffset(this._expand);
+    // Rows are in DOM order; for an upward / leftward dial the row nearest the FAB is the last.
+    const fromFab = this._expand === "top" || this._expand === "left" ? [...rows].reverse() : rows;
+    if (open) {
+      staggerEnter(fromFab, { scope: this, offset });
+      return;
+    }
+    const exitMs = readMotionDurationMs(this, "exit");
+    staggerExit(fromFab, {
+      scope: this,
+      offset,
+      durationMs: Math.round(exitMs * 0.6),
+      maxTotalMs: exitMs,
+    });
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    // A held exit frame must not leave light-DOM actions invisible if they are re-slotted elsewhere.
+    for (const row of this._menuRows()) cancelStagger(row);
   }
 
   private _emitOpenChange(open: boolean): void {
@@ -327,7 +378,7 @@ export class VuSpeeddial extends LitElement {
     );
     this.dispatchEvent(
       new CustomEvent<VuSpeeddialOpenChangeDetail>("vu-open-change", {
-        detail: { open, direction: this._expand },
+        detail: { open, placement: this._expand },
         bubbles: true,
         composed: true,
       }),
@@ -347,7 +398,15 @@ export class VuSpeeddial extends LitElement {
           @click=${this._onFabClick}
           @keydown=${this._onFabKeydown}
         >
-          <vu-icon .icon=${this._fabIcon()}></vu-icon>
+          <vu-icon
+            class=${this.iconOpen ? "fab-icon fab-icon-closed has-open" : "fab-icon fab-icon-closed"}
+            .icon=${this.icon}
+          ></vu-icon>
+          ${
+            this.iconOpen
+              ? html`<vu-icon class="fab-icon fab-icon-open" .icon=${this.iconOpen}></vu-icon>`
+              : nothing
+          }
         </button>
         <div
           part="actions"

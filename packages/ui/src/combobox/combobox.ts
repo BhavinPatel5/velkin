@@ -1,34 +1,24 @@
 import { LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, query, queryAll, state } from "lit/decorators.js";
 import { PopoverController } from "../internals/controllers/popover-controller.js";
+import { localized, msg } from "../internals/utils/localize.js";
 import { FormControlBase, type FormState } from "../internals/form/form-control-base.js";
 import { FieldValidationController } from "../internals/form/field-validation-controller.js";
-import {
-  customFieldValidator,
-  requiredFieldValidator,
-} from "../internals/form/field-validation.js";
+import { requiredFieldValidator } from "../internals/form/field-validation.js";
 import { unshadowFormControlFields } from "../internals/form/unshadow-fields.js";
 import { slotOrPropVisible } from "../internals/utils/slot.js";
-import {
-  motionDurationMs,
-  readMotionDurationMs,
-} from "../internals/utils/motion.js";
+import { motionDurationMs, readMotionDurationMs } from "../internals/utils/motion.js";
+import { isComposingKey } from "../internals/utils/composition.js";
 import { VuIcon } from "../icon/icon.js";
 import { VuCheckbox } from "../checkbox/checkbox.js";
 import { comboboxStyles } from "./combobox.style.js";
 import type {
-  VuComboboxAddDetail,
-  VuComboboxChangeDetail,
   VuComboboxFilteredRow,
-  VuComboboxInputDetail,
-  VuComboboxInvalidDetail,
   VuComboboxOption,
   VuComboboxRendererFn,
   VuComboboxSize,
-  VuComboboxTone,
   VuComboboxValue,
   VuComboboxVariant,
-  VuComboboxRadius
 } from "./combobox.types.js";
 import { emitComboboxAdd, emitComboboxInput } from "./internals/combobox-events.js";
 import { getComboboxFormValue, setValueFromFormState } from "./internals/combobox-form.js";
@@ -41,15 +31,30 @@ import {
 } from "./internals/combobox-keyboard.js";
 import {
   canAddOption,
+  rowForQuery,
   filterOptions,
   syncSelectedItemsWithValue,
+  waitingKeys,
 } from "./internals/combobox-options.js";
 import { renderCombobox } from "./internals/combobox-render.js";
+import type { ComboboxListVirtualizer } from "./internals/combobox-keyboard.js";
+import {
+  Virtualizer,
+  virtualizerRef,
+  type VirtualizerHostElement,
+} from "../internals/virtualizer/index.js";
 import { clearSelection, selectOption } from "./internals/combobox-selection.js";
-import { getErrorMessages, validateForForm } from "./internals/combobox-validation.js";
+import { validateForForm } from "./internals/combobox-validation.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
-
+import type {
+  VuComboboxAddDetail,
+  VuComboboxChangeDetail,
+  VuComboboxInputDetail,
+  VuComboboxInvalidDetail,
+  VuComboboxRendererContext,
+} from "./combobox.types.js";
+import { SlotPresenceController } from "../internals/controllers/slot-presence.js";
 export type {
   VuComboboxAddDetail,
   VuComboboxChangeDetail,
@@ -60,11 +65,14 @@ export type {
   VuComboboxRendererContext,
   VuComboboxRendererFn,
   VuComboboxSize,
-  VuComboboxTone,
   VuComboboxValue,
   VuComboboxVariant,
-  VuComboboxRadius
-} from "./combobox.types.js";
+};
+
+/** Validator signature for `validations` (inherited from the form control base). */
+export type { VuFormValidation } from "../internals/form/form-control-base.js";
+
+const DEFAULT_PLACEHOLDER = "Select an option";
 
 /**
  * @element vu-combobox
@@ -83,23 +91,21 @@ export type {
  *
  * @slot label - Rich label markup; takes precedence over string `label` when assigned.
  * @slot hint - Optional helper copy (HTML); overrides string `hint` when assigned.
- * @slot error - Replaces default validation message list when assigned.
+ * @slot error - Replaces the default messages while a validation fails.
  * @slot start - Leading unit or symbol inside the field container.
  * @slot end - Trailing unit or symbol inside the field container.
  *
- * @property {VuComboboxVariant} variant - Field chrome recipe. Default: `"default"`.
- * @property {VuComboboxTone} tone - Neutral chrome weight. Default: `"normal"`.
  * @property {VuComboboxSize} size - Field scale. Default: `"md"`.
- * @property {VuComboboxRadius} radius - Corner preset (`none`/`sm`/`md`/`lg`/`full`). Default: `md`.
+ * @property {VuComboboxVariant} variant - `outline` is the boxed field; `ghost` drops the box and takes the surrounding text size, for use inside a sentence or a settings row. Default: `"outline"`.
  * @property {boolean} block - Stretches the trigger to the container width. Default: `false`.
  * @property {string} name - Form field name. Default: `""`.
- * @property {string} defaultValue - Uncontrolled initial value; HTML attribute is `value`. Default: `""`.
+ * @property {string} defaultValue - Value restored by form reset (JSON array string when `multiple`); also seeds the initial selection when `value` is empty. HTML attribute is `defaultvalue`. Default: `""`.
  * @property {string | null} formId - ID of an external `<form>`; HTML attribute is `formid`. Default: `null`.
  * @property {boolean} disabled - Non-interactive state. Default: `false`.
  * @property {boolean} readonly - Read-only; keeps focus without editing. Default: `false`.
  * @property {boolean} required - Marks the field required for form validation. Default: `false`.
  * @property {string} requiredMessage - Message when `required` fails. Default: `"Selection is required."`.
- * @property {VuComboboxValue} value - Current selection; string or array when `multiple`.
+ * @property {VuComboboxValue} value - Current selection; string or array when `multiple`. HTML attribute `value` takes a string (JSON array string when `multiple`).
  * @property {string} placeholder - Empty-state hint and filter placeholder when `searchable`.
  * @property {string} label - Plain-text label; slotted `label` wins when assigned.
  * @property {string} hint - Helper text; `hint` slot wins when assigned.
@@ -111,7 +117,7 @@ export type {
  * @property {boolean} multiple - Multi-select chips instead of a single value. Default: `false`.
  * @property {number} visibleChips - Max chips shown inline before +N overflow. Default: `2`.
  * @property {boolean} showErrors - Renders validation errors below the field. Default: `false`.
- * @property {boolean} addOption - Allows creating a new option from the filter query. Default: `false`.
+ * @property {boolean} addOption - Lets Enter add the typed text as a new option, unless an option is highlighted with the arrow keys. Default: `false`.
  * @property {string} id - Host id; also prefixes internal control ids when set.
  * @property {string} ariaLabel - Accessible name when no visible label is present.
  * @property {boolean} validationActive - Shows validation affordances after first interaction. Default: `false`.
@@ -144,6 +150,7 @@ export type {
  * @csspart select-all - Select-all row in multi-select mode.
  * @csspart option - One selectable option row.
  * @csspart option-content - Custom or default label region inside an option row.
+ * @csspart option-check - Trailing check mark on the selected option (single-select).
  * @csspart highlighted-text - Search-highlighted label text.
  * @csspart no-options - Empty filter message row.
  * @csspart dropdown-scroller - Scrollable options region.
@@ -151,8 +158,9 @@ export type {
  * @csspart error-message - Validation error region.
  * @csspart error-line - One default validation string.
  *
- * @cssproperty --vu-combobox-panel-max-height - Max height of the options scroller. Default `200px`.
- * @cssproperty --vu-combobox-z-index - Stacking order for overflow-chip popover. Default `11`.
+ * @cssproperty --cbx-radius - Trigger corner radius. Default: scales with `size` (8 / 10 / 12px at the default theme radius, via `--fc-radius`).
+ * @cssproperty --cbx-panel-max-height - Max height of the options scroller. Default `200px` (50 spacing units).
+ * @cssproperty --cbx-panel-min-inline-size - Width of the `ghost` options panel when the trigger is narrower. Default `12rem`.
  * @cssproperty --cbx-input-min-inline - Min width of the filter input beside chips. Default `5.5rem`.
  *
  * @fires {CustomEvent<VuComboboxChangeDetail>} vu-change - Fired whenever selection changes.
@@ -166,8 +174,11 @@ export type {
  * @method reset Resets combobox state and clears validation UI.
  */
 @customElement("vu-combobox")
+@localized()
 @withComponentPresets
 export class VuCombobox extends FormControlBase {
+  /* Marks filled slots on the host so empty regions hide in every engine. */
+  private readonly slotPresence = new SlotPresenceController(this);
   static dependencies: Record<string, CustomElementConstructor> = {
     "vu-icon": VuIcon,
     "vu-checkbox": VuCheckbox,
@@ -180,21 +191,32 @@ export class VuCombobox extends FormControlBase {
     delegatesFocus: true,
   };
 
-  /** Field chrome recipe; mirrors `vu-counter`. */
-  @property({ type: String, reflect: true }) variant: VuComboboxVariant = "default";
-  /** Neutral surface weight for the trigger chrome. */
-  @property({ type: String, reflect: true }) tone: VuComboboxTone = "normal";
   /** Field scale; mirrors `vu-counter`. */
   @property({ type: String, reflect: true }) size: VuComboboxSize = "md";
-  /** Capsule trigger ends. */
-  @property({ type: String, reflect: true }) radius: VuComboboxRadius = "md";
+  /** Boxed field, or a borderless one that sits in running text. */
+  @property({
+    reflect: true,
+    converter: {
+      fromAttribute: (raw: string | null): VuComboboxVariant =>
+        raw === "ghost" ? "ghost" : "outline",
+      /* The default stays off the host, so existing markup keeps its attributes. */
+      toAttribute: (variant: VuComboboxVariant) => (variant === "ghost" ? "ghost" : null),
+    },
+  })
+  variant: VuComboboxVariant = "outline";
   /** Stretches the trigger to the container width. */
   @property({ type: Boolean, reflect: true }) block = false;
 
-  /** Current value; string in single mode or array when `multiple`. */
-  @property({ attribute: false }) value: VuComboboxValue = "";
+  /**
+   * Current value; string in single mode or array when `multiple`. The `value` attribute
+   * seeds it from markup (a JSON array string when `multiple`).
+   */
+  @property({
+    converter: { fromAttribute: (raw: string | null): VuComboboxValue => raw ?? "" },
+  })
+  value: VuComboboxValue = "";
   /** Empty-state hint; also the filter input placeholder when `searchable`. */
-  @property({ type: String }) placeholder = "Select An Option";
+  @property({ type: String }) placeholder = DEFAULT_PLACEHOLDER;
   /** Plain-text label; slotted `label` wins when assigned. */
   @property({ type: String }) label = "";
   /** Helper text; `hint` slot wins when assigned. */
@@ -219,12 +241,10 @@ export class VuCombobox extends FormControlBase {
   @property({ type: Boolean, reflect: true }) showErrors = false;
   /** Marks the field required for form validation. */
   @property({ type: Boolean, reflect: true }) override required = false;
-  /** Allows creating a new option from the filter query. */
+  /** Lets Enter add the typed text as a new option, unless an option is highlighted. */
   @property({ type: Boolean }) addOption = false;
   /** Message when `required` fails. */
   @property({ type: String }) override requiredMessage = "Selection is required.";
-  /** Host id; also prefixes internal control ids when set. */
-  @property({ type: String }) override id = "";
   /** Accessible name when no visible label is present. */
   @property({ type: String }) override ariaLabel = "";
   /** Read-only; keeps focus without editing. */
@@ -254,7 +274,13 @@ export class VuCombobox extends FormControlBase {
   @query(".overflow-chip") private overflowChipEl!: HTMLElement;
   @queryAll("[data-row-index]") rowEls!: NodeListOf<HTMLElement>;
 
+  /** @internal The user is typing, so an emptied field stays empty instead of showing the old label. */
+  editing = false;
+  /** @internal */
+  keyStates = new Map<string, "waiting" | "matched">();
   private _searchDebounceId: ReturnType<typeof setTimeout> | null = null;
+  /** `tabindex` that the `-1` written while disabled stands in for. */
+  private _enabledTabIndex: string | null = null;
   private static readonly _SEARCH_DEBOUNCE_MS = 150;
   private static readonly _SEARCH_DEBOUNCE_OPTIONS_THRESHOLD = 100;
 
@@ -285,6 +311,7 @@ export class VuCombobox extends FormControlBase {
         this.filterOptions();
         requestAnimationFrame(() => focusOnOpen(this));
       } else {
+        this.editing = false;
         if (this.activeIndex !== -1) this.activeIndex = -1;
         if (this.query !== "") {
           this.query = "";
@@ -332,12 +359,28 @@ export class VuCombobox extends FormControlBase {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    if (!this.hasAttribute("tabindex")) this.tabIndex = this.disabled ? -1 : 0;
-    if (this.id.trim()) this._triggerId = `${this.id.trim()}-trigger`;
+    if (!this.hasAttribute("tabindex")) this.tabIndex = 0;
     const defaultCapture = this.multiple
-      ? JSON.stringify(Array.isArray(this.value) ? this.value : [])
+      ? Array.isArray(this.value)
+        ? JSON.stringify(this.value)
+        : typeof this.value === "string" && this.value.trim()
+          ? this.value
+          : "[]"
       : String(this.value ?? "");
     this.captureDefaultValue(defaultCapture);
+  }
+
+  /**
+   * `id` stays the native accessor (so `el.id = …` sets the attribute and `getElementById`,
+   * `#id` CSS and `<label for>` keep working); observe it to re-derive internal ids.
+   */
+  static override get observedAttributes(): string[] {
+    return [...super.observedAttributes, "id", "aria-label"];
+  }
+
+  override attributeChangedCallback(name: string, old: string | null, value: string | null): void {
+    super.attributeChangedCallback(name, old, value);
+    if ((name === "id" || name === "aria-label") && old !== value) this.requestUpdate();
   }
 
   onChromeSlotChange = (): void => {
@@ -350,7 +393,11 @@ export class VuCombobox extends FormControlBase {
 
   private get _triggerAriaLabel(): string | typeof nothing {
     if (this._hasLabel) return nothing;
-    const a = this.ariaLabel.trim();
+    const a =
+      this.ariaLabel.trim() ||
+      this.getAttribute("aria-label")?.trim() ||
+      this.externalLabelText() ||
+      "";
     return a ? a : nothing;
   }
 
@@ -360,8 +407,9 @@ export class VuCombobox extends FormControlBase {
   }
 
   private _fieldValidators() {
+    // Required is the only built-in rule; `validateForForm` repeats it for the FACE validity
+    // path, so it is not added here (it would list the required message twice).
     return [
-      customFieldValidator(() => validateForForm(this)),
       requiredFieldValidator(
         this.required,
         () => this.isEmpty(),
@@ -432,10 +480,16 @@ export class VuCombobox extends FormControlBase {
     this.emitQueryChanged();
     this.filterOptions();
     this._validation.clear();
-    this.open = false;
+    this._closeList();
     this.syncFormValue();
     this.syncValidity();
     this.requestUpdate();
+  }
+
+  /** Closes through the popover controller: `open = false` alone leaves the panel on screen. */
+  private _closeList(): void {
+    if (this.open) void this.dropdownPopover.closePopover("api");
+    this.open = false;
   }
 
   override focus(options?: FocusOptions): void {
@@ -457,8 +511,8 @@ export class VuCombobox extends FormControlBase {
     return getComboboxFormValue(this);
   }
 
-  protected override setValueFromFormState(state: FormState): void {
-    setValueFromFormState(this, state);
+  protected override setValueFromFormState(formState: FormState): void {
+    setValueFromFormState(this, formState);
   }
 
   protected override syncFormValue(): void {
@@ -475,16 +529,17 @@ export class VuCombobox extends FormControlBase {
       this.internals.setFormValue(v);
       return;
     }
-      this.internals.setFormValue(v as string | File | null);
-    }
+    this.internals.setFormValue(v as string | File | null);
+  }
 
   protected override getValidityAnchor(): HTMLElement | undefined {
     return this.getNativeControl() ?? undefined;
   }
 
   protected override isEmpty(): boolean {
+    if (waitingKeys(this).length > 0) return false;
     if (this.multiple) return this.selectedItems.length === 0;
-      return this.selectedItems.length === 0 || !this.value;
+    return this.selectedItems.length === 0 || !this.value;
   }
 
   protected override getNativeControl(): HTMLElement | null {
@@ -504,21 +559,52 @@ export class VuCombobox extends FormControlBase {
     super.onFormReset();
     this.query = "";
     this.emitQueryChanged();
-    this.open = false;
+    this._closeList();
     this._validation.clear();
   }
 
-  protected override onFormDisabled(disabled: boolean): void {
-    this.disabled = disabled;
-  }
-
-  protected override onFormStateRestore(state: FormState): void {
-    this.setValueFromFormState(state);
+  protected override onFormStateRestore(formState: FormState): void {
+    this.setValueFromFormState(formState);
   }
 
   filterOptions = (): void => {
+    const before = this.filteredOptions;
     filterOptions(this);
+    if (this.filteredOptions !== before) this._syncActiveIndexToFilter();
   };
+
+  /**
+   * Keeps the keyboard highlight on a real row after the filtered list changes: the first
+   * match while a query is typed (none if it can be added), otherwise clamped to the last row.
+   */
+  private _syncActiveIndexToFilter(): void {
+    if (!this.open) return;
+    const count = this.filteredOptions.length;
+    if (count === 0) {
+      this.activeIndex = -1;
+      return;
+    }
+    if (this.query.trim()) {
+      this.activeIndex = rowForQuery(this);
+      return;
+    }
+    const maxIndex = this.headerRows + count - 1;
+    if (this.activeIndex > maxIndex) this.activeIndex = maxIndex;
+  }
+
+  /** Engine behind the virtualized option list (scroll-to-index for Home/End/long jumps). */
+  getListVirtualizer = (): ComboboxListVirtualizer | undefined => {
+    const content = this.shadowRoot?.querySelector(
+      ".dropdown-scroller [data-virtualize-content]",
+    ) as VirtualizerHostElement | null;
+    const engine = content?.[virtualizerRef];
+    return engine instanceof Virtualizer ? engine : undefined;
+  };
+
+  private _isValueEmpty(): boolean {
+    const v = this.value;
+    return v == null || v === "" || (Array.isArray(v) && v.length === 0);
+  }
 
   syncSelectedItemsWithValue = (): void => {
     syncSelectedItemsWithValue(this);
@@ -542,6 +628,9 @@ export class VuCombobox extends FormControlBase {
   };
 
   onSearchKeydown = (e: KeyboardEvent): void => {
+    /* These keys act on the rows, so they need the list of the typed text, not the previous one. */
+    if (["Enter", "ArrowDown", "ArrowUp"].includes(e.key) && !isComposingKey(e))
+      this._flushSearch();
     handleSearchKeydown(this, e);
   };
 
@@ -561,29 +650,36 @@ export class VuCombobox extends FormControlBase {
     if (this.disabled || this.readonly) return;
     if (!this.open) this.openDropdown();
     this.query = (event.target as HTMLInputElement).value;
+    this.editing = true;
+    /* The filter can be late, or find the same rows. */
+    if (this.addOption) this.activeIndex = rowForQuery(this);
     const optionsLength = this.options.length;
     const shouldDebounce =
       this.searchable && optionsLength > VuCombobox._SEARCH_DEBOUNCE_OPTIONS_THRESHOLD;
-    const applyFilter = () => {
-      this.filterOptions();
-      this.emitQueryChanged();
-    };
     if (shouldDebounce) {
       if (this._searchDebounceId != null) clearTimeout(this._searchDebounceId);
-      this._searchDebounceId = setTimeout(() => {
-        this._searchDebounceId = null;
-        applyFilter();
-      }, VuCombobox._SEARCH_DEBOUNCE_MS);
+      this._searchDebounceId = setTimeout(this._flushSearch, VuCombobox._SEARCH_DEBOUNCE_MS);
     } else {
-      applyFilter();
+      this.filterOptions();
+      this.emitQueryChanged();
     }
   };
 
-  handleAddOption = (e: MouseEvent): void => {
+  /** Runs the search that waits for the keystroke debounce, if any. */
+  private _flushSearch = (): void => {
+    if (this._searchDebounceId == null) return;
+    clearTimeout(this._searchDebounceId);
+    this._searchDebounceId = null;
+    this.filterOptions();
+    this.emitQueryChanged();
+  };
+
+  handleAddOption = (e: Event): void => {
     e.stopPropagation();
     if (this.disabled || this.readonly || !canAddOption(this)) return;
     emitComboboxAdd(this, this.query.trim());
     this.query = "";
+    this.editing = false;
     this.emitQueryChanged();
     this.filterOptions();
   };
@@ -613,7 +709,7 @@ export class VuCombobox extends FormControlBase {
     if (this.hasFieldInput) {
       if (!this.open) {
         this.validationActive = true;
-      this.dropdownPopover.openPopover();
+        this.dropdownPopover.openPopover();
       }
       this.searchInputEl?.focus();
       return;
@@ -624,7 +720,7 @@ export class VuCombobox extends FormControlBase {
   };
 
   toggleDropdown = (event: MouseEvent): void => {
-      event.stopPropagation();
+    event.stopPropagation();
     if (this.disabled || this.readonly) return;
     if (this.hiddenChipsOpen) this.hiddenPopover.closePopover("api");
     this.validationActive = true;
@@ -632,7 +728,7 @@ export class VuCombobox extends FormControlBase {
   };
 
   get triggerId(): string {
-    return this.id.trim() ? `${this.id.trim()}-trigger` : this._triggerId;
+    return (this.id ?? "").trim() ? `${(this.id ?? "").trim()}-trigger` : this._triggerId;
   }
 
   get listboxId(): string {
@@ -675,36 +771,52 @@ export class VuCombobox extends FormControlBase {
     return this._ariaDescribedBy;
   }
 
+  /** @internal The built-in placeholder follows the locale; the app's own text is shown as given. */
+  get placeholderText(): string {
+    if (this.placeholder !== DEFAULT_PLACEHOLDER) return this.placeholder;
+    return msg("Select an option", { desc: "Default placeholder of a combobox." });
+  }
+
   get triggerAriaLabel(): string | typeof nothing {
     return this._triggerAriaLabel;
   }
 
   override willUpdate(changed: PropertyValues): void {
-    if (changed.has("id") && this.id.trim()) {
-      this._triggerId = `${this.id.trim()}-trigger`;
+    super.willUpdate(changed);
+    // `defaultvalue` seeds the first render when no `value` was given (uncontrolled use).
+    if (!this.hasUpdated && this._isValueEmpty() && this.defaultValue.trim()) {
+      this.value = this.defaultValue as VuComboboxValue;
     }
     if (changed.has("disabled")) {
       if (this.disabled) {
         this.setAttribute("aria-disabled", "true");
+        this._enabledTabIndex = this.getAttribute("tabindex");
         this.tabIndex = -1;
       } else {
         this.removeAttribute("aria-disabled");
+        /* Unless the app changed it meanwhile. */
+        if (this._enabledTabIndex !== null && this.getAttribute("tabindex") === "-1") {
+          this.setAttribute("tabindex", this._enabledTabIndex);
+        }
+        this._enabledTabIndex = null;
         if (!this.hasAttribute("tabindex")) this.tabIndex = 0;
       }
     }
     if (changed.has("value")) {
+      this.editing = false;
       this.syncSelectedItemsWithValue();
       this.syncFormValue();
       this.syncValidity();
     }
-    if (changed.has("options")) {
+    if (changed.has("options") || changed.has("loading")) {
       if (!Array.isArray(this.options)) this.options = [];
       this.syncSelectedItemsWithValue();
       this.filterOptions();
       this.syncFormValue();
       this.syncValidity();
     }
-    if (changed.has("searchable") || changed.has("query")) {
+    // While a large-list keystroke debounce is pending, `handleInput` filters when it fires.
+    if (changed.has("searchable") || (changed.has("query") && this._searchDebounceId == null)) {
       this.filterOptions();
     }
     if (changed.has("validationErrors")) this.requestUpdate();

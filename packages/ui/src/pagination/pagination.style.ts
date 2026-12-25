@@ -9,10 +9,22 @@ import {
   menuPanelRadiusTokens,
 } from "../internals/styles/menu-panel-radius.css.js";
 import { controlSizeMetricsTokens } from "../internals/styles/control-size-metrics.css.js";
+import { directionHost } from "../internals/styles/direction.css.js";
+import { chromeItem, chromeItemTokens } from "../internals/styles/chrome-item.css.js";
+import { rowStateTokens, rowStates } from "../internals/styles/row-states.css.js";
+import { pressFeedback, pressFeedbackTokens } from "../internals/styles/press-feedback.css.js";
+import {
+  forcedColorsIndicator,
+  forcedColorsSelected,
+} from "../internals/styles/forced-colors.css.js";
 
 export const paginationStyles = css`
   ${overlaySurfaceGuard}
   ${controlSizeMetricsTokens}
+  ${directionHost}
+  ${chromeItemTokens}
+  ${rowStateTokens}
+  ${pressFeedbackTokens}
 
   :host {
     display: block;
@@ -20,7 +32,7 @@ export const paginationStyles = css`
     font-family: var(--vu-font-sans);
     --pg-control-size: var(--vu-csm-action-min-block-size);
     --pg-picker-width: var(--vu-csm-chrome-min-block-size);
-    --pg-picker-max-height: 15.625rem;
+    --pg-picker-max-height: calc(var(--vu-spacing) * 62.5);
     --pg-radius: var(--vu-control-radius-md);
     --pg-bar-gap: var(--vu-space-2);
     --pg-pages-gap: var(--vu-space-1);
@@ -30,6 +42,17 @@ export const paginationStyles = css`
     --menu-panel-radius: var(--pg-menu-radius);
     --menu-panel-pad: var(--pg-menu-pad);
     ${menuPanelRadiusTokens}
+    /* Page-picker rows: menu-cohesion hover. */
+    --row-hover-bg: var(--menu-overlay-hover);
+  }
+
+  /* Page / prev / next are square Role A items (vu-button height and radius) with the family
+     currentColor hover / press tints (chromeItem). */
+  :host,
+  :host([size]) {
+    --chrome-item-block-size: var(--pg-control-size);
+    --chrome-item-px: var(--vu-space-0);
+    --chrome-item-radius: var(--pg-radius);
   }
 
   ${menuOverlayCohesionSize}
@@ -44,18 +67,8 @@ export const paginationStyles = css`
     --pg-pages-gap: var(--vu-space-1-5);
   }
 
-  :host([radius="none"]) {
-    --pg-radius: 0;
-  }
-
-  :host([radius="sm"]) {
-    --pg-radius: var(--vu-control-radius-sm);
-  }
   :host([radius="md"]) {
     --pg-radius: var(--vu-control-radius-md);
-  }
-  :host([radius="lg"]) {
-    --pg-radius: var(--vu-control-radius-lg);
   }
   :host([radius="full"]) {
     --pg-radius: var(--vu-radius-full);
@@ -73,9 +86,13 @@ export const paginationStyles = css`
     display: none;
     position: absolute;
     inset: 0;
-    border-radius: var(--vu-radius-md);
-    background: color-mix(in oklab, var(--vu-color-surface) 60%, transparent);
-    z-index: 5;
+    border-radius: var(--vu-control-radius-md);
+    background: color-mix(
+      in oklab,
+      var(--vu-color-surface) calc(var(--vu-opacity-subtle) * 100%),
+      transparent
+    );
+    z-index: var(--vu-z-raised);
     align-items: center;
     justify-content: center;
   }
@@ -96,13 +113,12 @@ export const paginationStyles = css`
     font-size: var(--vu-csm-action-icon-size);
   }
 
-  /* Grid keeps prev/pages/next on one row; jump spans below without wrapping arrows. */
+  /* Grid keeps prev/pages/next on one row; jump spans below without wrapping arrows. The jump
+     row is implicit (auto-placed full width) so an absent jump adds no empty row or row gap. */
   [part="bar"] {
     display: grid;
     grid-template-columns: auto minmax(0, max-content) auto;
-    grid-template-areas:
-      "prev pages next"
-      "jump jump jump";
+    grid-template-areas: "prev pages next";
     align-items: center;
     justify-content: center;
     column-gap: var(--pg-bar-gap);
@@ -110,13 +126,27 @@ export const paginationStyles = css`
     inline-size: 100%;
   }
 
+  /* Fewer pages than wanted: the track still asks for the full row, so a content-sized host
+     grows back when there is room again. */
+  [part="bar"][data-narrow] {
+    grid-template-columns:
+      auto
+      minmax(
+        0,
+        calc(var(--pg-slots) * (var(--pg-control-size) + var(--pg-pages-gap)) - var(--pg-pages-gap))
+      )
+      auto;
+  }
+
+  [part="bar"][data-narrow] [part="pages"] {
+    justify-content: center;
+  }
+
   [part="picker"] {
     position: relative;
     display: grid;
     grid-template-columns: auto auto auto;
-    grid-template-areas:
-      "prev trigger next"
-      "jump jump jump";
+    grid-template-areas: "prev trigger next";
     align-items: center;
     justify-content: center;
     column-gap: var(--pg-bar-gap);
@@ -124,9 +154,12 @@ export const paginationStyles = css`
     inline-size: auto;
   }
 
+  /* The arrows hug the pages: when a wider jump row grows the auto arrow columns, the slack
+     goes outside the arrows instead of opening a gap between "prev" and the first page. */
   [part="bar"] > [part="prev"],
   [part="picker"] > [part="prev"] {
     grid-area: prev;
+    justify-self: end;
   }
 
   [part="pages"] {
@@ -146,6 +179,7 @@ export const paginationStyles = css`
   [part="bar"] > [part="next"],
   [part="picker"] > [part="next"] {
     grid-area: next;
+    justify-self: start;
   }
 
   [part="menu"] {
@@ -165,7 +199,7 @@ export const paginationStyles = css`
   }
 
   [part="jump"] {
-    grid-area: jump;
+    grid-column: 1 / -1;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -185,20 +219,28 @@ export const paginationStyles = css`
     border-radius: var(--pg-radius);
     padding: 0 var(--vu-space-1);
     flex-shrink: 0;
-    border: var(--vu-border-width) solid var(--vu-color-separator, var(--vu-border-primary));
-    background: var(--vu-color-surface);
-    color: var(--vu-color-foreground);
-    font-size: var(--vu-csm-action-font-size);
+    box-sizing: border-box;
+    border: var(--vu-border-width) solid var(--vu-color-field-border);
+    background: var(--vu-color-field);
+    color: var(--vu-color-field-foreground, var(--vu-color-foreground));
+    font-size: var(--vu-csm-field-font-size);
     font-family: inherit;
     text-align: center;
     transition:
-      border-color var(--vu-duration-fast) var(--vu-ease-out-cubic),
-      box-shadow var(--vu-duration-fast) var(--vu-ease-out-cubic);
+      border-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
+      box-shadow var(--vu-duration-normal) var(--vu-ease-out-cubic);
   }
 
+  @media (hover: hover) {
+    [part="jump-input"]:hover:not(:disabled):not(:focus) {
+      border-color: var(--vu-color-field-border-hover);
+    }
+  }
+
+  /* Field focus model: the ring only (no accent border swap). */
   [part="jump-input"]:focus-visible {
-    border-color: var(--vu-color-accent);
     outline: none;
+    border-color: var(--vu-color-field-border-focus);
     box-shadow: var(--vu-focus-ring);
   }
 
@@ -213,33 +255,36 @@ export const paginationStyles = css`
     margin: 0;
   }
 
+  /* Go: the default (gray) vu-button — Role A height, inline pad, semibold, radius. */
   [part="jump-go"] {
+    box-sizing: border-box;
     block-size: var(--pg-control-size);
-    padding-inline: var(--vu-space-2);
+    padding-inline: var(--vu-csm-action-px);
     border-radius: var(--pg-radius);
-    border: var(--vu-border-width) solid var(--vu-color-separator, var(--vu-border-primary));
-    background: var(--vu-color-surface);
-    color: var(--vu-color-foreground);
+    border: 0;
+    background: var(--vu-color-default-strong);
+    color: var(--vu-color-default-foreground);
     font-size: var(--vu-csm-action-font-size);
+    font-weight: var(--vu-font-weight-semibold);
     font-family: inherit;
     cursor: pointer;
     user-select: none;
-    transition: background-color var(--vu-duration-fast) var(--vu-ease-out-cubic);
+    transition:
+      background-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
+      var(--press-transition);
   }
 
   @media (hover: hover) {
     [part="jump-go"]:hover:not(:disabled) {
-      background: var(--surface-tone-hover, var(--vu-color-surface-hover));
+      background: var(--vu-color-default-strong-hover);
     }
   }
 
-  [part="jump-go"]:active:not(:disabled) {
-    transform: translateY(1px);
-  }
+  ${pressFeedback('[part="jump-go"]', { mode: "both", transition: false, inert: '[part="jump-go"]:disabled' })}
 
   [part="jump-go"]:disabled {
     opacity: var(--vu-opacity-disabled-control);
-    cursor: not-allowed;
+    cursor: var(--vu-cursor-disabled, not-allowed);
   }
 
   [part="page"],
@@ -249,101 +294,120 @@ export const paginationStyles = css`
     block-size: var(--pg-control-size);
     flex-shrink: 0;
     background-color: transparent;
-    border-radius: var(--pg-radius);
     font-size: var(--vu-csm-action-font-size);
+    /* Quiet numbers; only the current page is emphasised. */
+    font-weight: var(--vu-font-weight-normal);
     font-family: inherit;
+    /* Page numbers keep one width per digit, so the row never shifts as pages change. */
+    font-variant-numeric: tabular-nums;
     color: var(--vu-color-foreground);
     cursor: pointer;
     user-select: none;
     white-space: nowrap;
-    transition:
-      background-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      color var(--vu-duration-fast) var(--vu-ease-out-cubic);
     display: flex;
     border: none;
-    align-items: center;
     justify-content: center;
     position: relative;
-    z-index: 1;
   }
 
-  :dir(rtl) [part="prev"],
-  :dir(rtl) [part="next"] {
-    rotate: 180deg;
-  }
+  ${chromeItem({
+    item: '[part="page"], [part="prev"], [part="next"]',
+    disabled:
+      ':is([part="page"], [part="prev"], [part="next"]):is(:disabled, [aria-disabled="true"])',
+  })}
 
-  @media (hover: hover) {
-    [part="page"]:hover:not(:disabled):not([aria-current="page"]),
-    [part="prev"]:hover:not(:disabled),
-    [part="next"]:hover:not(:disabled) {
-      background-color: var(--surface-tone-hover, var(--vu-color-surface-hover));
-    }
-    [part="page"][aria-current="page"]:hover:not(:disabled) {
-      background-color: color-mix(in oklab, var(--vu-color-accent) 88%, black);
-      color: var(--vu-color-accent-foreground);
-    }
-  }
-
-  [part="page"]:active:not(:disabled),
-  [part="prev"]:active:not(:disabled),
-  [part="next"]:active:not(:disabled) {
-    transform: translateY(1px);
-  }
-
-  [part="page"]:focus-visible,
-  [part="prev"]:focus-visible,
-  [part="next"]:focus-visible,
-  [part="trigger"]:focus-visible,
-  [part="jump-go"]:focus-visible {
-    background-color: var(--surface-tone-hover, var(--vu-color-surface-hover));
-    outline: none;
-    box-shadow: var(--vu-focus-ring);
+  /* RTL: mirror the arrow glyphs (not the button, so the press nudge stays downward). */
+  :is([part="prev"], [part="next"]) vu-icon {
+    scale: var(--vu-dir, 1) 1;
   }
 
   [part="page"][aria-current="page"] {
-    background-color: var(--vu-color-accent);
-    color: var(--vu-color-accent-foreground);
+    background-color: var(--vu-color-accent-soft);
+    color: var(--vu-color-accent-soft-foreground);
+    font-weight: var(--vu-font-weight-semibold);
   }
 
-  [part="page"]:disabled,
-  [part="prev"]:disabled,
-  [part="next"]:disabled {
-    color: var(--vu-color-muted);
-    background-color: transparent;
-    cursor: not-allowed;
+  @media (hover: hover) {
+    [part="page"][aria-current="page"]:hover:not(:disabled) {
+      background-color: var(--vu-color-accent-soft-hover);
+    }
+  }
+
+  /* Disabled: the opacity token only (no extra muted colour, no double dim). */
+  :is([part="page"], [part="prev"], [part="next"]):disabled {
     pointer-events: none;
-    opacity: var(--vu-opacity-disabled-control);
   }
 
+  ${forcedColorsSelected('[part="page"][aria-current="page"]')}
+
+  /* "4 of 12": the total is muted after the current page (compact pager). */
+  .trigger-value {
+    font-variant-numeric: tabular-nums;
+  }
+  .trigger-total {
+    color: var(--vu-color-muted);
+    font-weight: var(--vu-font-weight-normal);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* Page-picker trigger reads as a select: field edge + chevron at the control height. */
   [part="trigger"] {
-    border: none;
-    color: var(--vu-color-foreground);
-    background-color: transparent;
-    padding: var(--vu-space-1) var(--vu-space-3);
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--vu-csm-field-gap);
+    box-sizing: border-box;
+    block-size: var(--pg-control-size);
+    min-inline-size: var(--pg-picker-width);
+    padding-block: 0;
+    padding-inline: var(--vu-csm-field-px);
+    border: var(--vu-border-width) solid var(--vu-color-field-border);
     border-radius: var(--pg-radius);
+    background-color: var(--vu-color-field);
+    color: var(--vu-color-field-foreground, var(--vu-color-foreground));
     cursor: pointer;
     user-select: none;
-    inline-size: var(--pg-picker-width);
     font-family: inherit;
     font-size: var(--vu-csm-action-font-size);
-    transition: background-color var(--vu-duration-fast) var(--vu-ease-out-cubic);
+    font-weight: var(--vu-font-weight-medium);
+    font-variant-numeric: tabular-nums;
+    transition:
+      border-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
+      box-shadow var(--vu-duration-normal) var(--vu-ease-out-cubic);
   }
 
   @media (hover: hover) {
     [part="trigger"]:hover:not(:disabled) {
-      background-color: var(--surface-tone-hover, var(--vu-color-surface-hover));
+      border-color: var(--vu-color-field-border-hover);
     }
   }
 
-  [part="trigger"]:active:not(:disabled) {
-    transform: translateY(1px);
+  [part="trigger"] .trigger-chevron {
+    font-size: var(--vu-csm-field-icon-size);
+    color: var(--vu-color-muted);
+  }
+
+  [part="trigger"]:focus-visible,
+  [part="trigger"][aria-expanded="true"] {
+    outline: none;
+    box-shadow: var(--vu-focus-ring);
+  }
+
+  [part="jump-go"]:focus-visible {
+    outline: none;
+    box-shadow: var(--vu-focus-ring);
   }
 
   [part="menu"] {
     position: fixed;
-    inline-size: var(--pg-picker-width, var(--vu-space-12));
-    inset-inline-start: var(--pg-picker-left, 0);
-    inset-block-start: var(--pg-picker-top, 0);
+    min-inline-size: var(--menu-overlay-min-inline-size);
+    /* Physical: the popover controller writes viewport x / y (it already handles RTL alignment);
+       a logical inline-start inset would read that x from the right edge in RTL. The UA
+       [popover] inset:0 is cleared first, or RTL resolves the box from right:0 and ignores left. */
+    inset: auto;
+    left: var(--pg-picker-left, 0);
+    top: var(--pg-picker-top, 0);
     margin: 0;
     max-block-size: var(--pg-picker-max-height);
     overflow-x: hidden;
@@ -352,7 +416,7 @@ export const paginationStyles = css`
     color: var(--menu-overlay-fg);
     box-shadow: var(--menu-overlay-shadow, var(--vu-shadow-surface));
     border-radius: var(--pg-menu-radius);
-    border: var(--menu-overlay-border, var(--vu-border-width) solid var(--vu-color-border));
+    border: var(--menu-overlay-border);
     padding: var(--pg-menu-pad);
     backdrop-filter: var(--menu-overlay-backdrop-filter, var(--vu-overlay-backdrop-filter));
     -webkit-backdrop-filter: var(--menu-overlay-backdrop-filter, var(--vu-overlay-backdrop-filter));
@@ -365,47 +429,23 @@ export const paginationStyles = css`
     display: flex;
     align-items: center;
     justify-content: center;
-    background: transparent;
-    border: 1px solid transparent;
-    min-block-size: var(--menu-overlay-row-min-block-size);
+    border: var(--vu-border-width) solid transparent;
+    --row-height: var(--menu-overlay-row-min-block-size);
     padding-block: var(--menu-overlay-row-pad-block);
     padding-inline: var(--menu-overlay-row-pad-inline);
-    color: var(--menu-overlay-fg);
     cursor: pointer;
     inline-size: 100%;
     text-align: center;
+    font-variant-numeric: tabular-nums;
     font-size: var(--menu-overlay-row-font-size);
     font-family: inherit;
     box-sizing: border-box;
     ${menuPanelItemCorners}
     user-select: none;
-    transition: background-color var(--vu-duration-fast) var(--vu-ease-out-cubic);
   }
 
-  @media (hover: hover) {
-    [part="menu"] button:hover:not(:disabled):not([aria-selected="true"]) {
-      background: var(--menu-overlay-hover);
-    }
-    [part="menu"] button[aria-selected="true"]:hover:not(:disabled) {
-      background: color-mix(in oklab, var(--vu-color-accent-soft) 82%, var(--vu-color-accent));
-      color: var(--vu-color-accent);
-    }
-  }
-
-  [part="menu"] button:focus-visible {
-    outline: none;
-    box-shadow: var(--vu-focus-ring);
-  }
-
-  [part="menu"] button[aria-selected="true"] {
-    background: var(--vu-color-accent-soft);
-    color: var(--vu-color-accent);
-  }
-
-  [part="menu"] button:disabled {
-    cursor: not-allowed;
-    opacity: var(--vu-opacity-disabled-control);
-  }
+  /* Listbox rows: menu hover, accent-soft selection, inset focus (the menu scrolls). */
+  ${rowStates({ row: '[part="menu"] button', indicator: false })}
 
   [part="progress"] {
     inline-size: 100%;
@@ -416,28 +456,28 @@ export const paginationStyles = css`
     margin-block-start: var(--vu-space-1);
   }
 
+  /* Full-width bar scaled to the progress (transform-only); grows from the inline start. */
   [part="fill"] {
     block-size: 100%;
+    inline-size: 100%;
     background-color: var(--vu-color-accent);
-    transition: inline-size var(--vu-duration-normal) var(--vu-ease-out-cubic);
+    transform-origin: left center;
+    scale: var(--pg-progress, 0%) 1;
+    transition: scale var(--vu-duration-normal) var(--vu-ease-out-cubic);
   }
 
+  :host(:dir(rtl)) [part="fill"] {
+    transform-origin: right center;
+  }
+
+  ${forcedColorsIndicator('[part="fill"]')}
+
   @media (prefers-reduced-motion: reduce) {
-    [part="page"],
-    [part="prev"],
-    [part="next"],
     [part="trigger"],
-    [part="jump-go"],
+    [part="trigger"] .trigger-chevron,
+    [part="jump-input"],
     [part="fill"] {
       transition-duration: var(--vu-duration-instant);
-    }
-
-    [part="page"]:active:not(:disabled),
-    [part="prev"]:active:not(:disabled),
-    [part="next"]:active:not(:disabled),
-    [part="trigger"]:active:not(:disabled),
-    [part="jump-go"]:active:not(:disabled) {
-      transform: none;
     }
   }
 
@@ -451,7 +491,7 @@ export const paginationStyles = css`
     [part="jump-input"],
     [part="jump-go"],
     [part="menu"] {
-      border-width: var(--vu-border-width-emphasis, 2px);
+      border-width: var(--vu-border-width-emphasis);
     }
   }
 
@@ -460,21 +500,15 @@ export const paginationStyles = css`
     [part="prev"],
     [part="next"],
     [part="trigger"],
-    [part="menu"] button,
     [part="jump-input"],
     [part="jump-go"] {
-      forced-color-adjust: none;
-      border: 1px solid CanvasText;
+      border: var(--vu-border-width) solid CanvasText;
     }
 
-    [part="page"]:focus-visible,
-    [part="prev"]:focus-visible,
-    [part="next"]:focus-visible,
     [part="trigger"]:focus-visible,
     [part="jump-go"]:focus-visible,
-    [part="jump-input"]:focus-visible,
-    [part="menu"] button:focus-visible {
-      outline: var(--vu-border-width-emphasis) solid CanvasText;
+    [part="jump-input"]:focus-visible {
+      outline: var(--vu-border-width-emphasis) solid Highlight;
       outline-offset: var(--vu-space-half);
       box-shadow: none;
     }

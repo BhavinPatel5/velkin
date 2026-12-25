@@ -39,7 +39,8 @@ export function focusMenuRowByPrefix<T extends { focus(): void }>(
 ): number {
   const lower = prefix.toLowerCase();
   if (items.length === 0 || lower.length === 0) return -1;
-  const start = from < 0 ? 0 : from;
+  // No active row: start "before" row 0 so offset 1 checks row 0 first.
+  const start = from < 0 ? -1 : from;
   for (let offset = 1; offset <= items.length; offset++) {
     const i = (start + offset) % items.length;
     if (labelOf(items[i]).toLowerCase().startsWith(lower)) {
@@ -80,6 +81,37 @@ export function menuRowIndex(items: HTMLElement[], active: Element | null): numb
   return -1;
 }
 
+/**
+ * Resolved writing direction of `el`: the nearest `dir="ltr" | "rtl"` on the composed ancestor
+ * chain (slot assignment and shadow hosts included), else the computed CSS `direction`.
+ */
+export function isRtlElement(el: Element | null | undefined): boolean {
+  if (!el) return false;
+  let node: Node | null = el;
+  while (node) {
+    if (node instanceof Element) {
+      const dir = node.getAttribute("dir")?.toLowerCase();
+      if (dir === "rtl") return true;
+      if (dir === "ltr") return false;
+    }
+    const slot: HTMLSlotElement | null = (node as Element).assignedSlot ?? null;
+    node = slot ?? node.parentNode ?? (node instanceof ShadowRoot ? node.host : null);
+  }
+  return typeof getComputedStyle === "function" && getComputedStyle(el).direction === "rtl";
+}
+
+/**
+ * Submenu open / close keys (APG): ArrowRight opens and ArrowLeft closes in LTR; mirrored in RTL.
+ */
+export function submenuArrowKeys(el: Element | null | undefined): {
+  open: "ArrowRight" | "ArrowLeft";
+  close: "ArrowRight" | "ArrowLeft";
+} {
+  return isRtlElement(el)
+    ? { open: "ArrowLeft", close: "ArrowRight" }
+    : { open: "ArrowRight", close: "ArrowLeft" };
+}
+
 /** Maps popover placement to menu keyboard orientation. */
 export function menuOrientationFromPlacement(
   placement: "top" | "bottom" | "left" | "right" | "auto",
@@ -115,8 +147,11 @@ export function handleMenuKeydown(
 ): void {
   if (items.length === 0) return;
   const idx = menuRowIndex(items, active);
-  const nextKey = orientation === "horizontal" ? "ArrowRight" : "ArrowDown";
-  const prevKey = orientation === "horizontal" ? "ArrowLeft" : "ArrowUp";
+  let [prevKey, nextKey] = ["ArrowUp", "ArrowDown"];
+  if (orientation === "horizontal") {
+    [prevKey, nextKey] = ["ArrowLeft", "ArrowRight"];
+    if (isRtlElement(items[0])) [prevKey, nextKey] = [nextKey, prevKey];
+  }
 
   switch (event.key) {
     case nextKey:

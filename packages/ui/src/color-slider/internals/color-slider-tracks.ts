@@ -49,9 +49,11 @@ function buildHueTrack(
   orientation: VuColorSliderOrientation,
 ): string {
   const dir = gradientDir(orientation);
-  const { s, v } = hsv;
+  /* The hue rail always shows the full-colour spectrum (colour pickers): drawn at the current
+     saturation / brightness it went blank for white, grey and near-black values. */
+  void hsv;
   const stops = [0, 60, 120, 180, 240, 300, 360].map((h) => {
-    const rgb = hsvToRgb(h, s, v);
+    const rgb = hsvToRgb(h, 100, 100);
     const pct = (h / 360) * 100;
     return `${rgbToCss(rgb)} ${pct}%`;
   });
@@ -130,9 +132,17 @@ export function buildSliderTrackSolid(
   space: VuColorSliderColorSpace,
   ech: VuColorSliderChannel,
   orientation: VuColorSliderOrientation,
+  /** Remembered hue / saturations (survive achromatic colors). */
+  mem?: { h: number; sv: number; sl: number },
 ): string {
   const hsv = rgbToHsv(parsed.rgb);
   const hsl = rgbToHsl(parsed.rgb);
+  if (mem) {
+    hsv.h = mem.h;
+    hsv.s = mem.sv;
+    hsl.h = mem.h;
+    hsl.s = mem.sl;
+  }
   if (ech === "hue") {
     return buildHueTrack(hsv, orientation);
   }

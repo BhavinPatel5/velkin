@@ -1,4 +1,3 @@
-import { resolveRadius } from "../../internals/utils/size-resolver.js";
 import type { VuSkeletonVariant } from "../skeleton.types.js";
 
 export type SkeletonDimensions = {
@@ -25,20 +24,17 @@ const VARIANT_DEFAULTS: Record<VuSkeletonVariant, SkeletonDimensions> = {
   },
 };
 
-/** Merges variant defaults with author overrides for inline skeleton styles. */
+/** Merges variant defaults with author width / height overrides for inline skeleton styles. */
 export function resolveSkeletonDimensions(
   variant: VuSkeletonVariant,
-  width: string,
-  height: string,
-  radius: string,
+  width: string | null | undefined,
+  height: string | null | undefined,
 ): SkeletonDimensions {
-  const defaults = VARIANT_DEFAULTS[variant];
+  /* Unknown variants (typos such as "circle") fall back instead of throwing in render. */
+  const defaults = VARIANT_DEFAULTS[variant] ?? VARIANT_DEFAULTS.rectangular;
   return {
-    width: width.trim() || defaults.width,
-    height: height.trim() || defaults.height,
-    borderRadius:
-      radius.trim() && variant !== "circular"
-        ? resolveRadius(radius.trim())
-        : defaults.borderRadius,
+    width: String(width ?? "").trim() || defaults.width,
+    height: String(height ?? "").trim() || defaults.height,
+    borderRadius: defaults.borderRadius,
   };
 }

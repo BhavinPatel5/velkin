@@ -1,5 +1,10 @@
-import type { ReactiveController, ReactiveControllerHost } from "lit";
-import { LitElement, type PropertyDeclaration } from "lit";
+import type {
+  CSSResultGroup,
+  CSSResultOrNative,
+  ReactiveController,
+  ReactiveControllerHost,
+} from "lit";
+import { LitElement, type PropertyDeclaration, type PropertyValues } from "lit";
 import { ContextConsumer } from "@lit/context";
 import {
   applyPresetLayer,
@@ -11,9 +16,11 @@ import {
   findNearestPresetsConfig,
   getPresetLayer,
   isVuCompositeInternal,
+  restoreMissingProps,
   type ComponentPresetKey,
   type ComponentPresetsConfig,
 } from "../utils/component-presets.js";
+import { hiddenHost } from "../styles/hidden-host.css.js";
 import { reflectString } from "../utils/reflect-string.js";
 
 type PresetHost = ReactiveControllerHost &
@@ -54,10 +61,7 @@ export type PresetControllerOptions = {
  * or rely on the follow-up `requestUpdate` scheduled when props change.
  */
 export class PresetController implements ReactiveController {
-  private readonly _consumer: ContextConsumer<
-    typeof configContext,
-    PresetHost
-  >;
+  private readonly _consumer: ContextConsumer<typeof configContext, PresetHost>;
 
   /** Bumps when context / applied props change. */
   revision = 0;
@@ -106,11 +110,7 @@ export class PresetController implements ReactiveController {
   hostUpdate(): void {
     const presetName = String(this.host.preset ?? "");
     const paused = this._isPaused();
-    if (
-      presetName !== this._lastPresetName ||
-      paused !== this._lastPaused ||
-      this._applyQueued
-    ) {
+    if (presetName !== this._lastPresetName || paused !== this._lastPaused || this._applyQueued) {
       this._applyNow();
     }
   }
@@ -129,9 +129,7 @@ export class PresetController implements ReactiveController {
    * chrome (inside another `vu-*` shadow root).
    */
   private _isPaused(): boolean {
-    return (
-      Boolean(this.options.isPaused?.()) || isVuCompositeInternal(this.host)
-    );
+    return Boolean(this.options.isPaused?.()) || isVuCompositeInternal(this.host);
   }
 
   private _scheduleApply(): void {
@@ -147,15 +145,11 @@ export class PresetController implements ReactiveController {
     this._lastPresetName = presetName;
     this._lastPaused = paused;
 
-    let changed = false;
+    let changed: boolean;
     if (paused) {
       changed = clearAppliedPresetLayer(this.host);
     } else {
-      const layer = getPresetLayer(
-        this.config,
-        this.componentKey,
-        presetName || null,
-      );
+      const layer = getPresetLayer(this.config, this.componentKey, presetName || null);
       changed = applyPresetLayer(this.host, layer, {
         skipKeys: this.options.skipKeys,
       });
@@ -182,6 +176,7 @@ const PRESETS_WRAPPED = Symbol.for("velkin.withComponentPresets");
 
 type PresetSkipCtor = {
   presetSkipKeys?: string[];
+  finalizeStyles(styles?: CSSResultGroup): CSSResultOrNative[];
   [PRESETS_WRAPPED]?: boolean;
 };
 
@@ -193,6 +188,9 @@ type PresetSkipCtor = {
  * no `preset` attribute required. `preset="name"` only selects a named bag and
  * is omitted from the DOM while empty.
  *
+ * Also the one place where a missing (`null` / `undefined`) prop becomes its built-in default, and
+ * where every component gets the style that makes `hidden` work.
+ *
  * Skip on provider hosts (`vu-config-provider`, `vu-theme-provider`, …).
  */
 export function withComponentPresets<T extends LitConstructor>(Base: T): T {
@@ -202,6 +200,10 @@ export function withComponentPresets<T extends LitConstructor>(Base: T): T {
   class WithComponentPresets extends Base {
     static properties = { preset: presetProperty };
 
+    static finalizeStyles(styles?: CSSResultGroup): CSSResultOrNative[] {
+      return [...skipCtor.finalizeStyles(styles), hiddenHost];
+    }
+
     declare preset: string;
 
     // Mixin constructors must be `...args: any[]` (TS2545).
@@ -210,8 +212,19 @@ export function withComponentPresets<T extends LitConstructor>(Base: T): T {
       const host = this as unknown as PresetHost;
       if (host.preset == null) host.preset = "";
       new PresetController(host, {
-        skipKeys: (this.constructor as PresetSkipCtor).presetSkipKeys,
+        skipKeys: (this.constructor as unknown as PresetSkipCtor).presetSkipKeys,
       });
+    }
+
+    /* Frameworks may set props before the host connects, and hosts read them on connect. */
+    override connectedCallback(): void {
+      restoreMissingProps(this);
+      super.connectedCallback();
+    }
+
+    protected override willUpdate(changed: PropertyValues): void {
+      restoreMissingProps(this, changed.keys());
+      super.willUpdate(changed);
     }
   }
 
@@ -219,4 +232,3 @@ export function withComponentPresets<T extends LitConstructor>(Base: T): T {
   Object.defineProperty(WithComponentPresets, "name", { value: Base.name });
   return WithComponentPresets as T;
 }
-

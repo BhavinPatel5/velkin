@@ -1,6 +1,12 @@
 import { css } from "lit";
+import { controlSizeMetricsTokens } from "../internals/styles/control-size-metrics.css.js";
 import { fieldValidationStyles } from "../internals/form/field-validation.style.js";
 import { overlaySurfaceGuard } from "../internals/styles/overlay-surface-guard.css.js";
+import {
+  overlaySurface,
+  overlaySurfaceTokens,
+} from "../internals/styles/overlay-surface.css.js";
+import { pressFeedback, pressFeedbackTokens } from "../internals/styles/press-feedback.css.js";
 import {
   glassOverlayHost,
   glassReducedTransparency,
@@ -11,6 +17,9 @@ export const colorPickerStyles = css`
   ${overlaySurfaceGuard}
   ${glassOverlayHost}
   ${glassReducedTransparency}
+  ${overlaySurfaceTokens}
+  ${controlSizeMetricsTokens}
+  ${pressFeedbackTokens}
 
   :host {
     display: inline-block;
@@ -18,15 +27,21 @@ export const colorPickerStyles = css`
     color: var(--vu-color-foreground);
     font-family: var(--vu-font-sans);
 
-    --color-picker-width: 18rem;
+    --color-picker-width: calc(var(--vu-space-8) * 9);
 
     --color-picker-area-size: var(--color-picker-width);
-    --color-picker-trigger-size: 2rem;
-    --color-picker-trigger-radius: var(--vu-radius-sm, 0.375rem);
+    --color-picker-trigger-size: var(--vu-csm-field-min-block-size);
+    --color-picker-trigger-radius: var(--vu-radius-sm);
 
-    --color-picker-popover-padding: var(--vu-space-3, 0.75rem);
+    --color-picker-popover-padding: var(--vu-space-3);
 
-    --color-picker-row-height: 2rem;
+    /* Inline fields share the vu-input height, type and corner at every size. */
+    --color-picker-row-height: var(--vu-csm-field-min-block-size);
+    --color-picker-field-radius: var(--vu-csm-field-radius);
+    --color-picker-check: var(--vu-space-2);
+
+    /* Panel = shared overlay surface (radius, stroke, fill, shadow). */
+    --overlay-surface-pad: var(--color-picker-popover-padding);
   }
 
   .color-picker-field {
@@ -44,10 +59,15 @@ export const colorPickerStyles = css`
     inline-size: auto;
   }
 
+  /* Native controls inside are disabled; the host only dims and shows the disabled cursor. */
   :host([disabled]) {
-    pointer-events: none;
     opacity: var(--vu-opacity-disabled-control);
-    cursor: not-allowed;
+    cursor: var(--vu-cursor-disabled);
+  }
+
+  /* The host dims once; children relayed disabled must not dim again (no :host-context). */
+  :host([disabled]) :is(vu-color-area, vu-color-slider, vu-color-swatch) {
+    opacity: 1;
   }
 
   [part="base"]:focus,
@@ -70,7 +90,7 @@ export const colorPickerStyles = css`
 
   [part="base"] {
     display: grid;
-    gap: var(--vu-space-3, 0.75rem);
+    gap: var(--vu-space-3);
 
     inline-size: min(
       var(--color-picker-width),
@@ -81,7 +101,7 @@ export const colorPickerStyles = css`
     padding: 0;
   }
 
-  :host(:not([show-area])) [part="base"] {
+  :host(:not([showarea])) [part="base"] {
     inline-size: var(--color-picker-width);
   }
 
@@ -90,12 +110,18 @@ export const colorPickerStyles = css`
     flex-direction: row;
     align-items: stretch;
     justify-content: center;
-    gap: var(--vu-space-3, 0.75rem);
-    min-block-size: min(12rem, var(--color-picker-area-size, var(--color-picker-width)));
+    gap: var(--vu-space-3);
+    min-block-size: min(
+      calc(var(--vu-space-12) * 4),
+      var(--color-picker-area-size, var(--color-picker-width))
+    );
   }
 
   :host([sliderorientation="vertical"]) [part="sliders"] vu-color-slider {
-    --color-slider-length: min(12rem, var(--color-picker-area-size, var(--color-picker-width)));
+    --color-slider-length: min(
+      calc(var(--vu-space-12) * 4),
+      var(--color-picker-area-size, var(--color-picker-width))
+    );
     block-size: var(--color-slider-length);
     inline-size: auto;
   }
@@ -106,7 +132,7 @@ export const colorPickerStyles = css`
     inline-size: var(--color-picker-trigger-size);
     block-size: var(--color-picker-trigger-size);
     padding: 0;
-    border: var(--vu-border-width) solid var(--vu-color-border);
+    border: var(--vu-border-width) solid var(--vu-color-control-border);
     border-radius: var(--color-picker-trigger-radius);
     cursor: pointer;
     color: inherit;
@@ -133,29 +159,30 @@ export const colorPickerStyles = css`
       );
     background-size:
       100% 100%,
-      8px 8px,
-      8px 8px;
+      var(--color-picker-check) var(--color-picker-check),
+      var(--color-picker-check) var(--color-picker-check);
     background-position:
       0 0,
       0 0,
-      4px 4px;
+      calc(var(--color-picker-check) / 2) calc(var(--color-picker-check) / 2);
     transition:
-      transform var(--vu-duration-fast) var(--vu-ease-out-cubic),
-      box-shadow var(--vu-duration-fast) var(--vu-ease-out-cubic);
+      box-shadow var(--vu-duration-fast) var(--vu-ease-out-cubic),
+      var(--press-transition);
   }
-  @media (hover: hover) {
-    [part="trigger"]:hover:not([disabled]) {
-      transform: translateY(-1px);
-      box-shadow: 0 2px 6px color-mix(in oklab, currentColor 18%, transparent);
-    }
-  }
+  /* Hover lift uses the elevation key shadow (no currentColor glow in dark mode). */
+  ${pressFeedback('[part="trigger"]', {
+    mode: "scale",
+    lift: true,
+    transition: false,
+    active: '[part="trigger"]:not([disabled]):active',
+    hover: '[part="trigger"]:not([disabled]):hover',
+  })}
   [part="trigger"]:focus-visible {
-    outline: var(--vu-border-width-emphasis, 2px) solid
-      var(--vu-color-focus, var(--vu-color-accent));
-    outline-offset: var(--vu-space-1, 0.25rem);
+    outline: none;
+    box-shadow: var(--vu-focus-ring);
   }
   [part="trigger"][disabled] {
-    cursor: not-allowed;
+    cursor: var(--vu-cursor-disabled);
     opacity: var(--vu-opacity-disabled-control);
   }
   /* Host already dims — avoid stacking with trigger/child disabled opacity. */
@@ -167,9 +194,6 @@ export const colorPickerStyles = css`
     [part="trigger"],
     [part="popover"] {
       transition-duration: var(--vu-duration-instant);
-    }
-    [part="trigger"]:hover:not([disabled]) {
-      transform: none;
     }
   }
 
@@ -194,25 +218,20 @@ export const colorPickerStyles = css`
     }
   }
 
+  ${overlaySurface('[part="popover"]')}
+
   [part="popover"] {
     margin: 0;
-    padding: var(--color-picker-popover-padding);
-    border: var(--vu-border-width) solid var(--vu-color-border);
-    border-radius: min(32px, var(--vu-radius-3xl));
-    background: color-mix(
-      in oklab,
-      var(--vu-color-overlay) var(--vu-overlay-fill, 100%),
-      transparent
-    );
-    color: var(--vu-color-overlay-foreground);
-    box-shadow: var(--vu-shadow-overlay);
-    backdrop-filter: var(--vu-overlay-backdrop-filter);
-    -webkit-backdrop-filter: var(--vu-overlay-backdrop-filter);
     overflow: visible;
     inline-size: max-content;
     position: fixed;
+    /* Physical on purpose: the popover controller measures viewport x/y. The UA popover style sets
+       inset: 0; with both left and right set, RTL resolves the over-constraint by dropping
+       left, so the far edges must be released. */
     left: var(--color-picker-pop-left, 0);
     top: var(--color-picker-pop-top, 0);
+    right: auto;
+    bottom: auto;
   }
   [part="popover"]:focus,
   [part="popover"]:focus-within {
@@ -227,8 +246,7 @@ export const colorPickerStyles = css`
   }
 
   @media (forced-colors: active) {
-    [part="trigger"],
-    [part="popover"] {
+    [part="trigger"] {
       forced-color-adjust: none;
       border-color: CanvasText;
     }
@@ -244,13 +262,13 @@ export const colorPickerStyles = css`
 
   [part="sliders"] {
     display: grid;
-    gap: var(--vu-space-2, 0.5rem);
+    gap: var(--vu-space-2);
   }
 
   [part="row"] {
     display: flex;
     align-items: stretch;
-    gap: var(--vu-space-2, 0.5rem);
+    gap: var(--vu-space-2);
     block-size: var(--color-picker-row-height);
   }
 
@@ -261,9 +279,9 @@ export const colorPickerStyles = css`
     box-sizing: border-box;
     block-size: 100%;
     margin: 0;
-    border-radius: var(--vu-radius-sm, 0.375rem);
+    border-radius: var(--color-picker-field-radius);
     font: inherit;
-    line-height: 1;
+    line-height: var(--vu-line-height-none);
   }
 
   [part="preview"] {
@@ -290,34 +308,51 @@ export const colorPickerStyles = css`
       );
     background-size:
       100% 100%,
-      8px 8px,
-      8px 8px;
+      var(--color-picker-check) var(--color-picker-check),
+      var(--color-picker-check) var(--color-picker-check);
     background-position:
       0 0,
       0 0,
-      4px 4px;
-    box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 14%, transparent);
+      calc(var(--color-picker-check) / 2) calc(var(--color-picker-check) / 2);
+    box-shadow: inset 0 0 0 var(--vu-border-width)
+      color-mix(in oklab, currentColor 14%, transparent);
   }
 
   [part="input"] {
     flex: 1 1 auto;
     min-inline-size: 0;
     inline-size: 100%;
-    padding: 0 var(--vu-space-2, 0.5rem);
-    border: var(--vu-border-width) solid var(--vu-color-border);
-    background: var(--vu-color-surface);
-    color: inherit;
-    font-size: 0.8125rem;
+    padding: 0 var(--vu-csm-field-px);
+    border: var(--vu-border-width) solid var(--vu-color-field-border);
+    background: var(--vu-color-field);
+    color: var(--vu-color-field-foreground);
+    font-size: var(--vu-csm-field-font-size);
     font-variant-numeric: tabular-nums;
     text-transform: lowercase;
+    transition:
+      border-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
+      box-shadow var(--vu-duration-normal) var(--vu-ease-out-cubic);
   }
+  @media (hover: hover) {
+    [part="input"]:not(:disabled):hover,
+    [part="format"]:not(:disabled):hover {
+      border-color: var(--vu-color-field-border-hover);
+    }
+  }
+  /* Same focus model as vu-input: border tint + token ring. */
   [part="input"]:focus-visible {
-    outline: var(--vu-border-width-emphasis, 2px) solid
-      var(--vu-color-focus, var(--vu-color-accent));
-    outline-offset: var(--vu-space-half, 2px);
+    outline: none;
+    border-color: var(--vu-color-field-border-focus);
+    box-shadow: var(--vu-focus-ring);
   }
   [part="input"][aria-invalid="true"] {
-    border-color: var(--vu-color-danger, currentColor);
+    --vu-focus-ring: var(--field-invalid-focus-ring);
+    border-color: var(--vu-color-danger);
+  }
+  /* Colour codes always read left to right (dir="ltr" keeps "#" and "rgb(" in place); in an RTL
+     layout the value still hugs the inline-start (right) edge of the field. */
+  :host(:dir(rtl)) [part="input"] {
+    text-align: right;
   }
 
   [part="format-dropdown"] {
@@ -335,37 +370,35 @@ export const colorPickerStyles = css`
     flex: 0 0 auto;
     display: inline-flex;
     align-items: center;
-    padding: 0 var(--vu-space-5, 1.25rem) 0 var(--vu-space-2, 0.5rem);
-    border: var(--vu-border-width) solid var(--vu-color-border);
-    background: var(--vu-color-surface);
-    color: inherit;
-    font-size: 0.75rem;
-    letter-spacing: 0.04em;
+    padding-block: 0;
+    gap: var(--vu-space-half);
+    padding-inline: var(--vu-space-2) var(--vu-space-1);
+    border: var(--vu-border-width) solid var(--vu-color-field-border);
+    background-color: var(--vu-color-field);
+    color: var(--vu-color-field-foreground);
+    font-size: calc(var(--vu-csm-field-font-size) * 0.85);
+    letter-spacing: var(--vu-letter-spacing-wide);
     text-transform: uppercase;
     cursor: pointer;
-
-    background-image:
-      linear-gradient(45deg, transparent 50%, currentColor 50%, currentColor 56%, transparent 56%),
-      linear-gradient(-45deg, transparent 50%, currentColor 50%, currentColor 56%, transparent 56%);
-    background-position:
-      calc(100% - 0.7rem) 55%,
-      calc(100% - 0.4rem) 55%;
-    background-size:
-      0.3rem 0.3rem,
-      0.3rem 0.3rem;
-    background-repeat: no-repeat;
+    transition:
+      border-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
+      box-shadow var(--vu-duration-normal) var(--vu-ease-out-cubic);
+  }
+  /* Pop-up menu glyph: the same up / down pair as vu-combobox. */
+  [part="format"] vu-icon {
+    font-size: var(--vu-csm-field-icon-size);
   }
   [part="format"]:focus-visible {
-    outline: var(--vu-border-width-emphasis, 2px) solid
-      var(--vu-color-focus, var(--vu-color-accent));
-    outline-offset: var(--vu-space-half, 2px);
+    outline: none;
+    border-color: var(--vu-color-field-border-focus);
+    box-shadow: var(--vu-focus-ring);
   }
 
   [part="swatches"] {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--vu-space-1-5, 0.375rem);
-    margin-block-start: var(--vu-space-1, 0.25rem);
+    gap: var(--vu-space-1-5);
+    margin-block-start: var(--vu-space-1);
   }
 
   vu-color-area {
@@ -377,7 +410,11 @@ export const colorPickerStyles = css`
   }
 
   [part="popover"] vu-color-area {
-    --color-area-radius: max(0px, calc(min(32px, var(--vu-radius-3xl)) - var(--color-picker-popover-padding)));
+    /* Concentric with the overlay corner. */
+    --color-area-radius: max(
+      var(--vu-radius-xs),
+      calc(var(--vu-radius-overlay) - var(--color-picker-popover-padding))
+    );
   }
 
   vu-color-slider {

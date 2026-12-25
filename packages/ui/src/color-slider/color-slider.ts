@@ -9,19 +9,20 @@ import {
   rgbToCss,
   type ParsedColor,
 } from "../internals/utils/color-conversion.js";
-import {
-  FormControlBase,
-  type FormState,
-} from "../internals/form/form-control-base.js";
+import { FormControlBase, type FormState } from "../internals/form/form-control-base.js";
+import { HostLabel } from "../internals/form/host-label.js";
 import { FieldValidationController } from "../internals/form/field-validation-controller.js";
 import { requiredFieldValidator } from "../internals/form/field-validation.js";
 import { renderFieldErrors } from "../internals/form/field-validation-render.js";
+import { resolveIsRtl } from "../internals/utils/dir.js";
 import { colorSliderStyles } from "./color-slider.style.js";
 import {
   buildSliderColorObject,
+  createSliderMemory,
   effectiveSliderChannel,
+  explicitHueFromCss,
   formatSliderParsed,
-  nextHueMemory,
+  nextSliderMemory,
   normalizeSliderChannel,
   parseSliderColorOrFallback,
   quantizeSliderChannel,
@@ -33,6 +34,7 @@ import {
   sliderThumbColor,
   sliderToPercent,
   writeSliderNative,
+  type SliderChannelMemory,
 } from "./internals/color-slider-channel.js";
 import { buildSliderTrackSolid } from "./internals/color-slider-tracks.js";
 import type {
@@ -53,6 +55,9 @@ export type {
 } from "./color-slider.types.js";
 import { reflectString } from "../internals/utils/reflect-string.js";
 
+/** Validator signature for `validations` (inherited from the form control base). */
+export type { VuFormValidation } from "../internals/form/form-control-base.js";
+
 /**
  * @element vu-color-slider
  *
@@ -63,7 +68,7 @@ import { reflectString } from "../internals/utils/reflect-string.js";
  *
  * @documentation https://velkinui.com/docs/components/color-slider
  *
- * @slot error - Replaces default validation message list when assigned.
+ * @slot error - Replaces the default messages while a validation fails.
  *
  * @csspart track - The clickable gradient strip for the active channel.
  * @csspart thumb - The position indicator.
@@ -73,7 +78,7 @@ import { reflectString } from "../internals/utils/reflect-string.js";
  * @csspart error-line - One default validation string when `slot="error"` is empty.
  *
  * @cssproperty --color-slider-length - Long-axis length of the slider. Defaults to `16rem`.
- * @cssproperty --color-slider-thickness - Short-axis thickness. Defaults to `0.875rem`.
+ * @cssproperty --color-slider-thickness - Short-axis track thickness. Defaults to `--vu-space-3` (12px); the thumb is `--vu-thumb-size-md`.
  * @cssproperty --color-slider-radius - Corner radius of the track (defaults to a full pill).
  *
  * @fires {CustomEvent<VuColorSliderChangeDetail>} vu-input - Continuous: every drag tick / key press.
@@ -84,8 +89,8 @@ import { reflectString } from "../internals/utils/reflect-string.js";
  *
  * Forms: form-associated via `FormControlBase`. Set `name` to participate in `<form>` submissions — the value is the CSS color string. `defaultvalue` controls `<form>.reset()`. Inherits `disabled`, `required`, and the standard validity surface.
  */
-@localized()
 @customElement("vu-color-slider")
+@localized()
 @withComponentPresets
 export class VuColorSlider extends FormControlBase {
   static override styles = colorSliderStyles;
@@ -138,15 +143,20 @@ export class VuColorSlider extends FormControlBase {
 
   @state() validationErrors: string[] = [];
 
+  private readonly _hostLabel = new HostLabel(this);
   private readonly _validation = new FieldValidationController(this, "vu-csl");
 
   private _dragPointerId: number | null = null;
   private _isDragging = false;
 
-  /** Preserves hue on neutral grays so the thumb does not snap to 0° arbitrarily. */
-  private _hueMemory = 0;
+  /**
+   * Hue / saturation / last-written channel value. Survives achromatic colors (gray, black,
+   * white) and sub-RGB-step moves; re-derived only when `value` changes from outside.
+   */
+  private _mem: SliderChannelMemory = createSliderMemory();
 
-  private _suppressValueEcho = false;
+  /** The `value` string `_mem` was last derived from or written for. */
+  private _memValue: string | null = null;
 
   private get _channelNorm(): VuColorSliderChannel {
     return normalizeSliderChannel(this.channel);
@@ -163,12 +173,36 @@ export class VuColorSlider extends FormControlBase {
     return parseSliderColorOrFallback(this.value);
   }
 
-  private _resolveSpace(parsed: ParsedColor): VuColorSliderColorSpace {
+  private _resolveSpace(_parsed: ParsedColor): VuColorSliderColorSpace {
     return resolveSliderColorSpace(this.value, this.colorSpace, this._channelNorm);
   }
 
-  private _updateHueMemory(parsed: ParsedColor): void {
-    this._hueMemory = nextHueMemory(parsed, this._hueMemory);
+  /** Current memory; re-derived from RGB when `value` was changed externally. */
+  private _memory(parsed: ParsedColor): SliderChannelMemory {
+    if (this._memValue !== this.value) {
+      this._mem = nextSliderMemory(parsed, this._mem, false, explicitHueFromCss(this.value));
+      this._memValue = this.value;
+    }
+    return this._mem;
+  }
+
+  /** Applies a channel write: updates memory + `value` together. */
+  private _applyWrite(
+    parsed: ParsedColor,
+    space: VuColorSliderColorSpace,
+    ech: VuColorSliderChannel,
+    native: number,
+  ): void {
+    const { parsed: written, memory } = writeSliderNative(
+      parsed,
+      space,
+      ech,
+      native,
+      this._memory(parsed),
+    );
+    this.value = this._formatParsed(written);
+    this._mem = memory;
+    this._memValue = this.value;
   }
 
   private _readNative(
@@ -176,16 +210,7 @@ export class VuColorSlider extends FormControlBase {
     space: VuColorSliderColorSpace,
     ech: VuColorSliderChannel,
   ): number {
-    return readSliderNative(parsed, space, ech, this._hueMemory);
-  }
-
-  private _writeNative(
-    parsed: ParsedColor,
-    space: VuColorSliderColorSpace,
-    ech: VuColorSliderChannel,
-    native: number,
-  ): ParsedColor {
-    return writeSliderNative(parsed, space, ech, native);
+    return readSliderNative(parsed, space, ech, this._memory(parsed));
   }
 
   private _nativeRange(ech: VuColorSliderChannel): [number, number] {
@@ -210,7 +235,7 @@ export class VuColorSlider extends FormControlBase {
     space: VuColorSliderColorSpace,
     ech: VuColorSliderChannel,
   ): string {
-    return buildSliderTrackSolid(parsed, space, ech, this.orientation);
+    return buildSliderTrackSolid(parsed, space, ech, this.orientation, this._memory(parsed));
   }
 
   private _thumbColor(parsed: ParsedColor): string {
@@ -218,18 +243,18 @@ export class VuColorSlider extends FormControlBase {
   }
 
   private _toPercent(parsed: ParsedColor, space: VuColorSliderColorSpace): number {
-    return sliderToPercent(parsed, space, this._channelNorm, this._hueMemory);
+    return sliderToPercent(parsed, space, this._channelNorm, this._memory(parsed));
   }
 
-  private _fromPercent(parsed: ParsedColor, space: VuColorSliderColorSpace, pct: number): number {
-    return sliderFromPercent(parsed, space, this._channelNorm, pct, this._hueMemory);
+  private _fromPercent(space: VuColorSliderColorSpace, pct: number): number {
+    return sliderFromPercent(space, this._channelNorm, pct);
   }
 
   private _buildColorObject(
     parsed: ParsedColor,
     space: VuColorSliderColorSpace,
   ): VuColorSliderColor {
-    return buildSliderColorObject(parsed, space);
+    return buildSliderColorObject(parsed, space, this._memory(parsed));
   }
 
   /** Returns the current color snapshot without dispatching events. */
@@ -254,10 +279,7 @@ export class VuColorSlider extends FormControlBase {
   setColor(css: string): void {
     const p = parseCssColor(css);
     if (!p) return;
-    this._suppressValueEcho = true;
     this.value = this._formatParsed(p);
-    this._suppressValueEcho = false;
-    this._updateHueMemory(p);
     this.syncFormValue();
     this.syncValidity();
   }
@@ -268,36 +290,21 @@ export class VuColorSlider extends FormControlBase {
     const space = this._resolveSpace(parsed);
     const ech = this._effectiveChannel(space, this._channelNorm);
     const [lo, hi] = this._nativeRange(ech);
-    const clamped = clamp(next, lo, hi);
-    const written = this._writeNative(parsed, space, ech, clamped);
-    this._suppressValueEcho = true;
-    this.value = this._formatParsed(written);
-    this._suppressValueEcho = false;
-    this._updateHueMemory(written);
+    this._applyWrite(parsed, space, ech, clamp(next, lo, hi));
     this.syncFormValue();
     this.syncValidity();
     this.requestUpdate();
   }
 
   override updated(changed: PropertyValues): void {
-    if (changed.has("value") && !this._suppressValueEcho) {
-      const p = this._parseOrFallback();
-      this._updateHueMemory(p);
-    }
     const parsed = this._parseOrFallback();
     const space = this._resolveSpace(parsed);
     const ech = this._effectiveChannel(space, this._channelNorm);
 
-    this.style.setProperty(
-      "--color-slider-position",
-      String(this._toPercent(parsed, space)),
-    );
+    this.style.setProperty("--color-slider-position", String(this._toPercent(parsed, space)));
 
     if (ech === "alpha") {
-      const opaque =
-        this.baseColor.trim() !== ""
-          ? this.baseColor.trim()
-          : rgbToCss(parsed.rgb, 1);
+      const opaque = this.baseColor.trim() !== "" ? this.baseColor.trim() : rgbToCss(parsed.rgb, 1);
       this.style.setProperty("--color-slider-base", opaque);
       this.style.removeProperty("--color-slider-track-solid");
     } else {
@@ -337,13 +344,9 @@ export class VuColorSlider extends FormControlBase {
     return parseCssColor(t) ? t : null;
   }
 
-  protected override setValueFromFormState(state: FormState): void {
-    if (typeof state !== "string") return;
-    this._suppressValueEcho = true;
-    this.value = state;
-    this._suppressValueEcho = false;
-    const p = this._parseOrFallback();
-    this._updateHueMemory(p);
+  protected override setValueFromFormState(formState: FormState): void {
+    if (typeof formState !== "string") return;
+    this.value = formState;
     this.requestUpdate();
   }
 
@@ -358,9 +361,7 @@ export class VuColorSlider extends FormControlBase {
   }
 
   private _fieldValidators() {
-    return [
-      requiredFieldValidator(this.required, () => this.isEmpty(), this.requiredMessage),
-    ];
+    return [requiredFieldValidator(this.required, () => this.isEmpty(), this.requiredMessage)];
   }
 
   /** Runs validators; `vu-form` aggregates `validationErrors`. */
@@ -409,7 +410,12 @@ export class VuColorSlider extends FormControlBase {
     this.setAttribute("aria-valuenow", String(this._roundForAria(ech, now)));
     this.setAttribute("aria-valuetext", this._valueText(ech, now));
     this.setAttribute("aria-orientation", this.orientation);
-    this.setAttribute("aria-label", this.label || this._defaultLabel(ech));
+    this._hostLabel.write(
+      this.label.trim() ||
+        this._hostLabel.authored() ||
+        this.externalLabelText() ||
+        this._defaultLabel(ech),
+    );
     if (this._validation.showError) {
       this.setAttribute("aria-invalid", "true");
       this.setAttribute("aria-describedby", this._validation.errorId);
@@ -520,18 +526,18 @@ export class VuColorSlider extends FormControlBase {
     let percent: number;
     if (this.orientation === "horizontal") {
       if (rect.width === 0) return;
-      percent = clamp(((event.clientX - rect.left) / rect.width) * 100, 0, 100);
+      const fraction = (event.clientX - rect.left) / rect.width;
+      /* The horizontal track is mirrored in RTL (min at the inline-start, right edge). */
+      percent = clamp((resolveIsRtl(this) ? 1 - fraction : fraction) * 100, 0, 100);
     } else {
       if (rect.height === 0) return;
       percent = clamp((1 - (event.clientY - rect.top) / rect.height) * 100, 0, 100);
     }
-    const native = this._fromPercent(parsed, space, percent);
+    const native = this._fromPercent(space, percent);
     const ech = this._effectiveChannel(space, this._channelNorm);
-    const written = this._writeNative(parsed, space, ech, native);
-    this._suppressValueEcho = true;
-    this.value = this._formatParsed(written);
-    this._suppressValueEcho = false;
-    this._updateHueMemory(written);
+    this._applyWrite(parsed, space, ech, native);
+    /* Value may be unchanged (e.g. hue on a gray) while the channel moved. */
+    this.requestUpdate();
   }
 
   private _onKeydown = (event: KeyboardEvent): void => {
@@ -545,8 +551,9 @@ export class VuColorSlider extends FormControlBase {
     let next = this._readNative(parsed, space, ech);
     let handled = true;
     const isHorizontal = this.orientation === "horizontal";
-    const incKey = isHorizontal ? "ArrowRight" : "ArrowUp";
-    const decKey = isHorizontal ? "ArrowLeft" : "ArrowDown";
+    const rtl = isHorizontal && resolveIsRtl(this);
+    const incKey = isHorizontal ? (rtl ? "ArrowLeft" : "ArrowRight") : "ArrowUp";
+    const decKey = isHorizontal ? (rtl ? "ArrowRight" : "ArrowLeft") : "ArrowDown";
     switch (event.key) {
       case incKey:
         next += fineStep;
@@ -581,13 +588,13 @@ export class VuColorSlider extends FormControlBase {
     event.preventDefault();
     if (ech === "hue") next = Math.round(next);
     else if (ech !== "alpha") next = Math.round(next * 100) / 100;
-    const written = this._writeNative(parsed, space, ech, clamp(next, lo, hi));
     const before = this.value;
-    this._suppressValueEcho = true;
-    this.value = this._formatParsed(written);
-    this._suppressValueEcho = false;
-    this._updateHueMemory(written);
-    if (this.value !== before) {
+    const beforeNative = this._readNative(parsed, space, ech);
+    this._applyWrite(parsed, space, ech, clamp(next, lo, hi));
+    const afterNative = this._readNative(this._parseOrFallback(), space, ech);
+    /* Emit when the channel moved even if the quantized RGB did not (gray hue, low saturation). */
+    if (this.value !== before || afterNative !== beforeNative) {
+      this.requestUpdate();
       this._emit("vu-input");
       this._emit("vu-change");
     }

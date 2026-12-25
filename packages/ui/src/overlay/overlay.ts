@@ -8,20 +8,23 @@ import {
   unregisterDismissible,
 } from "../internals/utils/dismissible-stack.js";
 import { activateFocusTrap, type FocusTrapHandle } from "../internals/utils/focus-trap.js";
-import { releaseFocusWithin } from "../internals/utils/focus.js";
+import {
+  getDeepActiveElement,
+  releaseFocusWithin,
+  returnFocusFrom,
+} from "../internals/utils/focus.js";
 import { lockDialogScroll, unlockDialogScroll } from "../internals/utils/dialog-scroll-lock.js";
 import { devWarnMissingAccessibleName } from "../internals/utils/dev-warn.js";
 import { canUseDocument } from "../internals/utils/env.js";
-import { motionDurationMs } from "../internals/utils/motion.js";
+import { readEnterDurationMs, readExitDurationMs } from "../internals/utils/motion.js";
 import { hasLightChildrenInSlot } from "../internals/utils/slot.js";
+import { defaultTruePresenceConverter } from "../internals/utils/boolean-attribute.js";
 import { overlayStyles } from "./overlay.style.js";
 import type { VuOverlayCloseDetail, VuOverlayCloseReason } from "./overlay.types.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
-
+import { ignoreNestedOpenEvents } from "../internals/utils/nested-open-events.js";
 
 export type { VuOverlayCloseDetail, VuOverlayCloseReason } from "./overlay.types.js";
-const OPEN_MS = 250;
-const CLOSE_MS = 200;
 
 /**
  * @element vu-overlay
@@ -33,7 +36,7 @@ const CLOSE_MS = 200;
  *
  * @documentation https://velkinui.com/docs/components/overlay
  *
- * @uiVModel open vu-close sync=constant:false
+ * @uiVModel open vu-close sync=constant:false cancelable=true
  *
  * @slot - Centered content above the backdrop (e.g. a `vu-card` panel).
  *
@@ -45,8 +48,7 @@ const CLOSE_MS = 200;
  *
  * @property {boolean} open - Whether the overlay is visible. Default: `false`.
  * @property {boolean} persistent - Blocks backdrop and Escape close. Default: `false`.
- * @property {boolean} closeOnEsc - Escape emits `vu-close` when topmost. Default: `true`.
- * @property {boolean} backdropblur - Blurs content behind the scrim. Default: `false`.
+ * @property {boolean} closeOnEscape - Escape emits `vu-close` when topmost. Default: `true`.
  * @property {boolean} lockscroll - Locks document scroll when open. Default: `true`.
  * @property {string} ariaLabel - Accessible name when slotted content has no visible title. Default: `""`.
  *
@@ -70,20 +72,36 @@ export class VuOverlay extends LitElement {
   /** Blocks backdrop and Escape close. */
   @property({ type: Boolean, reflect: true }) persistent = false;
   /** Escape emits `vu-close` when topmost. */
-  @property({ type: Boolean, reflect: true }) closeOnEsc = true;
+  @property({ type: Boolean, reflect: true, converter: defaultTruePresenceConverter })
+  closeOnEscape = true;
   /** Blurs content behind the scrim. */
-  @property({ type: Boolean, reflect: true }) backdropblur = false;
   /** Locks document scroll when open. */
-  @property({ type: Boolean, reflect: true }) lockscroll = true;
+  @property({ type: Boolean, reflect: true, converter: defaultTruePresenceConverter }) lockscroll =
+    true;
   /** Accessible name when slotted content has no visible title. */
   @property({ type: String })
   override ariaLabel = "";
+
+  /** Host `aria-label` names the inner dialog (the `ariaLabel` prop maps to `arialabel`). */
+  static override get observedAttributes(): string[] {
+    return [...super.observedAttributes, "aria-label"];
+  }
+
+  override attributeChangedCallback(name: string, old: string | null, value: string | null): void {
+    super.attributeChangedCallback(name, old, value);
+    if (name === "aria-label" && old !== value) this.requestUpdate();
+  }
 
   @query('[part="content"]')
   private contentElement?: HTMLElement;
 
   private _returnFocus: HTMLElement | null = null;
+  /** Between `vu-open` and `vu-afterclose`; survives a DOM move. */
+  private _active = false;
+  /** Disconnected before `vu-afteropen` was sent. */
+  private _afterOpenPending = false;
   private _focusTrap: FocusTrapHandle | null = null;
+  private _trapPending = false;
   private _openTimer: ReturnType<typeof setTimeout> | null = null;
   private _closeTimer: ReturnType<typeof setTimeout> | null = null;
   private _highlightAnimation: Animation | null = null;
@@ -94,7 +112,7 @@ export class VuOverlay extends LitElement {
   }
 
   private get _ariaLabel(): string | undefined {
-    const label = this.ariaLabel.trim();
+    const label = this.ariaLabel.trim() || this.getAttribute("aria-label")?.trim() || "";
     return label.length > 0 ? label : undefined;
   }
 
@@ -102,13 +120,30 @@ export class VuOverlay extends LitElement {
     return this.open && this._hasContent;
   }
 
-  override disconnectedCallback(): void {
-    this._clearTimers();
-    if (this.open) {
-      this._finishClose();
-    } else {
-      this._teardownOverlay();
+  constructor() {
+    super();
+    ignoreNestedOpenEvents(this);
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    if (!this.hasUpdated || !this.open) return;
+    if (!this._active) {
+      /* Opened while detached: run the open setup with the next update. */
+      this.requestUpdate("open", false);
+      return;
     }
+    this._activate();
+    if (this._afterOpenPending) this._scheduleAfterOpen();
+    this._afterOpenPending = false;
+  }
+
+  override disconnectedCallback(): void {
+    this._afterOpenPending = this._openTimer !== null;
+    this._clearTimers();
+    /* Still `open`: a DOM move sets it up again in connectedCallback, so nothing closed yet. */
+    if (!this.open) this._active = false;
+    this._teardownOverlay();
     super.disconnectedCallback();
   }
 
@@ -152,6 +187,9 @@ export class VuOverlay extends LitElement {
   }
 
   private _onOpen(): void {
+    /* Removed before this update ran: locking now would leave the page locked for good. */
+    if (!this.isConnected) return;
+
     if (this._isDialog) {
       devWarnMissingAccessibleName(
         this,
@@ -160,20 +198,31 @@ export class VuOverlay extends LitElement {
       );
     }
 
-    this._returnFocus = canUseDocument() ? (document.activeElement as HTMLElement | null) : null;
-
-    if (this.lockscroll) {
-      lockDialogScroll();
-    }
-
-    this._setupOverlay();
+    this._active = true;
+    this._activate();
     this._emitLifecycle("vu-open");
     this._scheduleAfterOpen();
   }
 
   private _onClose(): void {
+    if (!this._active) return;
     this._clearTimers();
     this._scheduleAfterClose();
+  }
+
+  /** Remembers the opener, locks the page and registers Escape and the focus trap. */
+  private _activate(): void {
+    /* Keep the original opener when reopened inside the close window (teardown has not run). */
+    if (!this._returnFocus) {
+      this._returnFocus = canUseDocument() ? (getDeepActiveElement() as HTMLElement | null) : null;
+    }
+
+    /* Owner-scoped + idempotent: a reopen during the close window does not stack a second lock. */
+    if (this.lockscroll) {
+      lockDialogScroll(this);
+    }
+
+    this._setupOverlay();
   }
 
   private _setupOverlay(): void {
@@ -183,16 +232,23 @@ export class VuOverlay extends LitElement {
         if (!isTopDismissible(this)) return;
         this._emitCloseIntent("escape");
       },
-      canDismiss: () => this.open && !this.persistent && this.closeOnEsc,
+      canDismiss: () => this.open && !this.persistent && this.closeOnEscape,
     });
 
+    this._setupFocusTrap();
+  }
+
+  private _setupFocusTrap(): void {
     if (!this._hasContent) return;
 
     this._focusTrap?.deactivate();
     this._focusTrap = null;
 
+    if (this._trapPending) return;
+    this._trapPending = true;
     // Defer so slotted vu-* shadows (buttons, etc.) are ready before initial focus.
     requestAnimationFrame(() => {
+      this._trapPending = false;
       if (!this.open || !this.isConnected) return;
       const root = this.contentElement;
       if (!root) return;
@@ -203,30 +259,42 @@ export class VuOverlay extends LitElement {
     });
   }
 
+  /** Content can arrive after the overlay opened, e.g. when it is loaded then. */
+  private _onSlotChange = (): void => {
+    if (!this.open || !this._active || this._focusTrap || this._trapPending) return;
+    this.requestUpdate();
+    this._setupFocusTrap();
+  };
+
   private _teardownOverlay(): void {
     unregisterDismissible(this);
-    this._focusTrap?.deactivate();
+    this._focusTrap?.deactivate({ restoreFocus: false });
     this._focusTrap = null;
 
-    if (this.lockscroll) {
-      unlockDialogScroll();
-    }
+    /* Release only what this instance holds — independent of the live `lockscroll` value and a
+       no-op for never-opened / already-closed overlays. */
+    unlockDialogScroll(this);
 
     this._restoreFocus();
   }
 
   private _scheduleAfterOpen(): void {
     this._clearTimers();
-    const ms = motionDurationMs(OPEN_MS);
+    /* Matches the CSS fade: --vu-duration-normal in, reduced-motion aware. */
+    const ms = readEnterDurationMs(this, "normal");
     if (ms === 0) {
       this._emitLifecycle("vu-afteropen");
       return;
     }
-    this._openTimer = setTimeout(() => this._emitLifecycle("vu-afteropen"), ms);
+    this._openTimer = setTimeout(() => {
+      this._openTimer = null;
+      this._emitLifecycle("vu-afteropen");
+    }, ms);
   }
 
   private _scheduleAfterClose(): void {
-    const ms = motionDurationMs(CLOSE_MS);
+    /* Matches the CSS fade: --vu-duration-exit out (faster than enter). */
+    const ms = readExitDurationMs(this);
     if (ms === 0) {
       this._finishClose();
       return;
@@ -235,6 +303,7 @@ export class VuOverlay extends LitElement {
   }
 
   private _finishClose(): void {
+    this._active = false;
     this._teardownOverlay();
     this._emitLifecycle("vu-afterclose");
   }
@@ -284,9 +353,7 @@ export class VuOverlay extends LitElement {
   private _restoreFocus(): void {
     const target = this._returnFocus;
     this._returnFocus = null;
-    if (target?.isConnected) {
-      target.focus();
-    }
+    returnFocusFrom(this, target);
   }
 
   private _onBackdropClick = (): void => {
@@ -309,11 +376,12 @@ export class VuOverlay extends LitElement {
         role=${ifDefined(this._isDialog ? "dialog" : undefined)}
         aria-modal=${ifDefined(this._isDialog ? "true" : undefined)}
         aria-hidden=${ifDefined(this.open ? undefined : "true")}
+        ?inert=${!this.open}
         aria-label=${ifDefined(this._isDialog ? this._ariaLabel : undefined)}
         tabindex=${ifDefined(this.open && this._hasContent ? "-1" : undefined)}
         @click=${this._stopContentClick}
       >
-        <slot></slot>
+        <slot @slotchange=${this._onSlotChange}></slot>
       </div>
     `;
   }

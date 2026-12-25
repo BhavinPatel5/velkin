@@ -28,12 +28,16 @@ export type PaginationRenderHost = Pick<
   | "jumpGoLabel"
 > & {
   readonly _dropdownOpen: boolean;
+  readonly _menuActivePage: number;
   readonly _jumpInputValue: string;
   readonly _progressPercent: number;
   readonly _pageNumbers: number[];
   readonly _pages: PaginationPageToken[];
+  readonly _narrowedFrom: number | null;
   readonly _prevDisabled: boolean;
   readonly _nextDisabled: boolean;
+  readonly _focusedPart: string | null;
+  requestUpdate(): void;
   readonly _showJump: boolean;
   _isPageDisabled(page: number): boolean;
   _onArrowClick(direction: number, event?: Event): void;
@@ -42,6 +46,8 @@ export type PaginationRenderHost = Pick<
   _onJumpKeydown(event: KeyboardEvent): void;
   _onJumpGo(event: Event): void;
   _toggleDropdown(event: Event): void;
+  _onTriggerKeydown(event: KeyboardEvent): void;
+  _onMenuKeydown(event: KeyboardEvent): void;
   readonly _dropdownPop: PopoverController;
 };
 
@@ -92,6 +98,36 @@ function pageLabel(page: number): string {
   return String(msg(str`Page ${page}`, { desc: "Accessible name for a page control." }));
 }
 
+/**
+ * An arrow at its end is disabled, but not while it has the focus: a disabled button drops it to
+ * the page. Until focus moves on it is only marked, and its handler has no page to go to.
+ */
+function renderArrow(
+  host: PaginationRenderHost,
+  part: "prev" | "next",
+  onClick: (event: Event) => void,
+): TemplateResult {
+  const isPrev = part === "prev";
+  const atEnd = isPrev ? host._prevDisabled : host._nextDisabled;
+  const disabled = atEnd && host._focusedPart !== part;
+  return html`
+    <button
+      type="button"
+      part=${part}
+      aria-label=${isPrev ? prevLabel(host) : nextLabel(host)}
+      @click=${onClick}
+      @blur=${() => host.requestUpdate()}
+      ?disabled=${disabled}
+      aria-disabled=${(host.loading || atEnd) && !disabled ? "true" : nothing}
+    >
+      <vu-icon
+        .icon=${isPrev ? ICONS.chevronLeft : ICONS.chevronRight}
+        aria-hidden="true"
+      ></vu-icon>
+    </button>
+  `;
+}
+
 function renderPageToken(host: PaginationRenderHost, page: PaginationPageToken) {
   if (page === "ellipsis") {
     return html`
@@ -110,6 +146,7 @@ function renderPageToken(host: PaginationRenderHost, page: PaginationPageToken) 
       part="page"
       aria-current=${active ? "page" : nothing}
       aria-label=${pageLabel(pageNumber)}
+      aria-disabled=${host.loading && !disabled ? "true" : nothing}
       @click=${() => host._onPageClick(pageNumber)}
       ?disabled=${disabled}
     >
@@ -132,9 +169,15 @@ function renderJumpField(host: PaginationRenderHost): TemplateResult {
         .value=${host._jumpInputValue}
         @input=${host._onJumpInput}
         @keydown=${host._onJumpKeydown}
-        ?disabled=${host.loading}
+        ?readonly=${host.loading}
+        aria-disabled=${host.loading ? "true" : nothing}
       />
-      <button type="button" part="jump-go" @click=${host._onJumpGo} ?disabled=${host.loading}>
+      <button
+        type="button"
+        part="jump-go"
+        @click=${host._onJumpGo}
+        aria-disabled=${host.loading ? "true" : nothing}
+      >
         ${jumpGoLabel(host)}
       </button>
     </div>
@@ -145,18 +188,12 @@ function renderBarLayout(host: PaginationRenderHost): TemplateResult {
   return html`
     <div
       part="bar"
+      data-narrow=${host._narrowedFrom === null ? nothing : ""}
+      style=${host._narrowedFrom === null ? nothing : `--pg-slots: ${host._narrowedFrom};`}
       aria-busy=${host.loading ? "true" : nothing}
       aria-disabled=${host.loading ? "true" : nothing}
     >
-      <button
-        type="button"
-        part="prev"
-        aria-label=${prevLabel(host)}
-        @click=${(event: Event) => host._onArrowClick(-1, event)}
-        ?disabled=${host._prevDisabled}
-      >
-        <vu-icon .icon=${ICONS.chevronLeft} aria-hidden="true"></vu-icon>
-      </button>
+      ${renderArrow(host, "prev", (event) => host._onArrowClick(-1, event))}
 
       <div part="pages">
         ${repeat(
@@ -166,16 +203,7 @@ function renderBarLayout(host: PaginationRenderHost): TemplateResult {
         )}
       </div>
 
-      <button
-        type="button"
-        part="next"
-        aria-label=${nextLabel(host)}
-        @click=${(event: Event) => host._onArrowClick(1, event)}
-        ?disabled=${host._nextDisabled}
-      >
-        <vu-icon .icon=${ICONS.chevronRight} aria-hidden="true"></vu-icon>
-      </button>
-
+      ${renderArrow(host, "next", (event) => host._onArrowClick(1, event))}
       ${when(host._showJump, () => renderJumpField(host))}
     </div>
   `;
@@ -188,27 +216,26 @@ function renderMenuLayout(host: PaginationRenderHost): TemplateResult {
       aria-busy=${host.loading ? "true" : nothing}
       aria-disabled=${host.loading ? "true" : nothing}
     >
-      <button
-        type="button"
-        part="prev"
-        aria-label=${prevLabel(host)}
-        @click=${() => host._onArrowClick(-1)}
-        ?disabled=${host._prevDisabled}
-      >
-        <vu-icon .icon=${ICONS.chevronLeft} aria-hidden="true"></vu-icon>
-      </button>
+      ${renderArrow(host, "prev", () => host._onArrowClick(-1))}
 
       <button
         type="button"
         part="trigger"
         @click=${host._toggleDropdown}
-        ?disabled=${host.loading}
+        @keydown=${host._onTriggerKeydown}
+        aria-disabled=${host.loading ? "true" : nothing}
         aria-expanded=${host._dropdownOpen ? "true" : "false"}
         aria-haspopup="listbox"
         aria-controls=${PICKER_MENU_ID}
         aria-label=${pickerLabel(host)}
       >
-        ${host.currentPage}
+        <span class="trigger-value">${host.currentPage}</span>
+        <span class="trigger-total" aria-hidden="true"
+          >${msg(str`of ${host.totalPages}`, {
+            desc: 'Visible total after the current page in the compact page picker ("4 of 12").',
+          })}</span
+        >
+        <vu-icon class="trigger-chevron" .icon=${ICONS.selectChevron} aria-hidden="true"></vu-icon>
       </button>
 
       <div
@@ -219,42 +246,39 @@ function renderMenuLayout(host: PaginationRenderHost): TemplateResult {
         aria-label=${navLabel(host)}
         @toggle=${host._dropdownPop.onToggle}
         @click=${(event: Event) => event.stopPropagation()}
-        @keydown=${(event: KeyboardEvent) => event.stopPropagation()}
+        @keydown=${host._onMenuKeydown}
       >
-        ${repeat(
-          host._pageNumbers,
-          (page) => String(page),
-          (page) => {
-            const active = host.currentPage === page;
-            const disabled = host._isPageDisabled(page);
-            return html`
-              <button
-                type="button"
-                part="page"
-                role="option"
-                aria-selected=${active ? "true" : "false"}
-                aria-disabled=${disabled ? "true" : nothing}
-                aria-label=${pageLabel(page)}
-                @click=${(event: Event) => host._onPageClick(page, event)}
-                ?disabled=${disabled}
-              >
-                ${page}
-              </button>
-            `;
-          },
-        )}
+        ${
+          host._dropdownOpen
+            ? repeat(
+                host._pageNumbers,
+                (page) => String(page),
+                (page) => {
+                  const active = host.currentPage === page;
+                  const disabled = host._isPageDisabled(page);
+                  return html`
+                    <button
+                      type="button"
+                      part="page"
+                      role="option"
+                      data-page=${page}
+                      tabindex=${page === host._menuActivePage ? "0" : "-1"}
+                      aria-selected=${active ? "true" : "false"}
+                      aria-disabled=${disabled ? "true" : nothing}
+                      aria-label=${pageLabel(page)}
+                      @click=${(event: Event) => host._onPageClick(page, event)}
+                      ?disabled=${disabled}
+                    >
+                      ${page}
+                    </button>
+                  `;
+                },
+              )
+            : nothing
+        }
       </div>
 
-      <button
-        type="button"
-        part="next"
-        aria-label=${nextLabel(host)}
-        @click=${() => host._onArrowClick(1)}
-        ?disabled=${host._nextDisabled}
-      >
-        <vu-icon .icon=${ICONS.chevronRight} aria-hidden="true"></vu-icon>
-      </button>
-
+      ${renderArrow(host, "next", () => host._onArrowClick(1))}
       ${when(host._showJump, () => renderJumpField(host))}
     </div>
   `;
@@ -281,7 +305,7 @@ export function renderPagination(host: PaginationRenderHost): TemplateResult {
         host.progress,
         () => html`
           <div part="progress" aria-hidden="true">
-            <div part="fill" style=${`inline-size: ${host._progressPercent.toFixed(2)}%;`}></div>
+            <div part="fill" style=${`--pg-progress: ${host._progressPercent.toFixed(2)}%;`}></div>
           </div>
         `,
       )}

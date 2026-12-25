@@ -1,14 +1,8 @@
 /** Field chrome scale (Role E); mirrors `VuCounterSize`. */
 export type VuComboboxSize = "sm" | "md" | "lg";
 
-/** Explicit corner preset; `full` is capsule ends, `none` is square. */
-export type VuComboboxRadius = "none" | "sm" | "md" | "lg" | "full";
-
-/** Neutral surface weight for field chrome (`variant` + `tone`, no intent `color`). */
-export type { VuSurfaceTone as VuComboboxTone } from "../internals/utils/surface-tone.js";
-
-/** Visual treatment of the field chrome (Role E field variants). */
-export type { VuFieldVariant as VuComboboxVariant } from "../internals/utils/field-variant.js";
+/** `outline` is the boxed field; `ghost` has no box until hover, for a sentence or a settings row. */
+export type VuComboboxVariant = "outline" | "ghost";
 
 import type { TemplateResult } from "lit";
 

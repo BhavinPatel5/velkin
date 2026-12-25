@@ -1,7 +1,13 @@
 import type { VuBreadcrumbItem } from "../../breadcrumb-item/breadcrumb-item.js";
 import type { VuBreadcrumbSize } from "../breadcrumb.types.js";
 
-/** Mirrors group props onto every slotted item and positions them via CSS `order`. */
+/**
+ * Internal slot after the ellipsis. The kept trailing items move there while collapsed, so reading
+ * order and Tab order match what is on screen.
+ */
+export const BREADCRUMB_TRAILING_SLOT = "trailing";
+
+/** Mirrors group props onto every slotted item and puts the trailing ones after the ellipsis. */
 export function breadcrumbForwardAttributes(
   items: VuBreadcrumbItem[],
   opts: {
@@ -9,6 +15,8 @@ export function breadcrumbForwardAttributes(
     collapsed: boolean;
     leading: number;
     trailing: number;
+    /** Group `disabled`: relayed as the item's internal `groupDisabled` (never its own `disabled`). */
+    disabled?: boolean;
   },
 ): void {
   const total = items.length;
@@ -18,6 +26,7 @@ export function breadcrumbForwardAttributes(
   items.forEach((item, i) => {
     item.setAttribute("role", "listitem");
     item.size = size;
+    item.groupDisabled = opts.disabled ?? false;
 
     const isLeading = i < leading;
     const isTrailing = i >= trailingStart;
@@ -25,24 +34,10 @@ export function breadcrumbForwardAttributes(
 
     item.hidden = isHidden;
 
-    if (collapsed) {
-      if (isLeading) {
-        item.style.setProperty("order", String(i + 1));
-      } else if (isTrailing) {
-        item.style.setProperty("order", String(leading + 2 + (i - trailingStart)));
-      } else {
-        item.style.removeProperty("order");
-      }
-    } else {
-      item.style.removeProperty("order");
-    }
+    if (collapsed && isTrailing) item.slot = BREADCRUMB_TRAILING_SLOT;
+    else if (item.slot === BREADCRUMB_TRAILING_SLOT) item.removeAttribute("slot");
 
     const isFirstVisible = collapsed ? isLeading && i === 0 : i === 0;
     item.first = isFirstVisible;
   });
-}
-
-/** Pushes the separator glyph as a CSS var; children read it via `content: var(--breadcrumb-separator)`. */
-export function breadcrumbForwardSeparator(host: HTMLElement, separator: string): void {
-  host.style.setProperty("--breadcrumb-separator", JSON.stringify(separator));
 }

@@ -127,13 +127,10 @@ export function elementScroll(
   const el = instance.scrollElement ?? instance.options.getScrollElement();
   if (!(el instanceof HTMLElement)) return;
   const behavior = options.behavior === "instant" ? "auto" : (options.behavior ?? "auto");
-  scrollWithAdjustments(
-    el,
-    offset,
-    !!instance.options.horizontal,
-    behavior,
-    options.adjustments ?? 0,
-  );
+  const horizontal = !!instance.options.horizontal;
+  // Offsets are positive here, while the browser counts scrollLeft down from 0 in RTL.
+  const sign = horizontal && instance.options.isRtl ? -1 : 1;
+  scrollWithAdjustments(el, offset * sign, horizontal, behavior, (options.adjustments ?? 0) * sign);
 }
 
 /** Scrolls the window/document to `offset`. */
@@ -498,18 +495,18 @@ export function sizesFromMeasurementCache(cache: VirtualItem[]): Map<number, num
   return map;
 }
 
-/** iOS WebKit detection — defers scroll writes during momentum scroll. */
-let _isIOSResult: boolean | undefined;
+/** Mobile WebKit detection — defers scroll writes during momentum scroll. */
+let _isTouchWebKitResult: boolean | undefined;
 
-export function isIOSWebKit(): boolean {
-  if (_isIOSResult !== undefined) return _isIOSResult;
-  if (typeof navigator === "undefined") return (_isIOSResult = false);
-  if (/iP(hone|od|ad)/.test(navigator.userAgent)) return (_isIOSResult = true);
+export function isTouchWebKit(): boolean {
+  if (_isTouchWebKitResult !== undefined) return _isTouchWebKitResult;
+  if (typeof navigator === "undefined") return (_isTouchWebKitResult = false);
+  if (/iP(hone|od|ad)/.test(navigator.userAgent)) return (_isTouchWebKitResult = true);
   const mtp = (navigator as Navigator & { maxTouchPoints?: number }).maxTouchPoints;
-  return (_isIOSResult = navigator.platform === "MacIntel" && mtp !== undefined && mtp > 0);
+  return (_isTouchWebKitResult = navigator.platform === "MacIntel" && mtp !== undefined && mtp > 0);
 }
 
-/** Test hook — resets iOS detection cache. */
-export function resetIOSDetectionForTests(): void {
-  _isIOSResult = undefined;
+/** Test hook — resets the touch WebKit detection cache. */
+export function resetTouchWebKitDetectionForTests(): void {
+  _isTouchWebKitResult = undefined;
 }

@@ -1,24 +1,22 @@
 <script lang="ts">
-export type { VuSkeletonAnimation, VuSkeletonTone, VuSkeletonVariant } from "@velkin/ui/skeleton";
+export type { VuSkeletonAnimation, VuSkeletonVariant } from "@velkin/ui/skeleton";
 </script>
 <script setup lang="ts">
 import { h, useSlots, reactive, useAttrs } from "vue";
 import { assignSlotNodes, Slots } from "@lit-labs/vue-utils/wrapper-utils.js";
 import "@velkin/ui/skeleton";
-import { VuSkeletonAnimation, VuSkeletonTone, VuSkeletonVariant } from "@velkin/ui/skeleton";
+import { VuSkeletonAnimation, VuSkeletonVariant } from "@velkin/ui/skeleton";
 
 export interface Props {
   variant?: VuSkeletonVariant;
   width?: string;
   height?: string;
-  radius?: string;
   animation?: VuSkeletonAnimation;
-  tone?: VuSkeletonTone;
   inline?: boolean;
 }
 defineOptions({ name: "Skeleton" });
 
-const vueProps = defineProps<Props>();
+const vueProps = withDefaults(defineProps<Props>(), { inline: undefined });
 
 const attrs = useAttrs();
 const defaults = reactive({} as Props);
@@ -30,7 +28,8 @@ const vDefaults = {
   },
 };
 
-let hasRendered = false;
+/** Props that the app has passed at least once. */
+const passed = new Set<string>();
 
 const slots = useSlots() as Slots;
 
@@ -40,12 +39,11 @@ const render = () => {
 
   for (const p in vueProps) {
     const v = vueProps[p as keyof Props];
-    if (v !== undefined || hasRendered) {
+    if (v !== undefined) passed.add(p);
+    if (passed.has(p)) {
       (props[p as keyof Props] as unknown) = v ?? defaults[p as keyof Props];
     }
   }
-
-  hasRendered = true;
 
   return h("vu-skeleton", { ...attrs, ...props }, assignSlotNodes(slots));
 };

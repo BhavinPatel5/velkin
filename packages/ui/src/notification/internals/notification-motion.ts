@@ -25,13 +25,27 @@ export function notificationStackPeekSign(position: VuNotificationPosition): num
   return notificationMotionEdge(position) === "top" ? 1 : -1;
 }
 
-/** Reads notification motion duration from host CSS tokens (respects reduced motion). */
-export function readNotificationMotionMs(host: HTMLElement, layout: VuNotificationLayout): number {
-  const token = layout === "stack" ? "--nt-stack-transition-ms" : "--nt-motion-ms";
+/**
+ * Reads notification motion duration from host CSS tokens (respects reduced motion).
+ * - `enter` (default): `--nt-motion-ms` / `--nt-stack-transition-ms` (`--vu-duration-slow`);
+ * - `exit`: `--nt-exit-ms` (`--vu-duration-exit`), always faster than the enter.
+ */
+export function readNotificationMotionMs(
+  host: HTMLElement,
+  layout: VuNotificationLayout,
+  phase: "enter" | "exit" = "enter",
+): number {
+  const token =
+    phase === "exit"
+      ? "--nt-exit-ms"
+      : layout === "stack"
+        ? "--nt-stack-transition-ms"
+        : "--nt-motion-ms";
   const raw = getComputedStyle(host).getPropertyValue(token).trim();
   const parsed = parseDurationMs(raw);
+  const fallback = phase === "exit" ? "exit" : "slow";
   const ms =
-    parsed > 0 ? parsed : readMotionDurationMs(host, "slow") || MOTION_DURATION_MS.slow;
+    parsed > 0 ? parsed : readMotionDurationMs(host, fallback) || MOTION_DURATION_MS[fallback];
   return motionDurationMs(ms);
 }
 
@@ -44,12 +58,13 @@ export function notificationMotionTransition(
   const easing = readMotionEasing(scope, phase === "enter" ? "enter" : "exit");
   return [
     `transform ${ms}ms ${easing}`,
+    `translate ${ms}ms ${easing}`,
     `opacity ${ms}ms ${easing}`,
     `box-shadow ${ms}ms ${easing}`,
   ].join(", ");
 }
 
-/** CSS transition string for collapsed stack fan layout. */
+/** CSS transition string for the stack fan layout (`translate` belongs to a swipe). */
 export function notificationStackTransition(
   scope: Element | null,
   ms: number,
@@ -57,9 +72,8 @@ export function notificationStackTransition(
 ): string {
   const easing = readMotionEasing(scope, phase === "enter" ? "enter" : "exit");
   return [
-    `inset-block-start ${ms}ms ${easing}`,
-    `inset-block-end ${ms}ms ${easing}`,
     `transform ${ms}ms ${easing}`,
+    `translate ${ms}ms ${easing}`,
     `opacity ${ms}ms ${easing}`,
     `box-shadow ${ms}ms ${easing}`,
   ].join(", ");
@@ -98,7 +112,6 @@ export function animateNotificationExit(
   const computed = getComputedStyle(el);
   const startOpacity = computed.opacity || el.style.opacity || "1";
   const startTransform = el.style.transform || computed.transform;
-  const expandedStack = layout === "stack" && el.classList.contains("is-expanded");
 
   el.style.transition = "none";
   if (!el.style.transform || el.style.transform === "none") {
@@ -111,7 +124,8 @@ export function animateNotificationExit(
   requestAnimationFrame(() => {
     el.style.transition = transition;
     if (layout === "stack") {
-      const base = expandedStack ? readTransformOffset(startTransform) : { x: 0, y: 0 };
+      /* Stack offsets (peek lift or expanded fan) live in the transform: exit from there. */
+      const base = readTransformOffset(startTransform);
       const scale = readTransformScale(startTransform);
       el.style.transform = notificationTransform(
         { x: base.x + exit.x, y: base.y + exit.y },

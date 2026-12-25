@@ -10,9 +10,12 @@ import type {
   VuButtonGroupSelectionMode,
   VuButtonGroupSize,
   VuButtonGroupVariant,
-  VuButtonGroupRadius
+  VuButtonGroupRadius,
 } from "./button-group.types.js";
+import { isUserSetProp } from "../internals/utils/component-presets.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
+import { resolveIsRtl } from "../internals/utils/dir.js";
+import { devWarnInvalidPropValue } from "../internals/utils/dev-warn.js";
 
 export type {
   VuButtonAttached,
@@ -22,7 +25,7 @@ export type {
   VuButtonGroupSelectionMode,
   VuButtonGroupSize,
   VuButtonGroupVariant,
-  VuButtonGroupRadius
+  VuButtonGroupRadius,
 } from "./button-group.types.js";
 
 /** Tag names this group recognizes as cluster members. Anything else in the slot is ignored. */
@@ -32,6 +35,9 @@ const MEMBER_SELECTOR = MEMBER_TAGS.join(",");
 /** Attributes the group fills in on each child when the child hasn't set them itself. */
 const FORWARDABLE_ATTRS = ["variant", "color", "size", "radius"] as const;
 type ForwardableAttr = (typeof FORWARDABLE_ATTRS)[number];
+
+const GROUP_COLORS: readonly VuButtonGroupColor[] = ["default", "primary", "danger"];
+const GROUP_RADII: readonly VuButtonGroupRadius[] = ["full", "md"];
 
 /**
  * @element vu-button-group
@@ -47,9 +53,9 @@ type ForwardableAttr = (typeof FORWARDABLE_ATTRS)[number];
  * @slot - Two or more cluster members. Supported: `<vu-button>` and `<vu-dropdown>` (the dropdown's `[slot="trigger"]` `<vu-button>` is the visual surface that gets the cluster's variant / color / size / radius forwarded to it). Other tags are ignored — wrap raw `<button>` / `<a>` in `<vu-button>` first. `<vu-dropdown>` members are skipped from selection (`value` / `values`) — they remain trigger-only.
  *
  * @property {VuButtonGroupVariant} variant - Visual treatment forwarded to children. Default: `"solid"`.
- * @property {VuButtonGroupColor} color - Token intent forwarded to children. Default: `"default"`.
+ * @property {VuButtonGroupColor} color - Token intent forwarded to children (`default`/`primary`/`danger`). Default: `"default"`.
  * @property {VuButtonGroupSize} size - Discrete size forwarded to children. Default: `"md"`.
- * @property {VuButtonGroupRadius} radius - Corner preset (`none`/`sm`/`md`/`lg`/`full`). Default: `md`.
+ * @property {VuButtonGroupRadius} radius - Corner shape (`full` capsule / `md` rounded rectangle). Default: `full` (one capsule, like a standalone vu-button).
  * @property {VuButtonGroupOrientation} orientation - Layout axis. Default: `"horizontal"`.
  * @property {boolean} disabled - Disables every child while set. Default: `false`.
  * @property {string} label - Accessible name for the group container.
@@ -84,9 +90,9 @@ export class VuButtonGroup extends LitElement {
   @property({ type: String, reflect: true })
   size: VuButtonGroupSize = "md";
 
-  /** Explicit corner preset; `full` is capsule ends, `none` is square. */
+  /** Corner shape; `full` is capsule ends, `md` a rounded rectangle. */
   @property({ type: String, reflect: true })
-  radius: VuButtonGroupRadius = "md";
+  radius: VuButtonGroupRadius = "full";
 
   /** Layout axis. */
   @property({ type: String, reflect: true })
@@ -118,11 +124,27 @@ export class VuButtonGroup extends LitElement {
   /** Per-element set of attribute names this group owns (filled in on demand). Used to release attrs the consumer never set themselves. WeakMap so detached elements don't leak. */
   private _ownedAttrs = new WeakMap<Element, Set<string>>();
 
+  /** Members (and dropdown trigger surfaces) touched by the last sync; used to release elements that left the slot. */
+  private _synced = new Set<Element>();
+
   override connectedCallback(): void {
     super.connectedCallback();
     /* Initial sync runs before the slotchange-triggered sync so first paint
        is correct even when light children were already attached at parse time. */
     queueMicrotask(() => this._syncChildren());
+  }
+
+  /** Normalize restricted string props to their defaults (dev warning on invalid input). */
+  override willUpdate(changed: PropertyValues<this>): void {
+    super.willUpdate(changed);
+    if (changed.has("color") && !GROUP_COLORS.includes(this.color)) {
+      devWarnInvalidPropValue(this, "color", this.color, GROUP_COLORS, "default");
+      this.color = "default";
+    }
+    if (changed.has("radius") && !GROUP_RADII.includes(this.radius)) {
+      devWarnInvalidPropValue(this, "radius", this.radius, GROUP_RADII, "full");
+      this.radius = "full";
+    }
   }
 
   override updated(changed: PropertyValues<this>): void {
@@ -149,6 +171,7 @@ export class VuButtonGroup extends LitElement {
   private _syncChildren(): void {
     const members = this._members ?? [];
     const total = members.length;
+    this._releaseDeparted(members);
     if (total === 0) return;
 
     const wantDisabled = this.disabled;
@@ -193,13 +216,42 @@ export class VuButtonGroup extends LitElement {
         if (mode === "single") wantPressed = !!button.value && button.value === this.value;
         else if (mode === "multiple") wantPressed = !!button.value && !!valueSet?.has(button.value);
         this._claimBooleanAttribute(button, "radio", wantRadio);
+        this._claimBooleanAttribute(button, "toggle", mode === "multiple");
         this._claimBooleanAttribute(button, "pressed", wantPressed);
       } else if (surface) {
         /* selectionMode flipped back to "none" or this member is a dropdown — release the attrs we may have claimed earlier so consumers' explicit `pressed` (e.g. a stand-alone toggle button) survives. */
         this._releaseAttribute(surface, "radio");
+        this._releaseAttribute(surface, "toggle");
         this._releaseAttribute(surface, "pressed");
       }
     }
+
+    this._syncRadioTabStop();
+  }
+
+  /** Releases everything this group claimed on elements that are no longer members. */
+  private _releaseDeparted(members: Element[]): void {
+    const current = new Set<Element>();
+    for (const member of members) {
+      current.add(member);
+      const surface = this._surfaceOf(member);
+      if (surface) current.add(surface);
+    }
+    for (const el of this._synced) {
+      if (current.has(el)) continue;
+      for (const attr of [...(this._ownedAttrs.get(el) ?? [])]) this._releaseAttribute(el, attr);
+      if (el instanceof VuButton) el.radioTabStop = false;
+    }
+    this._synced = current;
+  }
+
+  /** APG radiogroup: when no enabled radio is pressed, the first enabled one keeps the group's Tab stop. */
+  private _syncRadioTabStop(): void {
+    const surfaces = this._selectableSurfaces();
+    const enabled = surfaces.filter((b) => !b.disabled);
+    const single = this.selectionMode === "single";
+    const fallback = single && !enabled.some((b) => b.pressed) ? (enabled[0] ?? null) : null;
+    for (const b of surfaces) b.radioTabStop = b === fallback;
   }
 
   /** Returns the `<vu-button>` that paints the cluster member's visual surface — the member itself, or its first `[slot='trigger']` `<vu-button>` child when the member is a `<vu-dropdown>`. Returns `null` for unrecognized members. */
@@ -231,8 +283,7 @@ export class VuButtonGroup extends LitElement {
     /* Walk the composed path and pick the first VuButton that's a direct
        member of this group (skips inner spans, slots, and the host itself). */
     const button = path.find(
-      (n): n is VuButton =>
-        n instanceof VuButton && n.parentElement === this && !n.disabled,
+      (n): n is VuButton => n instanceof VuButton && n.parentElement === this && !n.disabled,
     );
     if (!button || !button.value) return;
     if (this.selectionMode === "single") {
@@ -250,13 +301,13 @@ export class VuButtonGroup extends LitElement {
 
   private _onKeydown = (event: KeyboardEvent): void => {
     if (this.selectionMode !== "single" || this.disabled) return;
-    const isHorizontal = this.orientation === "horizontal";
-    const fwd = isHorizontal ? "ArrowRight" : "ArrowDown";
-    const back = isHorizontal ? "ArrowLeft" : "ArrowUp";
-
-    let delta: 1 | -1 | "first" | "last" | null = null;
-    if (event.key === fwd) delta = 1;
-    else if (event.key === back) delta = -1;
+    /* APG radio group: both arrow axes move; Left/Right follow the reading direction. */
+    const rtl = resolveIsRtl(this);
+    let delta: 1 | -1 | "first" | "last" | null;
+    if (event.key === "ArrowDown") delta = 1;
+    else if (event.key === "ArrowUp") delta = -1;
+    else if (event.key === "ArrowRight") delta = rtl ? -1 : 1;
+    else if (event.key === "ArrowLeft") delta = rtl ? 1 : -1;
     else if (event.key === "Home") delta = "first";
     else if (event.key === "End") delta = "last";
     else return;
@@ -322,10 +373,10 @@ export class VuButtonGroup extends LitElement {
     }
   }
 
-  /** Sets a forwarded prop on a child only when the child doesn't have it (consumer-set), or when this group previously claimed it. */
+  /** Sets a forwarded prop on a child only when the consumer didn't (a default the child reflected itself does not count), or when this group previously claimed it. */
   private _claimAttribute(el: Element, attr: ForwardableAttr | "disabled", value: string): void {
     const owned = this._owns(el, attr);
-    if (!(owned || !el.hasAttribute(attr))) return;
+    if (!owned && el.hasAttribute(attr) && isUserSetProp(el as HTMLElement, attr)) return;
     if (el instanceof VuButton && attr === "variant") {
       el.variant = value as VuButton["variant"];
     } else if (el instanceof VuButton && attr === "color") {
@@ -350,6 +401,7 @@ export class VuButtonGroup extends LitElement {
       if (el instanceof VuButton) {
         if (attr === "disabled") el.disabled = true;
         else if (attr === "radio") el.radio = true;
+        else if (attr === "toggle") el.toggle = true;
         else if (attr === "pressed") el.pressed = true;
         else el.setAttribute(attr, "");
       } else {
@@ -367,12 +419,11 @@ export class VuButtonGroup extends LitElement {
     if (el instanceof VuButton) {
       if (attr === "disabled") el.disabled = false;
       else if (attr === "radio") el.radio = false;
+      else if (attr === "toggle") el.toggle = false;
       else if (attr === "pressed") el.pressed = false;
-      else if (attr === "variant" || attr === "color" || attr === "size" || attr === "radius") {
-        el.removeAttribute(attr);
-      } else {
-        el.removeAttribute(attr);
-      }
+      else if (attr === "attached") el.attached = undefined;
+      else if (attr === "axis") el.axis = undefined;
+      else el.removeAttribute(attr);
     } else {
       el.removeAttribute(attr);
     }

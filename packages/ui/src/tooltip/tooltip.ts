@@ -2,8 +2,8 @@ import { html, LitElement, type PropertyValues } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { PopoverController } from "../internals/controllers/popover-controller.js";
-import { releaseFocusWithin } from "../internals/utils/focus.js";
-import { normalizeSurfaceTone } from "../internals/utils/surface-tone.js";
+import { OVERLAY_PRESET_DEFAULTS } from "../internals/controllers/popover-presets.js";
+import { isComposedWithin, releaseFocusWithin } from "../internals/utils/focus.js";
 import {
   motionDurationMs,
   POPOVER_PRESET_DURATION_BASE,
@@ -11,34 +11,30 @@ import {
   readThemeTimeMs,
   resolvePopoverDurationMs,
 } from "../internals/utils/motion.js";
-import {
-  slotOrPropVisible,
-} from "../internals/utils/slot.js";
+import { slotOrPropVisible } from "../internals/utils/slot.js";
+import { findFocusableDescendant } from "../internals/utils/menu.js";
 import { tooltipStyles } from "./tooltip.style.js";
 import type {
   VuTooltipAlign,
   VuTooltipOpenChangeDetail,
   VuTooltipPlacement,
-  VuTooltipRadius,
   VuTooltipSize,
-  VuTooltipTone,
   VuTooltipTrigger,
-  VuTooltipVariant,
 } from "./tooltip.types.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
+import { ignoreNestedOpenEvents } from "../internals/utils/nested-open-events.js";
 
 export type {
   VuTooltipAlign,
   VuTooltipOpenChangeDetail,
   VuTooltipPlacement,
-  VuTooltipRadius,
   VuTooltipSize,
-  VuTooltipTone,
   VuTooltipTrigger,
-  VuTooltipVariant,
 } from "./tooltip.types.js";
 
 const VIEWPORT_PAD = 8;
+/** Gap between trigger and bubble in px (system constant). */
+const TOOLTIP_OFFSET_PX = 6;
 
 /**
  * @element vu-tooltip
@@ -65,7 +61,7 @@ const VIEWPORT_PAD = 8;
  * @cssproperty --tooltip-border-color - Bubble stroke; matches the arrow when `arrow` is set.
  * @cssproperty --tooltip-arrow-offset - Arrow position along the attached edge (px from start).
  * @cssproperty --tooltip-arrow-edge-pad - Minimum inset from bubble corners for the arrow.
- * @cssproperty --tooltip-radius - Corner radius preset.
+ * @cssproperty --tooltip-radius - Bubble corner radius (default scales with `size`: ~5 / 6 / 8px help-tag corners).
  * @cssproperty --tooltip-pad-block - Block padding inside the bubble.
  * @cssproperty --tooltip-pad-inline - Inline padding inside the bubble.
  * @cssproperty --tooltip-font-size - Type scale for tooltip copy.
@@ -78,16 +74,12 @@ const VIEWPORT_PAD = 8;
  * @property {VuTooltipAlign} align - Alignment along the trigger edge.
  * @property {VuTooltipTrigger} trigger - `hover`, `click`, or `both`.
  * @property {string} label - Plain-text fallback when the `tooltip` slot is empty.
- * @property {VuTooltipVariant} variant - Floating surface recipe (`elevated`, `outline`, `soft`).
- * @property {VuTooltipTone} tone - Neutral overlay weight.
  * @property {VuTooltipSize} size - Padding and type scale.
- * @property {VuTooltipRadius} radius - Corner preset (`sm`/`md`/`lg`; Role C′ omits `none`/`full`).
  * @property {boolean} arrow - Draws a placement arrow on the bubble.
- * @property {boolean} interactive - Allows pointer interaction with tooltip content.
+ * @property {boolean} interactive - Allows focus / click interaction with tooltip content (the open bubble is always hoverable).
  * @property {boolean} noAutoTrigger - Disables hover/click/focus auto triggers; use methods only.
- * @property {number} delay - Hover/focus dwell time (ms) before open; omit for `--vu-tooltip-delay` (1500ms).
+ * @property {number} delay - Hover/focus dwell time (ms) before open; omit for theme `--vu-tooltip-delay`.
  * @property {number} closeDelay - Ms after pointer/focus leaves before close; omit for `--vu-tooltip-close-delay`.
- * @property {number} offset - Gap between trigger and bubble in px.
  * @property {boolean} block - Stretches the trigger to the container width.
  *
  * @method show - Sets `open` to true.
@@ -115,14 +107,8 @@ export class VuTooltip extends LitElement {
   @property({ type: String, reflect: true }) trigger: VuTooltipTrigger = "hover";
   /** Plain-text fallback when the `tooltip` slot is empty. */
   @property({ type: String }) label = "";
-  /** Floating surface recipe (`elevated`, `outline`, `soft`). */
-  @property({ type: String, reflect: true }) variant: VuTooltipVariant = "elevated";
-  /** Neutral overlay weight. */
-  @property({ type: String, reflect: true }) tone: VuTooltipTone = "normal";
   /** Padding and type scale. */
   @property({ type: String, reflect: true }) size: VuTooltipSize = "md";
-  /** Corner preset (`sm`/`md`/`lg`; Role C′ omits `none`/`full`). */
-  @property({ type: String, reflect: true }) radius: VuTooltipRadius = "md";
   /** Draws a placement arrow on the bubble. */
   @property({ type: Boolean, reflect: true }) arrow = false;
   /** Allows pointer interaction with tooltip content. */
@@ -133,8 +119,6 @@ export class VuTooltip extends LitElement {
   @property({ type: Number }) delay?: number;
   /** Ms after pointer/focus leaves before close; omit for theme `--vu-tooltip-close-delay`. */
   @property({ type: Number }) closeDelay?: number;
-  /** Gap between trigger and bubble in px. */
-  @property({ type: Number }) offset = 6;
   /** Stretches the trigger to the container width. */
   @property({ type: Boolean, reflect: true }) block = false;
 
@@ -160,14 +144,14 @@ export class VuTooltip extends LitElement {
     cssVarWidth: "--tooltip-width",
     getPlacement: () => this.placement,
     getAlign: () => this.align,
-    getGap: () => this.offset,
+    getGap: () => TOOLTIP_OFFSET_PX,
     getPadding: () => VIEWPORT_PAD,
     getMatchAnchorWidth: () => false,
     getMaxWidthToViewport: () => true,
     getMaxWidthMode: () => "cap",
     getFlip: () => true,
     getFlipOrder: () => [],
-    getPreset: () => "fade",
+    getPreset: () => OVERLAY_PRESET_DEFAULTS.tooltip,
     getCloseOnEscape: () => true,
     getEscapeRequiresFocus: () => false,
     getCloseOnOutside: () => true,
@@ -198,16 +182,109 @@ export class VuTooltip extends LitElement {
     return this.open && this._hasContent ? this._tooltipId : undefined;
   }
 
+  /** Slotted native control this tooltip wrote `aria-description` onto (cleared on change). */
+  private _describedControl: HTMLElement | null = null;
+
+  private _slottedContent(): Element[] {
+    return [...this.querySelectorAll(':scope > [slot="tooltip"]')];
+  }
+
+  /** Slotted text changed in place fires no `slotchange`. */
+  private _textObserver: MutationObserver | null = null;
+
+  private _watchSlottedText(): void {
+    this._textObserver?.disconnect();
+    if (!this.isConnected || typeof MutationObserver === "undefined") return;
+    for (const node of this._slottedContent()) {
+      this._textObserver ??= new MutationObserver(() => this._syncControlDescription());
+      this._textObserver.observe(node, { characterData: true, childList: true, subtree: true });
+    }
+  }
+
+  /** Plain text of the bubble: slotted `tooltip` content, else `label`. */
+  private _descriptionText(): string {
+    const slotted = this._slottedContent()
+      .map((node) => node.textContent?.trim() ?? "")
+      .filter(Boolean)
+      .join(" ");
+    return slotted || this.label.trim();
+  }
+
+  /**
+   * First light-DOM focusable in the default slot. `vu-*` hosts are skipped: their focusable
+   * control lives in their own shadow root, which this tooltip cannot describe from outside.
+   */
+  private _resolveDescribedControl(): HTMLElement | null {
+    const slot = this.shadowRoot?.querySelector<HTMLSlotElement>("slot:not([name])");
+    for (const el of slot?.assignedElements({ flatten: true }) ?? []) {
+      if (!(el instanceof HTMLElement)) continue;
+      /* `vu-button` forwards host `aria-description` to its inner `<button>`. */
+      if (el.localName === "vu-button") return el;
+      const control = findFocusableDescendant(el);
+      if (control && !control.localName.includes("-")) return control;
+    }
+    return null;
+  }
+
+  /**
+   * The wrapper's shadow-scoped `aria-describedby` never reaches the focused slotted control
+   * (cross-root IDREF), so expose the text on the control itself — open or closed.
+   */
+  private _syncControlDescription(): void {
+    const next = this.isConnected ? this._resolveDescribedControl() : null;
+    const text = next && this._hasContent ? this._descriptionText() : "";
+    const prev = this._describedControl;
+    if (prev && (prev !== next || !text)) {
+      prev.removeAttribute("aria-description");
+      this._describedControl = null;
+    }
+    if (!next || !text) return;
+    /* Respect a description the consumer manages on the control. */
+    if (
+      next !== this._describedControl &&
+      (next.hasAttribute("aria-description") || next.hasAttribute("aria-describedby"))
+    ) {
+      return;
+    }
+    if (next.getAttribute("aria-description") !== text) {
+      next.setAttribute("aria-description", text);
+    }
+    this._describedControl = next;
+  }
+
+  private _onDescriptionSlotChange = (): void => {
+    this._watchSlottedText();
+    this._syncControlDescription();
+  };
+
   override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("tone")) {
-      this.tone = normalizeSurfaceTone(this.tone, this);
+    // Nothing to show → stay closed. Clamp here, not in updated(): a write there schedules a
+    // second update from inside the first (Lit change-in-update).
+    if (changed.has("open") && this.open && !this._hasContent) {
+      this.open = false;
     }
     if (changed.has("open") && changed.get("open") === true && !this.open) {
       releaseFocusWithin(this._surfaceEl);
     }
   }
 
+  constructor() {
+    super();
+    ignoreNestedOpenEvents(this);
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    // Re-attach after a DOM move (keyed list, keep-alive, portal): firstUpdated does not run again.
+    if (this.hasUpdated && !this._ready) this._activate();
+  }
+
   override firstUpdated(): void {
+    this._activate();
+  }
+
+  private _activate(): void {
+    this._onDescriptionSlotChange();
     this._popover.refreshTargets();
     this._ready = true;
     if (this.open) {
@@ -223,24 +300,24 @@ export class VuTooltip extends LitElement {
     if (this._popover.open) {
       try {
         this._popover.closePopover("api");
-      } catch {
-
-      }
+      } catch {}
     }
     this._ready = false;
     super.disconnectedCallback();
+    this._onDescriptionSlotChange();
   }
 
   override updated(changed: PropertyValues<this>): void {
-    if (
-      this._popover.open &&
-      (changed.has("placement") || changed.has("align") || changed.has("offset"))
-    ) {
+    if (this._popover.open && (changed.has("placement") || changed.has("align"))) {
       this._popover.position();
     }
 
     if (this._popover.open && (changed.has("arrow") || changed.has("size"))) {
       this._queueArrowOffsetSync();
+    }
+
+    if (changed.has("label") && changed.get("label") !== undefined) {
+      this._syncControlDescription();
     }
 
     if (changed.has("open")) {
@@ -269,13 +346,8 @@ export class VuTooltip extends LitElement {
 
   private _applyOpenToController(previousOpen: boolean): void {
     if (!this._ready || this._syncingFromController) return;
+    // `open` without content is clamped in willUpdate.
     if (this.open && !this._popover.open) {
-      if (!this._hasContent) {
-        this._syncingFromController = true;
-        this.open = false;
-        this._syncingFromController = false;
-        return;
-      }
       this._popover.openPopover();
       return;
     }
@@ -305,11 +377,7 @@ export class VuTooltip extends LitElement {
     this._clearArrowSyncTimer();
     this._queueArrowOffsetSync();
 
-    const ms = resolvePopoverDurationMs(
-      this,
-      "open",
-      POPOVER_PRESET_DURATION_BASE.enter,
-    );
+    const ms = resolvePopoverDurationMs(this, "open", POPOVER_PRESET_DURATION_BASE.enter);
     if (ms > 0) {
       this._arrowSyncTimer = setTimeout(() => {
         this._arrowSyncTimer = null;
@@ -340,7 +408,7 @@ export class VuTooltip extends LitElement {
   }
 
   private _visualAlign(side: string): VuTooltipAlign {
-    let align = this.align;
+    const align = this.align;
     if (side !== "top" && side !== "bottom") return align;
     if (getComputedStyle(this._triggerEl ?? this).direction !== "rtl") return align;
     if (align === "start") return "end";
@@ -366,28 +434,23 @@ export class VuTooltip extends LitElement {
     if (!this.arrow || !this.open) return;
 
     const trigger = this._triggerEl;
-    const content = this._surfaceEl?.querySelector('[part="content"]') as
-      | HTMLElement
-      | null;
+    const content = this._surfaceEl?.querySelector('[part="content"]') as HTMLElement | null;
     if (!trigger || !content) return;
 
     const anchor = trigger.getBoundingClientRect();
     const panel = content.getBoundingClientRect();
     const hostStyles = getComputedStyle(this);
-    const panelLeft =
-      Number.parseFloat(hostStyles.getPropertyValue("--tooltip-left")) || 0;
-    const panelTop =
-      Number.parseFloat(hostStyles.getPropertyValue("--tooltip-top")) || 0;
+    const panelLeft = Number.parseFloat(hostStyles.getPropertyValue("--tooltip-left")) || 0;
+    const panelTop = Number.parseFloat(hostStyles.getPropertyValue("--tooltip-top")) || 0;
     const side = this._popover.meta.place;
     const align = this._visualAlign(side);
-    const arrowBox =
-      Number.parseFloat(hostStyles.getPropertyValue("--tooltip-arrow-box")) || 8;
+    const arrowBox = Number.parseFloat(hostStyles.getPropertyValue("--tooltip-arrow-box")) || 8;
     const edgePad = Math.max(
       Number.parseFloat(hostStyles.getPropertyValue("--tooltip-arrow-edge-pad")) || 12,
       arrowBox,
     );
 
-    let offset = 0;
+    let offset: number;
     if (side === "top" || side === "bottom") {
       const inset = Math.min(edgePad, panel.width / 2);
       offset = this._arrowOffsetAlongEdge(
@@ -435,7 +498,7 @@ export class VuTooltip extends LitElement {
     const ms =
       this.delay !== undefined
         ? Math.max(0, this.delay)
-        : readThemeTimeMs(this, "tooltip-delay", 1500);
+        : readThemeTimeMs(this, "tooltip-delay", 600);
     if (ms > 0) {
       this._openTimer = setTimeout(() => {
         this._openTimer = null;
@@ -470,20 +533,33 @@ export class VuTooltip extends LitElement {
     return this.trigger === "click" || this.trigger === "both";
   }
 
+  /** A press dismissed the tag; it stays closed until the pointer leaves the trigger. */
+  private _pressSuppressed = false;
+
   private _onTriggerPointerEnter = (): void => {
-    if (!this._pointerOpenTrigger()) return;
+    if (!this._pointerOpenTrigger() || this._pressSuppressed) return;
     this._clearHideDelayTimer();
     this._scheduleOpen();
   };
 
+  /* Help tags vanish the moment the control is pressed (a hover-only tooltip; click and
+     interactive tooltips keep their own behaviour). */
+  private _onTriggerPointerDown = (event: PointerEvent): void => {
+    if (this.noAutoTrigger || this.trigger !== "hover" || this.interactive) return;
+    const insideSurface = event
+      .composedPath()
+      .some((node) => node instanceof HTMLElement && node.getAttribute("part") === "surface");
+    if (insideSurface) return;
+    this._pressSuppressed = true;
+    this._clearOpenTimer();
+    this.hide();
+  };
+
   private _onTriggerPointerLeave = (event: PointerEvent): void => {
-    if (!this._pointerOpenTrigger()) return;
+    this._pressSuppressed = false;
+    if (this.noAutoTrigger || !this._pointerOpenTrigger()) return;
     const related = event.relatedTarget;
-    if (
-      this.interactive &&
-      related instanceof Node &&
-      this._surfaceEl?.contains(related)
-    ) {
+    if (this.interactive && related instanceof Node && this._surfaceEl?.contains(related)) {
       return;
     }
     this._clearOpenTimer();
@@ -491,19 +567,15 @@ export class VuTooltip extends LitElement {
   };
 
   private _onTriggerFocusIn = (): void => {
-    if (!this._pointerOpenTrigger()) return;
+    if (!this._pointerOpenTrigger() || this._pressSuppressed) return;
     this._clearHideDelayTimer();
     this._scheduleOpen();
   };
 
   private _onTriggerFocusOut = (event: FocusEvent): void => {
-    if (!this._pointerOpenTrigger()) return;
+    if (this.noAutoTrigger || !this._pointerOpenTrigger()) return;
     const related = event.relatedTarget;
-    if (
-      this.interactive &&
-      related instanceof Node &&
-      this._surfaceEl?.contains(related)
-    ) {
+    if (this.interactive && related instanceof Node && this._surfaceEl?.contains(related)) {
       return;
     }
     this._clearOpenTimer();
@@ -514,9 +586,7 @@ export class VuTooltip extends LitElement {
     if (this.noAutoTrigger || !this._clickOpenTrigger()) return;
     const path = event.composedPath();
     const insideSurface = path.some(
-      (node) =>
-        node instanceof HTMLElement &&
-        node.getAttribute("part")?.includes("content"),
+      (node) => node instanceof HTMLElement && node.getAttribute("part")?.includes("content"),
     );
     if (insideSurface) {
       event.stopPropagation();
@@ -525,8 +595,21 @@ export class VuTooltip extends LitElement {
     this.toggle();
   };
 
-  private _onSurfacePointerLeave = (): void => {
-    if (this.noAutoTrigger || !this.interactive || !this._pointerOpenTrigger()) {
+  /** WCAG 1.4.13 hoverable: reaching the bubble (e.g. across the gap) cancels a pending hide. */
+  private _onSurfacePointerEnter = (): void => {
+    if (this.noAutoTrigger || !this._pointerOpenTrigger()) return;
+    this._clearHideDelayTimer();
+  };
+
+  private _onSurfacePointerLeave = (event: PointerEvent): void => {
+    if (this.noAutoTrigger || !this._pointerOpenTrigger()) return;
+    // Back onto the trigger (the bubble is its descendant, so no new `pointerenter` fires there).
+    const related = event.relatedTarget;
+    if (
+      related instanceof Node &&
+      isComposedWithin(this, related) &&
+      !(this._surfaceEl && isComposedWithin(this._surfaceEl, related))
+    ) {
       return;
     }
     this._scheduleHideAfterLeave();
@@ -537,17 +620,19 @@ export class VuTooltip extends LitElement {
   };
 
   override render() {
+    /* eslint-disable lit-a11y/click-events-have-key-events, lit-a11y/accessible-name -- trigger wraps slotted focusable content (focusin/focusout cover keyboard); tooltip text is the slotted content */
     return html`
       <div
         part="trigger"
         aria-describedby=${ifDefined(this._describedBy)}
         @pointerenter=${this._onTriggerPointerEnter}
         @pointerleave=${this._onTriggerPointerLeave}
+        @pointerdown=${this._onTriggerPointerDown}
         @focusin=${this._onTriggerFocusIn}
         @focusout=${this._onTriggerFocusOut}
         @click=${this._onTriggerClick}
       >
-        <slot></slot>
+        <slot @slotchange=${this._onDescriptionSlotChange}></slot>
 
         <div
           part="surface"
@@ -556,14 +641,16 @@ export class VuTooltip extends LitElement {
           role="tooltip"
           aria-hidden=${ifDefined(this.open ? undefined : "true")}
           @toggle=${this._popover.onToggle}
+          @pointerenter=${this._onSurfacePointerEnter}
           @pointerleave=${this._onSurfacePointerLeave}
         >
           <div part="content" @click=${this._stopContentClick}>
-            <slot name="tooltip">${this.label}</slot>
+            <slot name="tooltip" @slotchange=${this._onDescriptionSlotChange}>${this.label}</slot>
           </div>
         </div>
       </div>
     `;
+    /* eslint-enable lit-a11y/click-events-have-key-events, lit-a11y/accessible-name */
   }
 }
 

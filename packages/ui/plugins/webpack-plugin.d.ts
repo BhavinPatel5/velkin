@@ -7,8 +7,6 @@ import { WebpackPluginInstance } from 'webpack';
 interface VelkinPluginOptions {
   treeShake?: boolean;
 }
-declare function velkin(
-  options?: VelkinPluginOptions,
-): WebpackPluginInstance;
+declare function velkin(options?: VelkinPluginOptions): WebpackPluginInstance;
 
 export { type VelkinPluginOptions, velkin };

@@ -1,3 +1,4 @@
+import type { ComplexAttributeConverter } from "lit";
 import {
   resolveActualTheme,
   type ThemePreference,
@@ -67,3 +68,13 @@ export function emitThemeSwitcherChange(
     }),
   );
 }
+
+/**
+ * Boolean converter for props that default to `true` (`iconOnly`): `"false"` maps to
+ * false so plain HTML can turn it off; presence / other values → true.
+ */
+export const defaultTrueBooleanConverter: ComplexAttributeConverter<boolean> = {
+  fromAttribute: (value: string | null): boolean =>
+    value !== null && value.trim().toLowerCase() !== "false",
+  toAttribute: (value: boolean): string => (value ? "" : "false"),
+};

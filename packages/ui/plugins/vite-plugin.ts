@@ -2,12 +2,13 @@
  * Vite plugin for @velkin/ui.
  */
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import Components from "unplugin-vue-components/vite";
 import type { Plugin } from "vite";
-import { VELKIN_UI_TAG_NAMES, getCoreImportPath, VelkinUIMainResolver } from "../auto-import.js";
+import { VELKIN_UI_TAG_NAMES, getCoreImportPath } from "../auto-import.js";
 
+const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CORE_DIST = path.resolve(__dirname, "..", "dist");
 
@@ -35,6 +36,7 @@ export interface VelkinAutoImportOptions {
 }
 
 export interface VelkinComponentsOptions {
+  /** @deprecated Has no effect. Use `velkinVue()` from `@velkin/vue/vite` for `<VuButton>`. */
   resolverOptions?: Record<string, unknown>;
   dts?: boolean;
   componentsOptions?: Record<string, unknown>;
@@ -42,6 +44,7 @@ export interface VelkinComponentsOptions {
 
 export interface VelkinPluginOptions extends VelkinAutoImportOptions {
   mode?: "vue" | "auto-import";
+  /** @deprecated Has no effect. Use `velkinVue()` from `@velkin/vue/vite` for `<VuButton>`. */
   resolverOptions?: Record<string, unknown>;
   dts?: boolean;
   componentsOptions?: Record<string, unknown>;
@@ -104,7 +107,8 @@ function coreAutoImportVitePlugin(options: VelkinAutoImportOptions = {}): Plugin
       if (id.startsWith("@velkin/ui/")) {
         const subpath = id.slice("@velkin/ui/".length);
         const full = path.join(CORE_DIST, subpath);
-        if (fs.existsSync(full)) return full;
+        /* `@velkin/ui/button` is a folder here; the package exports lead to its file. */
+        if (fs.existsSync(full) && fs.statSync(full).isFile()) return full;
       }
       return null;
     },
@@ -124,18 +128,45 @@ function coreAutoImportVitePlugin(options: VelkinAutoImportOptions = {}): Plugin
   };
 }
 
-function coreVueComponentsVitePlugin(options: VelkinComponentsOptions = {}): Plugin {
+type VueComponentsPlugin = (options?: Record<string, unknown>) => unknown;
+
+/**
+ * Optional peer, because it needs `vue`, which React and plain HTML apps do not have.
+ * `@velkin/vue` installs it. Any other load error is a real problem and is passed on.
+ */
+function loadVueComponentsPlugin(): VueComponentsPlugin | null {
+  const id = "unplugin-vue-components/vite";
+  try {
+    require.resolve(id);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "MODULE_NOT_FOUND") return null;
+    throw error;
+  }
+  // Node returns the function itself when the module sets a "module.exports" export.
+  const loaded = require(id) as VueComponentsPlugin | { default: VueComponentsPlugin };
+  return typeof loaded === "function" ? loaded : loaded.default;
+}
+
+function coreVueComponentsVitePlugin(
+  options: VelkinComponentsOptions = {},
+  required = false,
+): Plugin | Plugin[] {
+  const Components = loadVueComponentsPlugin();
+  if (!Components) {
+    if (!required) return [];
+    throw new Error('velkin({ mode: "vue" }) needs unplugin-vue-components. Install it.');
+  }
+  /* No resolver of our own: Vue cannot render an element class. `velkinVue()` finds the wrappers. */
   return Components({
-    resolvers: [VelkinUIMainResolver(options.resolverOptions ?? {})],
     dts: options.dts !== false,
     ...options.componentsOptions,
   }) as Plugin;
 }
 
 export function velkin(options: VelkinPluginOptions = {}): Plugin | Plugin[] {
-  const { mode = "vue", ...rest } = options;
+  const { mode, ...rest } = options;
   if (mode === "auto-import") {
     return coreAutoImportVitePlugin(rest);
   }
-  return coreVueComponentsVitePlugin(rest);
+  return coreVueComponentsVitePlugin(rest, mode === "vue");
 }

@@ -7,8 +7,6 @@ import { WebpackPluginInstance } from 'webpack';
 interface VelkinVuePluginOptions {
   treeShake?: boolean;
 }
-declare function velkinVue(
-  options?: VelkinVuePluginOptions,
-): WebpackPluginInstance;
+declare function velkinVue(options?: VelkinVuePluginOptions): WebpackPluginInstance;
 
 export { type VelkinVuePluginOptions, velkinVue };

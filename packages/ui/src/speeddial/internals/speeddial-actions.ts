@@ -1,5 +1,7 @@
+import { getDeepActiveElement, isComposedWithin } from "../../internals/utils/focus.js";
 import { isMenuRowDisabled } from "../../internals/utils/menu.js";
 import { VuButton } from "../../button/button.js";
+import type { VuSpeeddialPlacement, VuSpeeddialSize } from "../speeddial.types.js";
 
 /** Collects focusable action rows from the default slot (native buttons and `vu-button`). */
 export function collectSpeeddialMenuRows(assigned: Element[]): HTMLElement[] {
@@ -51,10 +53,44 @@ export function applySpeeddialRowTabIndex(row: HTMLElement, tabIndex: number): v
   target.setAttribute("tabindex", String(tabIndex));
 }
 
-/** Syncs `role="menuitem"` and roving tabindex for all action rows. */
-export function syncSpeeddialMenuRows(rows: HTMLElement[], open: boolean): void {
+/** A `vu-button` that can render a role on its inner `<button>` (where focus actually lands). */
+type InnerRoleButton = VuButton & { innerRole: string | null };
+
+function hasInnerRole(row: HTMLElement): row is InnerRoleButton {
+  return row instanceof VuButton && "innerRole" in row;
+}
+
+/**
+ * Stagger travel for action rows: each row settles toward the FAB's far side, so it starts a few
+ * pixels nearer the FAB (physical axes: the cluster is placed with physical left / top).
+ */
+export function speeddialStaggerOffset(expand: VuSpeeddialPlacement): { x?: number; y?: number } {
+  const travel = 8;
+  if (expand === "top") return { y: travel };
+  if (expand === "bottom") return { y: -travel };
+  if (expand === "left") return { x: travel };
+  return { x: -travel };
+}
+
+/** Syncs `role="menuitem"`, roving tabindex and (for `vu-button` rows) the dial's size + round shape. */
+export function syncSpeeddialMenuRows(
+  rows: HTMLElement[],
+  open: boolean,
+  size?: VuSpeeddialSize,
+): void {
   rows.forEach((row, index) => {
-    row.setAttribute("role", "menuitem");
+    if (row instanceof VuButton && size) {
+      // Property relay (rule: never setAttribute on child vu-*): actions match the FAB height and shape.
+      if (row.size !== size) row.size = size;
+      if (row.radius !== "full") row.radius = "full";
+    }
+    if (hasInnerRole(row)) {
+      // The menuitem role belongs on the focused inner control, not the role-less host.
+      row.innerRole = "menuitem";
+      row.removeAttribute("role");
+    } else {
+      row.setAttribute("role", "menuitem");
+    }
     const tabIndex = open && index === 0 ? 0 : -1;
     applySpeeddialRowTabIndex(row, tabIndex);
   });
@@ -74,13 +110,10 @@ export function focusSpeeddialRowAt(rows: HTMLElement[], index: number): void {
   }
 }
 
-/** Active menu row from `document.activeElement`, if any. */
+/** Row that holds the focus, if any. */
 export function activeSpeeddialMenuRow(rows: HTMLElement[]): HTMLElement | null {
-  const active = document.activeElement;
+  // `document.activeElement` is retargeted to the outermost shadow host; read the deep focus.
+  const active = getDeepActiveElement();
   if (!active) return null;
-  for (const row of rows) {
-    if (row === active || row.contains(active)) return row;
-    if (row instanceof VuButton && row.shadowRoot?.contains(active)) return row;
-  }
-  return null;
+  return rows.find((row) => isComposedWithin(row, active)) ?? null;
 }

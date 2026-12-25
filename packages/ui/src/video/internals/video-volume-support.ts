@@ -1,6 +1,6 @@
 const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** True when programmatic `HTMLVideoElement.volume` changes stick (false on iOS Safari). */
+/** True when programmatic `HTMLVideoElement.volume` changes stick (false on mobile WebKit). */
 export async function detectVideoVolumeSupport(mediaEl: HTMLVideoElement): Promise<boolean> {
   const prevVolume = mediaEl.volume;
   mediaEl.volume = prevVolume / 2 + 0.1;

@@ -1,13 +1,12 @@
 import { css, type CSSResult } from "lit";
 
+/*
+ * Disabled styling lives on the inner vu-button / vu-tab (they receive `disabled`), so the host
+ * neither dims again (0.6 × 0.6) nor drops pointer events (keeps the not-allowed cursor).
+ */
 export const themeSwitcherStyles: CSSResult = css`
   :host {
     display: inline-block;
-  }
-
-  :host([disabled]) {
-    pointer-events: none;
-    opacity: var(--vu-opacity-disabled-control);
   }
 
   [part="container"] {
@@ -17,12 +16,5 @@ export const themeSwitcherStyles: CSSResult = css`
 
   vu-icon {
     display: inline-flex;
-  }
-
-  @media (prefers-reduced-transparency: reduce) {
-    :host([disabled]) {
-      opacity: 1;
-      filter: grayscale(1);
-    }
   }
 `;

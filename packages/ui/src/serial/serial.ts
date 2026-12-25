@@ -3,6 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { when } from "lit/directives/when.js";
 import { live } from "lit/directives/live.js";
 import { ifDefined } from "lit/directives/if-defined.js";
+import { localized, msg, str } from "../internals/utils/localize.js";
 import { FormControlBase, type FormState } from "../internals/form/form-control-base.js";
 import { FieldValidationController } from "../internals/form/field-validation-controller.js";
 import {
@@ -14,13 +15,13 @@ import {
   renderFieldHint,
 } from "../internals/form/field-validation-render.js";
 import { slotOrPropVisible } from "../internals/utils/slot.js";
+import { isComposingKey } from "../internals/utils/composition.js";
 import {
   commitSerialValue,
   dispatchSerialClear,
   type SerialCommitHost,
 } from "./internals/serial-commit.js";
 import {
-  clearSerialNativeInputs,
   focusSerialAfterPaste,
   handleSerialCellInput,
   handleSerialCellKeydown,
@@ -37,27 +38,19 @@ import {
   syncSerialDisplayFromValue,
 } from "./internals/serial-value.js";
 import { serialStyles } from "./serial.style.js";
+import type { VuSerialSize } from "./serial.types.js";
+import { withComponentPresets } from "../internals/controllers/preset-controller.js";
+
 import type {
   VuSerialChangeDetail,
   VuSerialClearDetail,
   VuSerialInvalidDetail,
-  VuSerialSize,
-  VuSerialTone,
-  VuSerialVariant,
-  VuSerialRadius
 } from "./serial.types.js";
-import { withComponentPresets } from "../internals/controllers/preset-controller.js";
+export type { VuSerialChangeDetail, VuSerialClearDetail, VuSerialInvalidDetail, VuSerialSize };
+import { SlotPresenceController } from "../internals/controllers/slot-presence.js";
 
-export type {
-  VuSerialChangeDetail,
-  VuSerialClearDetail,
-  VuSerialInvalidDetail,
-  VuSerialSize,
-  VuSerialTone,
-  VuSerialVariant,
-  VuSerialRadius
-} from "./serial.types.js";
-import { reflectString } from "../internals/utils/reflect-string.js";
+/** Validator signature for `validations` (inherited from the form control base). */
+export type { VuFormValidation } from "../internals/form/form-control-base.js";
 
 /**
  * @element vu-serial
@@ -73,7 +66,7 @@ import { reflectString } from "../internals/utils/reflect-string.js";
  *
  * @slot label - Rich label markup; takes precedence over string `label` when assigned.
  * @slot hint - Optional helper copy (HTML); overrides string `hint` when assigned.
- * @slot error - Replaces default validation message list when assigned.
+ * @slot error - Replaces the default messages while a validation fails.
  *
  * @property {string} name - Form field name for submit (`name` attr).
  * @property {string} defaultvalue - Restored on `<form reset>` (`defaultvalue` attr).
@@ -84,19 +77,15 @@ import { reflectString } from "../internals/utils/reflect-string.js";
  * @property {string} requiredmessage - Custom `valueMissing` message (`requiredmessage` attr).
  * @property {string} label - Plain-text label; slotted `label` wins when assigned.
  * @property {string} hint - Helper text; `hint` slot wins when assigned.
- * @property {string} id - Host id for label `for` / `aria-*` wiring.
- * @property {VuSerialVariant} variant - Field chrome recipe. Default: `"default"`.
- * @property {VuSerialTone} tone - Neutral surface weight. Default: `"normal"`.
+ * @property {string} id - Native host id (not re-declared; `el.id` reflects like any element).
  * @property {VuSerialSize} size - Cell scale. Default: `"md"`.
- * @property {VuSerialRadius} radius - Corner preset (`none`/`sm`/`md`/`lg`/`full`). Default: `md`.
  * @property {boolean} block - Stretches the cell row to the container width. Default: `false`.
- * @property {boolean} compact - Tighter label/hint/error spacing. Default: `false`.
  * @property {number} length - Total number of character boxes. Default: `10`.
  * @property {string} separator - Separator character between groups. Default: `"-"`.
- * @property {number[]} separatorpositions - Cell indices after which a separator is shown (JS-only).
+ * @property {number[]} separatorPositions - Character counts after which a separator is shown: `[4, 8]` on 12 cells → `XXXX-XXXX-XXXX` (JS property only). Default: `[3]`.
  * @property {boolean} alphanumeric - Allows letters in addition to digits. Default: `false`.
  * @property {string} value - Canonical serial string (may include separators). Default: `""`.
- * @property {boolean} withseparator - Includes separators in `value` and form submission. Default: `false`.
+ * @property {boolean} showseparator - Includes separators in `value` and form submission. Default: `false`.
  * @property {boolean} masked - Masks cell glyphs (`type="password"`). Default: `false`.
  * @property {boolean} showerrors - Shows validation after activation (`showerrors` attr). Default: `false`.
  * @property {boolean} validationactive - Drives invalid styling after activation (`validationactive` attr). Default: `false`.
@@ -115,7 +104,7 @@ import { reflectString } from "../internals/utils/reflect-string.js";
  * @csspart error-line - One default validation string when `slot="error"` is empty.
  * @csspart text - String `label` text when the `label` slot is empty.
  *
- * @cssproperty --serial-radius - Cell corner radius from the `radius` prop.
+ * @cssproperty --serial-radius - Cell corner radius. Default: scales with `size` (8 / 10 / 12px at the default theme radius, via `--fc-radius`).
  * @cssproperty --serial-cell-size - Cell inline/block size per `size`.
  * @cssproperty --serial-gap - Gap between cells inside a group.
  * @cssproperty --serial-group-gap - Gap between groups and separators.
@@ -129,8 +118,11 @@ import { reflectString } from "../internals/utils/reflect-string.js";
  * @fires {CustomEvent<VuSerialClearDetail>} vu-clear - After `reset()` syncs from `defaultValue`.
  */
 @customElement("vu-serial")
+@localized()
 @withComponentPresets
 export class VuSerial extends FormControlBase {
+  /* Marks filled slots on the host so empty regions hide in every engine. */
+  private readonly slotPresence = new SlotPresenceController(this);
   private static _idCounter = 0;
 
   static override shadowRootOptions = {
@@ -140,18 +132,10 @@ export class VuSerial extends FormControlBase {
 
   static override styles = serialStyles;
 
-  /** Field chrome recipe. Default: `"default"`. */
-  @property({ type: String, reflect: true }) variant: VuSerialVariant = "default";
-  /** Neutral surface weight. Default: `"normal"`. */
-  @property({ type: String, reflect: true }) tone: VuSerialTone = "normal";
   /** Cell scale. Default: `"md"`. */
   @property({ type: String, reflect: true }) size: VuSerialSize = "md";
-  /** Capsule cell corners. */
-  @property({ type: String, reflect: true }) radius: VuSerialRadius = "md";
   /** Stretches the cell row to the container width. */
   @property({ type: Boolean, reflect: true }) block = false;
-  /** Tighter label/hint/error spacing. */
-  @property({ type: Boolean, reflect: true }) compact = false;
 
   /** Total number of character boxes. */
   @property({ type: Number, reflect: true }) length = 10;
@@ -161,10 +145,13 @@ export class VuSerial extends FormControlBase {
   @property({ attribute: false }) separatorPositions: number[] = [3];
   /** Allows letters in addition to digits. */
   @property({ type: Boolean, reflect: true }) alphanumeric = false;
-  /** Canonical serial string (may include separators). */
-  @property(reflectString) value = "";
+  /**
+   * Canonical serial string (may include separators). Not reflected: a key must not sit in a
+   * DOM attribute (snapshots, session replay, CSS attribute selectors).
+   */
+  @property({ type: String }) value = "";
   /** Includes separators in `value` and form submission. */
-  @property({ type: Boolean, reflect: true }) withSeparator = false;
+  @property({ type: Boolean, reflect: true }) showSeparator = false;
   /** Masks cell glyphs (`type="password"`). */
   @property({ type: Boolean, reflect: true }) masked = false;
 
@@ -176,8 +163,6 @@ export class VuSerial extends FormControlBase {
   @property({ type: String }) incompleteMessage = "";
   /** Names the row when no visible label is present. */
   @property({ type: String }) override ariaLabel = "";
-  /** Host id for label `for` / `aria-*` wiring. */
-  @property({ type: String }) override id = "";
   /** Shows validation after activation. */
   @property({ type: Boolean, reflect: true }) showErrors = false;
   /** Drives invalid styling after activation. */
@@ -202,6 +187,7 @@ export class VuSerial extends FormControlBase {
   }
 
   private get _commitHost(): SerialCommitHost & { _lastCommitted: string } {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias -- object-literal get/set accessors rebind `this`; the alias forwards to the element
     const host = this;
     return {
       get disabled() {
@@ -216,15 +202,26 @@ export class VuSerial extends FormControlBase {
       set _lastCommitted(v: string) {
         host._lastCommitted = v;
       },
-      _activateAndValidate: () => host._activateAndValidate(),
+      _syncAndValidate: (entryDone) => host._syncAndValidate(entryDone),
       dispatchEvent: (event) => host.dispatchEvent(event),
     };
   }
 
+  /** Host `aria-label` names the cells (the `ariaLabel` prop maps to `arialabel`). */
+  static override get observedAttributes(): string[] {
+    return [...super.observedAttributes, "aria-label"];
+  }
+
+  override attributeChangedCallback(name: string, old: string | null, value: string | null): void {
+    super.attributeChangedCallback(name, old, value);
+    if (name === "aria-label" && old !== value) this.requestUpdate();
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
-    this.captureDefaultValue(this.value ?? "");
-    if (!this.hasAttribute("tabindex")) this.tabIndex = -1;
+    this.captureDefaultValue(this.value ?? "", true);
+    // No negative host tabIndex: a shadow host with tabindex="-1" drops its whole shadow
+    // scope (every cell) from sequential Tab navigation, even with `delegatesFocus`.
     ensureSerialDisplayBuffer(this._inputHost);
     this.addEventListener("focusout", this._onFocusOut);
   }
@@ -249,10 +246,31 @@ export class VuSerial extends FormControlBase {
       changed.has("separator") ||
       changed.has("separatorPositions") ||
       changed.has("alphanumeric") ||
-      changed.has("withSeparator") ||
+      changed.has("showSeparator") ||
       changed.has("value")
     ) {
       this._normalizeValueAndDisplay();
+    }
+  }
+
+  /** Keeps the submitted value and validity in step with every `value` change (typing, paste, JS). */
+  protected override updated(changed: PropertyValues<this>): void {
+    super.updated(changed);
+    if (
+      changed.has("value") ||
+      changed.has("name") ||
+      changed.has("disabled") ||
+      changed.has("length")
+    ) {
+      this.syncFormValue();
+    }
+    if (
+      changed.has("value") ||
+      changed.has("required") ||
+      changed.has("disabled") ||
+      changed.has("length")
+    ) {
+      this.syncValidity();
     }
   }
 
@@ -262,8 +280,8 @@ export class VuSerial extends FormControlBase {
     return canonicalSerialFromRaw(this, raw);
   }
 
-  protected override setValueFromFormState(state: FormState): void {
-    const s = typeof state === "string" ? state : "";
+  protected override setValueFromFormState(formState: FormState): void {
+    const s = typeof formState === "string" ? formState : "";
     const raw = normalizeSerialRaw(this, s);
     this.value = canonicalSerialFromRaw(this, raw);
     syncSerialDisplayFromValue(this);
@@ -287,18 +305,24 @@ export class VuSerial extends FormControlBase {
     const raw = getSerialRawFromDisplay(this);
     if (raw.length > 0 && raw.length < this.length) {
       const custom = this.incompleteMessage.trim();
-      return custom || `Enter all ${this.length} characters.`;
+      return (
+        custom ||
+        msg(str`Enter all ${this.length} characters.`, {
+          desc: "OTP validation error when only some cells are filled.",
+        })
+      );
     }
     return "";
   }
 
   protected override onFormReset(): void {
-    const raw = normalizeSerialRaw(this, this.defaultValue ?? "");
+    const raw = normalizeSerialRaw(this, this.formResetValue);
     this.value = canonicalSerialFromRaw(this, raw);
     syncSerialDisplayFromValue(this);
     this._lastCommitted = this.value;
     this._validation.clear();
-    queueMicrotask(() => clearSerialNativeInputs(this._inputHost));
+    // Re-render so `live()` rewrites the cells from `displayValues` (even when `value` is unchanged).
+    this.requestUpdate();
   }
 
   private _normalizeValueAndDisplay(): void {
@@ -306,17 +330,24 @@ export class VuSerial extends FormControlBase {
     const raw = normalizeSerialRaw(this, this.value ?? "");
     const canonical = canonicalSerialFromRaw(this, raw);
     if ((this.value ?? "") !== canonical) this.value = canonical;
+    // Keep positional state (empty cells in the middle) when the display buffer already
+    // produces the current value — e.g. after a user edit — instead of compacting it.
+    const displayRaw = getSerialRawFromDisplay(this);
+    if (
+      normalizeSerialRaw(this, displayRaw) === displayRaw &&
+      canonicalSerialFromRaw(this, displayRaw) === (this.value ?? "")
+    ) {
+      return;
+    }
     syncSerialDisplayFromValue(this);
+    /* Known to the consumer already; retyping the previous serial must report again. */
+    this._lastCommitted = this.value;
   }
 
   private _fieldValidators() {
     return [
       customFieldValidator(() => this.validateForForm()),
-      requiredFieldValidator(
-        this.required,
-        () => this.isEmpty(),
-        this.requiredMessage,
-      ),
+      requiredFieldValidator(this.required, () => this.isEmpty(), this.requiredMessage),
     ];
   }
 
@@ -327,10 +358,19 @@ export class VuSerial extends FormControlBase {
     });
   }
 
-  private _activateAndValidate(): void {
-    this._validation.validateNow(this._fieldValidators(), {
-      syncValidity: () => this.syncValidity(),
-    });
+  /** Moving between cells is still typing: only a finished entry turns errors on, but a shown one keeps up. */
+  private _syncAndValidate(entryDone: boolean): void {
+    this.syncFormValue();
+    this.syncValidity();
+    if (entryDone) this._validation.activate();
+    if (entryDone || this.invalid) this.validateInput();
+  }
+
+  /** Reports a completed value (and the edit that breaks it) at once instead of when focus leaves. */
+  private _commitIfCompletionChanged(): void {
+    const complete = !this.isEmpty();
+    const wasComplete = normalizeSerialRaw(this, this._lastCommitted).length >= this.length;
+    if (complete || wasComplete) commitSerialValue(this._commitHost, complete);
   }
 
   /** Clears cells to `defaultValue` and dispatches `vu-clear`. */
@@ -344,6 +384,11 @@ export class VuSerial extends FormControlBase {
   /** Focuses the first serial cell. */
   focusFirst(): void {
     this.shadowRoot?.querySelector<HTMLInputElement>(".serial-cell")?.focus();
+  }
+
+  /** External `<label for>` click: focus the first cell without the attention shake. */
+  protected override onLabelActivation(_event: MouseEvent): void {
+    this.focusFirst();
   }
 
   override focus(): void {
@@ -360,8 +405,12 @@ export class VuSerial extends FormControlBase {
 
   private get _groupAriaLabel(): string | typeof nothing {
     if (this._hasLabel) return nothing;
-    const a = this.ariaLabel.trim();
-    return a ? a : "Serial input";
+    return (
+      this.ariaLabel.trim() ||
+      this.getAttribute("aria-label")?.trim() ||
+      this.externalLabelText() ||
+      msg("Serial input", { desc: "Accessible name of the serial cells without a label." })
+    );
   }
 
   private get _ariaDescribedBy(): string | undefined {
@@ -377,32 +426,35 @@ export class VuSerial extends FormControlBase {
     if (!this.shadowRoot) return;
     const related = event.relatedTarget as Node | null;
     const stillInside = !!related && this.shadowRoot.contains(related);
-    if (!stillInside) commitSerialValue(this._commitHost);
+    if (!stillInside) commitSerialValue(this._commitHost, true);
   };
 
-  private _onCellBlur = (): void => {
-    this._validation.validateNow(this._fieldValidators(), {
-      syncValidity: () => this.syncValidity(),
-    });
-    this.syncValidity();
+  /** Selects the cell glyph so typing overwrites a filled cell (`maxlength="1"`). */
+  private _selectCell = (event: Event): void => {
+    const cell = event.target as HTMLInputElement;
+    if (cell.value) cell.select();
+  };
+
+  private _onCellInput = (event: Event, index: number): void => {
+    handleSerialCellInput(this._inputHost, event, index);
+    this._commitIfCompletionChanged();
   };
 
   private _onCellChange = (): void => {
-    commitSerialValue(this._commitHost);
+    commitSerialValue(this._commitHost, false);
   };
 
   private _onCellKeydown = (event: KeyboardEvent, index: number): void => {
+    if (isComposingKey(event)) return;
     handleSerialCellKeydown(this._inputHost, event, index);
-    if (event.key === "Enter") {
-      event.preventDefault();
-      commitSerialValue(this._commitHost);
-    }
+    if (event.key === "Backspace") this._commitIfCompletionChanged();
+    if (event.key === "Enter") commitSerialValue(this._commitHost, true);
   };
 
   private _onCellPaste = (event: ClipboardEvent): void => {
     handleSerialPaste(this._inputHost, event);
     focusSerialAfterPaste(this._inputHost);
-    commitSerialValue(this._commitHost);
+    commitSerialValue(this._commitHost, !this.isEmpty());
   };
 
   private _renderCell(index: number): TemplateResult {
@@ -413,16 +465,20 @@ export class VuSerial extends FormControlBase {
         .type=${this.masked ? "password" : "text"}
         maxlength="1"
         inputmode=${this.alphanumeric ? "text" : "numeric"}
-        autocomplete=${index === 0 ? "one-time-code" : "off"}
+        autocomplete="off"
         .value=${live(this.displayValues[index] ?? "")}
         ?disabled=${this.disabled}
         .readOnly=${this.readonly}
-        aria-label=${`Character ${index + 1} of ${this.length}`}
+        aria-label=${msg(str`Character ${index + 1} of ${this.length}`, {
+          desc: "Accessible name for one OTP cell (position of total).",
+        })}
+        aria-required=${this.required ? "true" : nothing}
         aria-invalid=${this._cellsInvalid ? "true" : "false"}
-        @input=${(e: Event) => handleSerialCellInput(this._inputHost, e, index)}
+        @input=${(e: Event) => this._onCellInput(e, index)}
         @keydown=${(e: KeyboardEvent) => this._onCellKeydown(e, index)}
         @paste=${this._onCellPaste}
-        @blur=${this._onCellBlur}
+        @focus=${this._selectCell}
+        @click=${this._selectCell}
         @change=${this._onCellChange}
       />
     `;
@@ -438,7 +494,9 @@ export class VuSerial extends FormControlBase {
       if (positions[separatorIndex] === i) {
         fields.push(html`<div class="serial-group" part="group">${group}</div>`);
         fields.push(
-          html`<span class="serial-separator" part="separator">${this.separator}</span>`,
+          html`<span class="serial-separator" part="separator" aria-hidden="true"
+            >${this.separator}</span
+          >`,
         );
         group = [];
         separatorIndex++;
@@ -458,15 +516,9 @@ export class VuSerial extends FormControlBase {
 
     return html`
       <div class="serial-field" part="field">
-        <label
-          id=${this._labelId}
-          class="serial-label"
-          part="label"
-        >
+        <label id=${this._labelId} class="serial-label" part="label">
           <slot name="label">
-            ${this.label
-              ? html`<span part="text">${this.label}</span>`
-              : nothing}
+            ${this.label ? html`<span part="text">${this.label}</span>` : nothing}
           </slot>
         </label>
 

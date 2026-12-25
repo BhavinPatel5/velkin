@@ -1,12 +1,27 @@
 import { css } from "lit";
 import { fieldValidationStyles } from "../internals/form/field-validation.style.js";
 import { controlSizeMetricsTokens } from "../internals/styles/control-size-metrics.css.js";
+import { directionHost } from "../internals/styles/direction.css.js";
+import {
+  selectionToggle,
+  selectionToggleTokens,
+} from "../internals/styles/selection-toggle.css.js";
 import { surfaceToneInteractionHost } from "../internals/styles/surface-tone-interaction.css.js";
 
+/**
+ * Track paint comes from `selectionToggle` (hover matrix, press, focus, invalid edge, 24px hit
+ * box, hint indent under the label, PRM, contrast and forced colours). This file keeps track /
+ * thumb geometry, thumb travel and the intent → `--toggle-*` mapping.
+ *
+ * Unchecked thumb uses the 3:1 control border so the off state is perceivable on any surface
+ *; checked thumb uses the intent foreground on the filled track.
+ */
 export const switchStyles = css`
   ${fieldValidationStyles}
   ${controlSizeMetricsTokens}
   ${surfaceToneInteractionHost}
+  ${directionHost}
+  ${selectionToggleTokens}
   :host {
     display: block;
     box-sizing: border-box;
@@ -18,119 +33,67 @@ export const switchStyles = css`
     letter-spacing: var(--vu-letter-spacing-normal);
     -webkit-tap-highlight-color: transparent;
 
-    --sw-strong: var(--vu-color-default);
-    --sw-strong-fg: var(--vu-color-default-foreground);
-    --sw-strong-hover: var(--vu-color-default-hover);
-    --sw-soft: var(--vu-color-default-soft);
-    --sw-soft-fg: var(--vu-color-default-soft-foreground);
-    --sw-soft-hover: var(--vu-color-default-soft-hover);
-    --sw-edge: var(--vu-color-border);
+    /* On = system green. */
+    --sw-strong: var(--vu-color-success);
+    --sw-strong-fg: var(--vu-white);
+    --sw-strong-hover: var(--vu-color-success-hover);
 
-    /* Track is one step above the checkbox box so the pill + thumb read at the same size. */
-    --switch-track-h: var(--vu-space-6);
-    --switch-inset: var(--vu-space-half);
-    --switch-gap: var(--vu-csm-action-gap);
+    /* Geometry at md: 43 × 26 track, 22 thumb, 2px inset (1px padding + 1px transparent border).
+       The thumb is always white with a soft shadow, on and off. */
+    --switch-track-h: calc(var(--vu-spacing) * 6.5);
+    --switch-inset: var(--vu-border-width);
+    /* Label-to-track gap 8 (6 / 10 at sm / lg), as vu-checkbox / vu-radio. */
+    --switch-gap: var(--vu-space-2);
     --switch-thumb: calc(
       var(--switch-track-h) - (var(--switch-inset) * 2) - (var(--vu-border-width) * 2)
     );
-    --switch-track-w: calc(
-      (var(--switch-thumb) * 2) + (var(--switch-inset) * 2) + (var(--vu-border-width) * 2)
+    --switch-track-w: calc(var(--switch-track-h) * 1.645);
+    --switch-travel: calc(
+      var(--switch-track-w) - var(--switch-thumb) - (var(--switch-inset) * 2) -
+        (var(--vu-border-width) * 2)
     );
-    --switch-travel: var(--switch-thumb);
+    --switch-thumb-bg: var(--vu-white);
+    --switch-thumb-checked-bg: var(--vu-white);
+    /* Falls straight down with a negative spread so it never haloes past the track edge. */
+    --switch-thumb-shadow: 0 3px 4px -2px var(--vu-shadow-key);
+    --switch-thumb-checked-shadow: var(--switch-thumb-shadow);
 
-    --sw-idle-track-bg: var(--host-surface-bg);
-    --sw-idle-track-bg-hover: var(--surface-tone-hover);
+    /* selectionToggle knobs */
+    --toggle-accent: var(--sw-strong);
+    --toggle-accent-hover: var(--sw-strong-hover);
+    --toggle-accent-fg: var(--sw-strong-fg);
+    /* Off track: translucent neutral, no stroke. */
+    --toggle-bg: color-mix(in oklab, var(--vu-color-foreground) 16%, transparent);
+    --toggle-bg-hover: color-mix(in oklab, var(--vu-color-foreground) 22%, transparent);
+    --toggle-border-color: transparent;
+    --toggle-border-color-hover: transparent;
+    --toggle-checked-border-color: transparent;
+    --toggle-checked-border-color-hover: transparent;
+    --toggle-size: var(--switch-track-w);
+    --toggle-gap: var(--switch-gap);
+    /* Thumb travel and track fill share one duration. */
+    --toggle-glyph-duration: var(--vu-duration-enter);
   }
 
-  :host([variant="soft"]) {
-    --sw-idle-track-bg: var(--sw-soft);
-    --sw-idle-track-bg-hover: var(--sw-soft-hover);
-  }
-
-  :host([color="primary"]) {
-    --sw-strong: var(--vu-color-accent);
-    --sw-strong-fg: var(--vu-color-accent-foreground);
-    --sw-strong-hover: color-mix(
-      in oklab,
-      var(--vu-color-accent) 92%,
-      var(--vu-color-foreground) 8%
-    );
-    --sw-soft: var(--vu-color-accent-soft);
-    --sw-soft-fg: var(--vu-color-accent-soft-foreground);
-    --sw-soft-hover: var(--vu-color-accent-soft-hover);
-    --sw-edge: var(--vu-color-accent);
-  }
-
-  :host([color="success"]) {
-    --sw-strong: var(--vu-color-success);
-    --sw-strong-fg: var(--vu-color-success-foreground);
-    --sw-strong-hover: color-mix(
-      in oklab,
-      var(--vu-color-success) 92%,
-      var(--vu-color-foreground) 8%
-    );
-    --sw-soft: var(--vu-color-success-soft);
-    --sw-soft-fg: var(--vu-color-success-soft-foreground);
-    --sw-soft-hover: var(--vu-color-success-soft-hover);
-    --sw-edge: var(--vu-color-success);
-  }
-
-  :host([color="warning"]) {
-    --sw-strong: var(--vu-color-warning);
-    --sw-strong-fg: var(--vu-color-warning-foreground);
-    --sw-strong-hover: color-mix(
-      in oklab,
-      var(--vu-color-warning) 92%,
-      var(--vu-color-foreground) 8%
-    );
-    --sw-soft: var(--vu-color-warning-soft);
-    --sw-soft-fg: var(--vu-color-warning-soft-foreground);
-    --sw-soft-hover: var(--vu-color-warning-soft-hover);
-    --sw-edge: var(--vu-color-warning);
-  }
-
-  :host([color="danger"]) {
-    --sw-strong: var(--vu-color-danger);
-    --sw-strong-fg: var(--vu-color-danger-foreground);
-    --sw-strong-hover: color-mix(
-      in oklab,
-      var(--vu-color-danger) 92%,
-      var(--vu-color-foreground) 8%
-    );
-    --sw-soft: var(--vu-color-danger-soft);
-    --sw-soft-fg: var(--vu-color-danger-soft-foreground);
-    --sw-soft-hover: var(--vu-color-danger-soft-hover);
-    --sw-edge: var(--vu-color-danger);
-  }
-
+  /* sm = compact (≈ 33 × 20); lg = the 51 × 31 touch size. */
   :host([size="sm"]) {
-    --switch-track-h: var(--vu-space-5);
+    --switch-track-h: calc(var(--vu-spacing) * 5);
+    --switch-gap: var(--vu-space-1-5);
   }
 
   :host([size="lg"]) {
-    --switch-track-h: var(--vu-space-7);
-  }
-
-  :host([readonly]) .swx {
-    cursor: default;
+    --switch-track-h: calc(var(--vu-spacing) * 7.75);
+    --switch-gap: var(--vu-space-2-5);
   }
 
   :host([disabled]) {
-    pointer-events: none;
     opacity: var(--vu-opacity-disabled-control);
-  }
-
-  :host([compact]) {
-    --switch-gap: var(--vu-space-1);
-  }
-
-  :host([compact]) .switch-hint,
-  :host([compact]) .error-message {
-    margin-block-start: 2px;
   }
 
   .switch-field {
     display: flex;
+    flex: 1 1 auto;
+    min-inline-size: 0;
     flex-direction: column;
     align-items: stretch;
   }
@@ -147,20 +110,32 @@ export const switchStyles = css`
   }
 
   .switch-label-text {
-    text-align: start;
+    /* Above the control's transparent hit box. */
+    position: relative;
+    /* Bidi-safe label: own text direction, aligned by the host's direction. */
+    unicode-bidi: plaintext;
+    text-align: left;
     color: var(--vu-color-foreground);
     font-size: inherit;
     line-height: var(--vu-line-height-snug);
     min-inline-size: 0;
   }
+  :host(:dir(rtl)) .switch-label-text {
+    text-align: right;
+  }
 
   ::slotted(*) {
+    position: relative;
     font-size: inherit;
     line-height: var(--vu-line-height-snug);
   }
 
+  /* Order: label leads, the switch trails. Given a width (a settings row), the track sits at
+     the trailing edge; shrink-wrapped, it follows the label at the gap. DOM order is unchanged. */
   .swx {
     display: inline-flex;
+    flex: 1 1 auto;
+    justify-content: space-between;
     align-items: center;
     gap: var(--switch-gap);
     margin: 0;
@@ -168,9 +143,10 @@ export const switchStyles = css`
     min-block-size: var(--switch-track-h);
     cursor: pointer;
     user-select: none;
-    transition:
-      color var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      opacity var(--vu-duration-normal) var(--vu-ease-out-cubic);
+  }
+
+  :host([readonly]) .swx {
+    cursor: default;
   }
 
   input[type="checkbox"] {
@@ -187,157 +163,101 @@ export const switchStyles = css`
     white-space: nowrap;
   }
 
+  /* Geometry only; fill and edge colours come from selectionToggle. */
   .track {
+    order: 1;
     position: relative;
     display: inline-flex;
     flex-shrink: 0;
     align-items: center;
     justify-content: flex-start;
-    box-sizing: border-box;
     inline-size: var(--switch-track-w);
     block-size: var(--switch-track-h);
     padding: var(--switch-inset);
     border-radius: var(--vu-radius-full);
-    border: var(--vu-border-width) solid transparent;
-    background: transparent;
-    overflow: hidden;
-    transition:
-      background-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      border-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      box-shadow var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      transform var(--vu-duration-fast) var(--vu-ease-out-cubic);
+    border-width: var(--vu-border-width);
+    border-style: solid;
+    /* The thumb's shadow and press-stretch must not be clipped by the track. */
+    overflow: visible;
   }
 
   .thumb {
     flex-shrink: 0;
+    box-sizing: border-box;
     inline-size: var(--switch-thumb);
     block-size: var(--switch-thumb);
-    box-sizing: border-box;
     border-radius: var(--vu-radius-full);
-    background: var(--vu-color-surface-elevated, #fff);
-    border: var(--vu-border-width) solid
-      color-mix(in oklab, var(--vu-color-border) 55%, transparent);
-    box-shadow: var(--vu-shadow-overlay);
-    transform: translateX(0);
-    transition:
-      transform var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      background-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      border-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      box-shadow var(--vu-duration-normal) var(--vu-ease-out-cubic);
+    background-color: var(--switch-thumb-bg);
+    box-shadow: var(--switch-thumb-shadow);
+    translate: 0 0;
+    /* The press-stretch anchors to the edge the thumb rests on and grows toward the middle, so it
+       never pushes past the track inset (start side when off, end side when on; RTL via --vu-dir). */
+    transform-origin: calc(50% - var(--vu-dir) * 50%) 50%;
     pointer-events: none;
   }
 
-  input:checked + .swx .thumb,
+  .switch-hint,
+  .error-message {
+    white-space: normal;
+    pointer-events: none;
+    margin-block-start: var(--vu-space-half);
+    text-align: start;
+  }
+
+  ${selectionToggle({
+    control: ".swx",
+    visual: ".track",
+    indeterminate: "",
+    glyph: ".thumb",
+    hint: ".switch-hint, .error-message",
+  })}
+
+  /* The label leads, so hint / error line up with it: no indent past the track. */
+  .switch-hint,
+  .error-message {
+    padding-inline-start: 0;
+  }
+
+  /* Thumb paint changes with its travel (the module only lists transforms for the glyph). */
+  .swx .thumb {
+    transition:
+      translate var(--toggle-glyph-duration) var(--vu-ease-out-fluid),
+      scale var(--vu-duration-press) var(--vu-ease-out-fluid),
+      background-color var(--toggle-glyph-duration) var(--vu-ease-out-cubic),
+      box-shadow var(--toggle-glyph-duration) var(--vu-ease-out-cubic);
+  }
+
   .swx.checked .thumb {
-    transform: translateX(var(--switch-travel));
+    transform-origin: calc(50% + var(--vu-dir) * 50%) 50%;
+    background-color: var(--switch-thumb-checked-bg);
+    box-shadow: var(--switch-thumb-checked-shadow);
+    translate: calc(var(--vu-dir) * var(--switch-travel)) 0;
   }
 
-  :host(:dir(rtl)) input:checked + .swx .thumb,
-  :host(:dir(rtl)) .swx.checked .thumb {
-    transform: translateX(calc(-1 * var(--switch-travel)));
+  /* Press: the thumb stretches a little while the track scales down. */
+  :host(:not([disabled]):not([readonly])) .swx:active .thumb {
+    scale: 1.15 1;
   }
 
-  @media (hover: hover) {
-    :host(:not([disabled]):not([readonly])) .swx:hover .track {
-      background: var(--sw-soft);
-      border-color: var(--sw-edge);
+  :host([validationactive][showerrors]:is(:invalid, [invalid])) .error-message {
+    display: block;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .swx .thumb {
+      transition-duration: var(--vu-duration-instant);
     }
 
-    :host(:not([disabled]):not([readonly])) input:checked + .swx:hover .track,
-    :host(:not([disabled]):not([readonly])) .swx.checked:hover .track {
-      background: var(--sw-strong-hover);
-      border-color: var(--sw-strong-hover);
-    }
-
-    :host([variant="outline"]:not([disabled]):not([readonly])) .swx:hover .track {
-      background: color-mix(in oklab, var(--vu-color-field) 85%, var(--vu-color-foreground) 6%);
-    }
-
-    :host([variant="outline"]:not([disabled]):not([readonly])) input:checked + .swx:hover .track,
-    :host([variant="outline"]:not([disabled]):not([readonly])) .swx.checked:hover .track {
-      background: color-mix(in oklab, var(--sw-strong) 26%, transparent);
-      border-color: var(--sw-strong);
-    }
-
-    :host(:not([variant="outline"]):not([disabled]):not([readonly])) .swx:hover .track {
-      background: var(--sw-idle-track-bg-hover);
-      border-color: var(--vu-color-border);
-    }
-
-    :host(:not([variant="outline"]):not([disabled]):not([readonly]))
-      input:checked
-      + .swx:hover
-      .track,
-    :host(:not([variant="outline"]):not([disabled]):not([readonly])) .swx.checked:hover .track {
-      background: var(--sw-strong-hover);
-      border-color: var(--sw-strong-hover);
-    }
-  }
-
-  input[type="checkbox"]:focus-visible + .swx .track {
-    outline: none;
-    box-shadow: var(--vu-focus-ring);
-  }
-
-  input[type="checkbox"]:focus:not(:focus-visible) + .swx .track {
-    box-shadow: none;
-  }
-
-  :host([variant="outline"]) .track {
-    background: transparent;
-    border-color: var(--sw-edge);
-  }
-
-  :host([variant="outline"]) input:checked + .swx .track,
-  :host([variant="outline"]) .swx.checked .track {
-    background: color-mix(in oklab, var(--sw-strong) 18%, transparent);
-    border-color: var(--sw-strong);
-  }
-
-  :host(:not([variant="outline"])) .track {
-    background: var(--sw-idle-track-bg);
-    /* Neutral stroke — intent edge would look like outline before checked. */
-    border-color: var(--vu-color-border);
-  }
-
-  :host(:not([variant="outline"])) input:checked + .swx .track,
-  :host(:not([variant="outline"])) .swx.checked .track {
-    background: var(--sw-strong);
-    border-color: var(--sw-strong);
-  }
-
-  :host(:not([variant="outline"])) input:checked + .swx .thumb,
-  :host(:not([variant="outline"])) .swx.checked .thumb {
-    background: var(--sw-strong-fg);
-    border-color: color-mix(in oklab, var(--sw-strong-fg) 82%, var(--sw-strong) 18%);
-    box-shadow: none;
-  }
-
-  :host([variant="outline"]) input:checked + .swx .thumb,
-  :host([variant="outline"]) .swx.checked .thumb {
-    background: var(--sw-strong);
-    border-color: var(--sw-strong);
-    box-shadow: none;
-  }
-
-  .track--invalid {
-    border-color: var(--vu-color-danger);
-  }
-
-  @media (forced-colors: active) {
-    .track {
-      border-color: CanvasText;
-    }
-
-    input[type="checkbox"]:focus-visible + .swx .track {
-      outline: var(--vu-border-width-emphasis) solid CanvasText;
-      box-shadow: none;
+    :host(:not([disabled]):not([readonly])) .swx:active .thumb {
+      scale: none;
     }
   }
 
   @media (prefers-contrast: more) {
-    .track {
-      border-width: var(--vu-border-width-emphasis);
+    input[type="checkbox"]:focus-visible + .swx .track {
+      box-shadow: none;
+      outline: var(--vu-border-width-emphasis) solid var(--vu-color-foreground);
+      outline-offset: var(--vu-space-half);
     }
   }
 
@@ -348,18 +268,19 @@ export const switchStyles = css`
     }
   }
 
-  :host(:not([disabled]):not([readonly])) .swx:active .track {
-    transform: scale(0.97);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .swx,
-    .track,
+  @media (forced-colors: active) {
+    /* Thumb is a background-only shape: keep it visible against the forced Canvas track. */
     .thumb {
-      transition-duration: var(--vu-duration-instant);
+      forced-color-adjust: none;
+      background-color: CanvasText;
     }
-    :host(:not([disabled]):not([readonly])) .swx:active .track {
-      transform: none;
+
+    .swx.checked .thumb {
+      background-color: HighlightText;
+    }
+
+    :host([disabled]) .thumb {
+      background-color: GrayText;
     }
   }
 `;

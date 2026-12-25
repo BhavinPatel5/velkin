@@ -16,7 +16,7 @@ export type HSL = { h: number; s: number; l: number };
 
 /** Clamp a number to the inclusive `[lo, hi]` range — used at every public boundary so consumers can't smuggle NaN / Infinity into the math. */
 export const clamp = (value: number, lo: number, hi: number): number =>
-  value < lo ? lo : value > hi ? hi : value;
+  Number.isNaN(value) ? lo : value < lo ? lo : value > hi ? hi : value;
 
 /** Round to N decimal places without `toFixed` parsing. Used to keep emitted colors stable across renders (avoids `0.7000000001`). */
 const round = (value: number, decimals = 0): number => {
@@ -293,7 +293,7 @@ export const CHECKERBOARD_BACKGROUND =
 /** Background-position pair that pairs with `CHECKERBOARD_BACKGROUND` to produce the diagonal-shifted offset that makes the squares look correct. */
 export const CHECKERBOARD_POSITION = "0 0, 5px 5px";
 
-/** Background-size pair to use with `CHECKERBOARD_BACKGROUND`. 10px squares are the de-facto convention from Photoshop / Figma. */
+/** Background-size pair to use with `CHECKERBOARD_BACKGROUND`. 10px squares are the common convention in design tools. */
 export const CHECKERBOARD_SIZE = "10px 10px";
 
 /* ---------- internal parsing helpers ---------- */
@@ -313,10 +313,12 @@ function parseHueComponent(input: string): number | null {
   const stripped = input.replace(/(deg|rad|grad|turn)$/, "");
   const n = Number(stripped);
   if (!Number.isFinite(n)) return null;
-  if (input.endsWith("rad")) return ((n * 180) / Math.PI) % 360;
-  if (input.endsWith("grad")) return (n * 0.9) % 360;
-  if (input.endsWith("turn")) return (n * 360) % 360;
-  return ((n % 360) + 360) % 360;
+  const wrap = (deg: number) => ((deg % 360) + 360) % 360;
+  /* `grad` must be tested before `rad` (it ends with "rad"). */
+  if (input.endsWith("grad")) return wrap(n * 0.9);
+  if (input.endsWith("rad")) return wrap((n * 180) / Math.PI);
+  if (input.endsWith("turn")) return wrap(n * 360);
+  return wrap(n);
 }
 
 function parsePercentComponent(input: string): number | null {

@@ -6,6 +6,7 @@ export type {
 } from "@velkin/ui/color-area";
 </script>
 <script setup lang="ts">
+import type { VuFormValidation } from "@velkin/ui/color-area";
 import { h, useSlots, reactive, useAttrs } from "vue";
 import { assignSlotNodes, Slots } from "@lit-labs/vue-utils/wrapper-utils.js";
 import "@velkin/ui/color-area";
@@ -16,7 +17,7 @@ import {
 } from "@velkin/ui/color-area";
 
 export interface Props {
-  planeRenderer?: "css" | "canvas";
+  planeRenderer?: "canvas" | "css";
   value?: string;
   colorSpace?: VuColorAreaColorSpace;
   xChannel?: VuColorAreaChannel;
@@ -33,10 +34,34 @@ export interface Props {
   showErrors?: boolean;
   validationActive?: boolean;
   invalid?: boolean;
+  /** Inherited from `FormControlBase`. */
+  name?: string;
+  /** Inherited from `FormControlBase`. */
+  defaultValue?: string;
+  /** Inherited from `FormControlBase`. */
+  formId?: string | null;
+  /** Inherited from `FormControlBase`. */
+  disabled?: boolean;
+  /** Inherited from `FormControlBase`. */
+  readonly?: boolean;
+  /** Inherited from `FormControlBase`. */
+  required?: boolean;
+  /** Inherited from `FormControlBase`. */
+  requiredMessage?: string;
+  /** Inherited from `FormControlBase`. */
+  validations?: VuFormValidation[];
 }
 defineOptions({ name: "ColorArea" });
 
-const vueProps = defineProps<Props>();
+const vueProps = withDefaults(defineProps<Props>(), {
+  showDots: undefined,
+  showErrors: undefined,
+  validationActive: undefined,
+  invalid: undefined,
+  disabled: undefined,
+  readonly: undefined,
+  required: undefined,
+});
 
 const attrs = useAttrs();
 const defaults = reactive({} as Props);
@@ -48,7 +73,8 @@ const vDefaults = {
   },
 };
 
-let hasRendered = false;
+/** Props that the app has passed at least once. */
+const passed = new Set<string>();
 
 const emit = defineEmits<{
   (e: "vu-input", payload: CustomEvent<VuColorAreaChangeDetail>): void;
@@ -70,12 +96,11 @@ const render = () => {
 
   for (const p in vueProps) {
     const v = vueProps[p as keyof Props];
-    if (v !== undefined || hasRendered) {
+    if (v !== undefined) passed.add(p);
+    if (passed.has(p)) {
       (props[p as keyof Props] as unknown) = v ?? defaults[p as keyof Props];
     }
   }
-
-  hasRendered = true;
 
   return h("vu-color-area", { ...attrs, ...props }, assignSlotNodes(slots));
 };

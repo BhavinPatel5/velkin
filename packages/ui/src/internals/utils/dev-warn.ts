@@ -31,11 +31,7 @@ export function devWarnOnce(key: string, source: string, message: string): void 
 }
 
 /** Logs once per host instance in dev; no-op in production. */
-export function devWarnOnceForHost(
-  host: object,
-  key: string,
-  message: string,
-): void {
+export function devWarnOnceForHost(host: object, key: string, message: string): void {
   if (!isDevEnvironment()) return;
   let keys = hostKeys.get(host);
   if (!keys) {
@@ -48,11 +44,7 @@ export function devWarnOnceForHost(
 }
 
 /** Warns when an overlay opens without `aria-label` or a labelled header slot. */
-export function devWarnMissingAccessibleName(
-  host: Element,
-  when: boolean,
-  hint: string,
-): void {
+export function devWarnMissingAccessibleName(host: Element, when: boolean, hint: string): void {
   if (!when) return;
   devWarnOnceForHost(
     host,
@@ -90,10 +82,7 @@ export function devWarnWaapiCssConflict(
   const transitionProps = style.transitionProperty.split(",").map((p) => p.trim());
   const conflicts = properties.filter((prop) =>
     transitionProps.some(
-      (tp) =>
-        tp === "all" ||
-        tp === prop ||
-        (prop === "transform" && tp.startsWith("transform")),
+      (tp) => tp === "all" || tp === prop || (prop === "transform" && tp.startsWith("transform")),
     ),
   );
   if (conflicts.length === 0) return;

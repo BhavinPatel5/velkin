@@ -5,5 +5,7 @@ export * from "./field-validation-render.js";
 export * from "./field-validation.style.js";
 export * from "./field-validation.types.js";
 export * from "./form-control-base.js";
+export * from "./host-label.js";
+export * from "./text-field-layout.style.js";
 export * from "./unshadow-fields.js";
 export * from "./vu-form-owner.js";

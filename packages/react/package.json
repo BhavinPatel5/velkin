@@ -1,6 +1,6 @@
 {
   "name": "@velkin/react",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "React wrappers for @velkin/ui web components",
   "type": "module",
   "main": "dist/index.js",
@@ -38,6 +38,7 @@
       "import": "./dist/index.js",
       "types": "./dist/index.d.ts"
     },
+    "./package.json": "./package.json",
     "./auto-import": "./auto-import.js",
     "./*": {
       "import": "./dist/*/index.js",
@@ -80,24 +81,22 @@
     }
   },
   "scripts": {
+    "test": "vitest run --mode production --config ../vitest.config.ts --dir .",
     "clean": "rimraf dist",
     "build": "npm run clean && rollup -c rollup.config.js && node scripts/generate-component-indexes.cjs && npm run build:plugins",
     "build:plugins": "tsup --config tsup.plugins.config.ts"
   },
   "dependencies": {
-    "@velkin/ui": "^0.1.2",
+    "@velkin/ui": "^0.2.0",
+    "@lit-labs/ssr-react": "^0.3.4",
     "@lit/react": "^1.0.8"
   },
   "peerDependencies": {
     "react": "^17 || ^18 || ^19",
-    "next": ">=14",
-    "unplugin-react-components": "^0.1.4"
+    "next": ">=14"
   },
   "peerDependenciesMeta": {
     "next": {
-      "optional": true
-    },
-    "unplugin-react-components": {
       "optional": true
     }
   },

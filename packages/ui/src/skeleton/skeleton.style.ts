@@ -1,19 +1,32 @@
 import { css } from "lit";
-import { surfaceToneInteractionHost } from "../internals/styles/surface-tone-interaction.css.js";
+import { loaderTokens, skeletonPulse } from "../internals/styles/loader.css.js";
 
+/*
+ * The host is a transparent layout box: only [part="root"] paints, so the resolved
+ * width / height and the variant radius are the visible shape.
+ * The calm opacity pulse comes from the shared loader module (idle period
+ * `--vu-duration-pulse`, flat fill under reduced motion, GrayText in forced colours).
+ */
 export const skeletonStyles = css`
-  ${surfaceToneInteractionHost}
+  ${loaderTokens}
 
   :host {
     display: block;
     box-sizing: border-box;
     -webkit-tap-highlight-color: transparent;
 
-    --skel-bg: var(--vu-color-surface-secondary);
-    --skel-highlight: var(--surface-tone-hover);
-    --skel-wave-speed: var(--vu-duration-spin);
-    --skel-pulse-speed: var(--vu-duration-slow);
-    background: var(--skel-bg);
+    /* Fill scale: placeholders read on the grey page, white cards and glass alike. */
+    --skel-bg: var(--vu-color-fill-secondary);
+    --skel-pulse-speed: var(--vu-duration-pulse);
+
+    --loader-skeleton-bg: var(--skel-bg);
+  }
+
+  /* One step stronger in dark mode, or the pulse fades into a black page. */
+  @supports (color: light-dark(red, red)) {
+    :host {
+      --skel-bg: light-dark(var(--vu-color-fill-secondary), var(--vu-color-fill));
+    }
   }
 
   :host([inline]) {
@@ -21,96 +34,32 @@ export const skeletonStyles = css`
     vertical-align: middle;
   }
 
-  :host([tone="subtle"]) {
-    --skel-bg: var(--vu-color-surface-secondary);
-  }
-
-  :host([tone="normal"]) {
-    --skel-bg: var(--vu-color-surface-secondary);
-  }
-
-  :host([tone="strong"]) {
-    --skel-bg: var(--vu-color-surface-tertiary);
-  }
-
-  :host([animation="none"]) [part="root"]::after {
-    display: none;
-  }
-
-  :host([animation="pulse"]) [part="root"] {
-    animation: skeleton-pulse var(--skel-pulse-speed) var(--vu-ease-in-out-cubic) infinite;
-  }
-
-  :host([animation="pulse"]) [part="root"]::after {
-    display: none;
-  }
-
-  :host([animation="wave"]) [part="root"]::after {
-    animation: skeleton-wave var(--skel-wave-speed) var(--vu-ease-linear) infinite;
-  }
-
   [part="root"] {
     display: block;
-    inline-size: 100%;
-    block-size: 100%;
-    border-radius: inherit;
-    background: var(--skel-bg);
+    box-sizing: border-box;
+    max-inline-size: 100%;
     position: relative;
     overflow: hidden;
+    background-color: var(--loader-skeleton-bg);
   }
 
-  [part="root"]::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background-image: linear-gradient(90deg, transparent, var(--skel-highlight), transparent);
-    transform: translateX(-100%);
+  [part="root"].pulse {
+    --loader-pulse-period: var(--skel-pulse-speed);
   }
 
-  @keyframes skeleton-wave {
-    from {
-      transform: translateX(-100%);
-    }
-    to {
-      transform: translateX(100%);
-    }
-  }
-
-  @keyframes skeleton-pulse {
-    0%,
-    100% {
-      opacity: 1;
-    }
-    50% {
-      opacity: 0.55;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    :host([animation="wave"]) [part="root"]::after,
-    :host([animation="pulse"]) [part="root"] {
-      animation: none;
-    }
-  }
-
-  @media (prefers-contrast: more) {
-    :host {
-      outline: var(--vu-border-width-emphasis) solid transparent;
-    }
-  }
+  ${skeletonPulse('[part="root"].pulse')}
 
   @media (prefers-reduced-transparency: reduce) {
-    :host([animation="pulse"]) [part="root"] {
+    [part="root"].pulse {
       animation: none;
-      opacity: 1;
     }
   }
 
   @media (forced-colors: active) {
-    :host {
+    /* animation="none" is not covered by the loader recipes. */
+    [part="root"] {
       forced-color-adjust: none;
-      --skel-bg: Canvas;
-      --skel-highlight: Highlight;
+      background-color: GrayText;
     }
   }
 `;

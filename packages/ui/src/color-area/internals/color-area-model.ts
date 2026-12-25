@@ -10,7 +10,7 @@ import {
   rgbToHsv,
   type RGB,
 } from "../../internals/utils/color-conversion.js";
-import type { VuColorAreaChangeDetail } from "../color-area.types.js";
+import type { VuColorAreaChangeDetail, VuColorAreaChannel } from "../color-area.types.js";
 import {
   colorAreaIsHsl,
   effectiveColorAreaAxes,
@@ -32,14 +32,16 @@ export function commitRgb(state: ColorAreaAxisState, rgb: RGB): ColorAreaChannel
   const g = clamp(Math.round(rgb.g), 0, 255);
   const b = clamp(Math.round(rgb.b), 0, 255);
   const gray = r === g && g === b;
+  /* Hue is undefined on grays and saturation on black (HSV) / black + white (HSL): keep the prior state. */
   if (colorAreaIsHsl(state.colorSpace)) {
     const hsl = rgbToHsl({ r, g, b });
+    const satLost = hsl.l === 0 || hsl.l === 100;
     return {
       red: r,
       green: g,
       blue: b,
       hue: gray ? state.hue : Math.round(hsl.h),
-      saturation: Math.round(hsl.s),
+      saturation: satLost ? state.saturation : Math.round(hsl.s),
       brightness: Math.round(hsl.l),
     };
   }
@@ -49,8 +51,48 @@ export function commitRgb(state: ColorAreaAxisState, rgb: RGB): ColorAreaChannel
     green: g,
     blue: b,
     hue: gray ? state.hue : Math.round(hsv.h),
-    saturation: Math.round(hsv.s),
+    saturation: hsv.v === 0 ? state.saturation : Math.round(hsv.s),
     brightness: Math.round(hsv.v),
+  };
+}
+
+/**
+ * Applies native axis values to an HSB / HSL plane without an RGB round-trip:
+ * axis channels are written directly, non-axis channels (e.g. hue on an S×V plane)
+ * are kept exactly, and RGB is derived for display only.
+ */
+export function commitHsAxes(
+  state: ColorAreaAxisState,
+  xch: VuColorAreaChannel,
+  ych: VuColorAreaChannel,
+  xv: number,
+  yv: number,
+): ColorAreaChannelPatch {
+  const next = { ...state };
+  const put = (ch: VuColorAreaChannel, v: number): void => {
+    switch (ch) {
+      case "hue":
+        next.hue = clamp(Math.round(v), 0, 360);
+        break;
+      case "saturation":
+        next.saturation = clamp(Math.round(v), 0, 100);
+        break;
+      case "brightness":
+      case "lightness":
+        next.brightness = clamp(Math.round(v), 0, 100);
+        break;
+    }
+  };
+  put(xch, xv);
+  put(ych, yv);
+  const rgb = rgbFromColorAreaProps(next);
+  return {
+    hue: next.hue,
+    saturation: next.saturation,
+    brightness: next.brightness,
+    red: rgb.r,
+    green: rgb.g,
+    blue: rgb.b,
   };
 }
 
@@ -81,7 +123,7 @@ export function ingestValue(
     const hsl = rgbToHsl(parsed.rgb);
     return {
       hue: gray ? state.hue : hsl.h,
-      saturation: hsl.s,
+      saturation: hsl.l === 0 || hsl.l === 100 ? state.saturation : hsl.s,
       brightness: hsl.l,
       red: parsed.rgb.r,
       green: parsed.rgb.g,
@@ -91,7 +133,7 @@ export function ingestValue(
   const hsv = rgbToHsv(parsed.rgb);
   return {
     hue: gray ? state.hue : hsv.h,
-    saturation: hsv.s,
+    saturation: hsv.v === 0 ? state.saturation : hsv.s,
     brightness: hsv.v,
     red: parsed.rgb.r,
     green: parsed.rgb.g,

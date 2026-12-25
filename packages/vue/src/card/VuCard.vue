@@ -1,11 +1,8 @@
 <script lang="ts">
 export type {
   VuCardActivateDetail,
-  VuCardDivider,
   VuCardOrientation,
-  VuCardRadius,
   VuCardSize,
-  VuCardTone,
   VuCardVariant,
 } from "@velkin/ui/card";
 </script>
@@ -15,30 +12,33 @@ import { assignSlotNodes, Slots } from "@lit-labs/vue-utils/wrapper-utils.js";
 import "@velkin/ui/card";
 import {
   VuCardActivateDetail,
-  VuCardDivider,
   VuCardOrientation,
-  VuCardRadius,
   VuCardSize,
-  VuCardTone,
   VuCardVariant,
 } from "@velkin/ui/card";
 
 export interface Props {
   variant?: VuCardVariant;
-  tone?: VuSurfaceTone;
   size?: VuCardSize;
-  radius?: VuCardRadius;
   orientation?: VuCardOrientation;
-  divider?: VuCardDivider;
+  divider?: boolean;
   flush?: boolean;
   interactive?: boolean;
   selected?: boolean;
+  selectable?: boolean;
   disabled?: boolean;
   label?: string;
 }
 defineOptions({ name: "Card" });
 
-const vueProps = defineProps<Props>();
+const vueProps = withDefaults(defineProps<Props>(), {
+  divider: undefined,
+  flush: undefined,
+  interactive: undefined,
+  selected: undefined,
+  selectable: undefined,
+  disabled: undefined,
+});
 
 const attrs = useAttrs();
 const defaults = reactive({} as Props);
@@ -50,7 +50,8 @@ const vDefaults = {
   },
 };
 
-let hasRendered = false;
+/** Props that the app has passed at least once. */
+const passed = new Set<string>();
 
 const emit = defineEmits<{
   (e: "vu-activate", payload: CustomEvent<VuCardActivateDetail>): void;
@@ -67,12 +68,11 @@ const render = () => {
 
   for (const p in vueProps) {
     const v = vueProps[p as keyof Props];
-    if (v !== undefined || hasRendered) {
+    if (v !== undefined) passed.add(p);
+    if (passed.has(p)) {
       (props[p as keyof Props] as unknown) = v ?? defaults[p as keyof Props];
     }
   }
-
-  hasRendered = true;
 
   return h("vu-card", { ...attrs, ...props }, assignSlotNodes(slots));
 };

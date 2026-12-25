@@ -1,12 +1,8 @@
 import type { PropertyValues } from "lit";
 import type { PopoverController } from "../../internals/controllers/popover-controller.js";
-import {
-  canUseRaf,
-  canUseResizeObserver,
-  isClient,
-} from "../../internals/utils/env.js";
+import { canUseRaf, canUseResizeObserver, isClient } from "../../internals/utils/env.js";
 import { releaseFocusWithin } from "../../internals/utils/focus.js";
-import { ensureNavbarHistoryPatch } from "./navbar.history.js";
+import { acquireNavbarHistoryPatch, releaseNavbarHistoryPatch } from "./navbar.history.js";
 import { clearNavbarHoverTimeouts, type NavbarHoverHost } from "./navbar.hover.js";
 import type { MenuTypeaheadState } from "../../internals/utils/menu.js";
 import { resetNavbarTypeahead } from "./navbar-keyboard.js";
@@ -18,104 +14,92 @@ import {
   teardownNavbarDismissOnly,
   type NavbarOverlayHost,
 } from "./navbar.overlay.js";
-import {
-  setupNavbarStickyObserver,
-  type NavbarStickyHandle,
-  type NavbarStickyHost,
-} from "./navbar-sticky.js";
 import type { VuNavbarItem } from "../navbar.types.js";
 
 /** Host surface for navbar lifecycle and reactive updates. */
 export type NavbarLifecycleHost = NavbarOverlayHost &
   NavbarHoverHost &
-  NavbarStickyHost &
   NavbarOverflowMeasureHost & {
     readonly breakpoint: number;
     readonly items: VuNavbarItem[];
     readonly overflowThreshold: number;
     readonly placement: string;
     readonly align: string;
-    readonly offset: number;
     readonly sticky: boolean;
     readonly condense: boolean;
-    readonly justifyBar: string;
-    readonly justifyBarItems: string;
     isMobile: boolean;
     topMenuOpen: boolean;
     nestedMenuOpen: boolean;
     activePath: string[];
     lastTopHadSubmenuOpen: boolean;
     activeRoute: string | null;
+    readonly trackLocation: boolean;
+    /** True while this navbar listens to location changes (`trackLocation`). */
+    _trackingLocation: boolean;
     barEl: HTMLElement;
     _ready: boolean;
+    readonly hasUpdated: boolean;
     _isMeasuring: boolean;
     _measurementRequested: boolean;
     _menuTypeahead: MenuTypeaheadState;
     _topPopover: PopoverController;
     _nestedPopover: PopoverController;
     _resizeObs?: ResizeObserver;
-    _stickyHandle: NavbarStickyHandle | null;
     _overlayHost: NavbarOverlayHost;
     _winResize: () => void;
     _onLocationChange: () => void;
-    focusTopMenuRow(index: number): void;
-    focusNestedMenuRow(index: number): void;
     _closeDesktopMenus(resetHoverState?: boolean): void;
     setDrawerOpen(open: boolean): void;
-    setStuck(stuck: boolean): void;
+    syncIndicator(instant?: boolean): void;
   };
 
 export function navbarOnConnected(host: NavbarLifecycleHost): void {
   if (!isClient()) return;
   window.addEventListener("resize", host._winResize, { passive: true });
-  window.addEventListener("popstate", host._onLocationChange);
-  window.addEventListener("hashchange", host._onLocationChange);
-  ensureNavbarHistoryPatch();
-  window.addEventListener("location-changed", host._onLocationChange);
-
-  navbarOnLocationChange(host);
+  navbarSyncLocationTracking(host);
+  // Re-attach (reparent / portal): firstUpdated will not run again, so restore
+  // what disconnectedCallback tore down.
+  if (host.hasUpdated) {
+    host._ready = true;
+    navbarBoot(host);
+  }
 }
 
 export function navbarOnDisconnected(host: NavbarLifecycleHost): void {
   if (isClient()) {
     window.removeEventListener("resize", host._winResize);
-    window.removeEventListener("popstate", host._onLocationChange);
-    window.removeEventListener("hashchange", host._onLocationChange);
-    window.removeEventListener("location-changed", host._onLocationChange);
   }
+  navbarStopLocationTracking(host);
   clearNavbarHoverTimeouts(host);
   host._resizeObs?.disconnect();
-  host._stickyHandle?.disconnect();
-  host._stickyHandle = null;
   if (host._overlayOpen) teardownNavbarDismissOnly(host._overlayHost);
   host._ready = false;
 }
 
 export function navbarOnFirstUpdated(host: NavbarLifecycleHost): void {
   host._ready = true;
+  navbarBoot(host);
+}
 
+/** Deferred setup: responsive state, popover targets, sticky + overflow observers. */
+function navbarBoot(host: NavbarLifecycleHost): void {
   const boot = () => {
     if (!(host as unknown as Element).isConnected) return;
     navbarSyncResponsive(host);
     host._topPopover.refreshTargets();
     host._nestedPopover.refreshTargets();
-    navbarSyncStickyObserver(host);
     navbarEnsureOverflowObserver(host);
+    host.syncIndicator(true);
   };
   if (canUseRaf()) requestAnimationFrame(boot);
   else queueMicrotask(boot);
 }
 
-export function navbarWillUpdate(
-  host: NavbarLifecycleHost,
-  changed: PropertyValues,
-): void {
+export function navbarWillUpdate(host: NavbarLifecycleHost, changed: PropertyValues): void {
   const closingTop =
     changed.has("topMenuOpen") && changed.get("topMenuOpen") === true && !host.topMenuOpen;
   const closingNested =
-    changed.has("nestedMenuOpen") &&
-    changed.get("nestedMenuOpen") === true &&
-    !host.nestedMenuOpen;
+    changed.has("nestedMenuOpen") && changed.get("nestedMenuOpen") === true && !host.nestedMenuOpen;
   if (closingTop || closingNested) {
     const menus = host as NavbarLifecycleHost & {
       _topMenuEl?: HTMLElement;
@@ -127,20 +111,6 @@ export function navbarWillUpdate(
     releaseFocusWithin(menus._nestedMenuEl, menus._topAnchorEl ?? menus._nestedAnchorEl);
   }
 
-  const el = host as unknown as HTMLElement;
-  if (el.style && typeof el.style.setProperty === "function") {
-    if (changed.has("justifyBarItems")) {
-      el.style.setProperty("--justify-bar-items", host.justifyBarItems);
-    }
-    if (changed.has("justifyBar")) {
-      el.style.setProperty("--justify-bar", host.justifyBar);
-    }
-    if (changed.has("justifyBar") || changed.has("justifyBarItems")) {
-      const barItemsGrow = host.justifyBar !== "center" ? "1 1 auto" : "0 0 auto";
-      el.style.setProperty("--grow-slot", "0 0 auto");
-      el.style.setProperty("--grow-bar-items", barItemsGrow);
-    }
-  }
   if (changed.has("breakpoint") && isClient()) {
     const nextMobile = window.innerWidth <= host.breakpoint;
     if (host.isMobile !== nextMobile) host.isMobile = nextMobile;
@@ -158,10 +128,7 @@ export function navbarWillUpdate(
   }
 }
 
-export function navbarOnUpdated(
-  host: NavbarLifecycleHost,
-  changed: PropertyValues,
-): void {
+export function navbarOnUpdated(host: NavbarLifecycleHost, changed: PropertyValues): void {
   if (host._ready && changed.has("topMenuOpen")) {
     applyNavbarTopPopover(
       host._overlayHost,
@@ -170,11 +137,6 @@ export function navbarOnUpdated(
       Boolean(changed.get("topMenuOpen")),
       host.topMenuOpen,
     );
-    if (host.topMenuOpen) {
-      void (host as unknown as { updateComplete: Promise<unknown> }).updateComplete.then(() =>
-        host.focusTopMenuRow(0),
-      );
-    }
   }
   if (host._ready && changed.has("nestedMenuOpen")) {
     applyNavbarNestedPopover(
@@ -183,11 +145,6 @@ export function navbarOnUpdated(
       Boolean(changed.get("nestedMenuOpen")),
       host.nestedMenuOpen,
     );
-    if (host.nestedMenuOpen) {
-      void (host as unknown as { updateComplete: Promise<unknown> }).updateComplete.then(() =>
-        host.focusNestedMenuRow(0),
-      );
-    }
   }
   if (host._ready && host.topMenuOpen && changed.has("activePath")) {
     host._topPopover.refreshTargets();
@@ -198,15 +155,48 @@ export function navbarOnUpdated(
   if (changed.has("topMenuOpen") || changed.has("nestedMenuOpen")) {
     syncNavbarDismissStack(host._overlayHost);
   }
-  if (changed.has("placement") || changed.has("align") || changed.has("offset")) {
+  if (changed.has("placement") || changed.has("align")) {
     host._topPopover.refreshTargets();
-  }
-  if (changed.has("sticky") || changed.has("condense")) {
-    navbarSyncStickyObserver(host);
   }
   if (changed.has("isMobile") && !host.isMobile) {
     navbarEnsureOverflowObserver(host);
   }
+  if (changed.has("trackLocation") && (host as unknown as Element).isConnected) {
+    // Runtime toggle: read the location after this update (no @state writes in `updated`).
+    navbarSyncLocationTracking(host, true);
+  }
+}
+
+/**
+ * Opt-in location sync (`trackLocation`): listens to popstate / hashchange and the
+ * (reference-counted) history patch. Off by default so a consumer-controlled
+ * `activeRoute` (hash routers, server-set attribute) is never overwritten.
+ */
+export function navbarSyncLocationTracking(host: NavbarLifecycleHost, defer = false): void {
+  if (host.trackLocation) navbarStartLocationTracking(host, defer);
+  else navbarStopLocationTracking(host);
+}
+
+function navbarStartLocationTracking(host: NavbarLifecycleHost, defer: boolean): void {
+  if (!isClient() || host._trackingLocation) return;
+  host._trackingLocation = true;
+  window.addEventListener("popstate", host._onLocationChange);
+  window.addEventListener("hashchange", host._onLocationChange);
+  window.addEventListener("location-changed", host._onLocationChange);
+  acquireNavbarHistoryPatch();
+  if (defer) queueMicrotask(() => navbarOnLocationChange(host));
+  else navbarOnLocationChange(host);
+}
+
+function navbarStopLocationTracking(host: NavbarLifecycleHost): void {
+  if (!host._trackingLocation) return;
+  host._trackingLocation = false;
+  if (isClient()) {
+    window.removeEventListener("popstate", host._onLocationChange);
+    window.removeEventListener("hashchange", host._onLocationChange);
+    window.removeEventListener("location-changed", host._onLocationChange);
+  }
+  releaseNavbarHistoryPatch();
 }
 
 export function navbarSyncResponsive(host: NavbarLifecycleHost): void {
@@ -235,15 +225,13 @@ function navbarEnsureOverflowObserver(host: NavbarLifecycleHost): void {
     host._resizeObs = new ResizeObserver(() => {
       if (!host._isMeasuring) measureNavbarOverflow(host);
       else host._measurementRequested = true;
+      host.syncIndicator(true);
     });
   }
   host._resizeObs.observe(host.barEl);
 }
 
-export function navbarCloseDesktopMenus(
-  host: NavbarLifecycleHost,
-  resetHoverState = true,
-): void {
+export function navbarCloseDesktopMenus(host: NavbarLifecycleHost, resetHoverState = true): void {
   clearNavbarHoverTimeouts(host);
   resetNavbarTypeahead(host._menuTypeahead);
   if (host.topMenuOpen) host.topMenuOpen = false;
@@ -253,18 +241,8 @@ export function navbarCloseDesktopMenus(
   teardownNavbarDismissOnly(host._overlayHost);
 }
 
-export function navbarSyncStickyObserver(host: NavbarLifecycleHost): void {
-  host._stickyHandle?.disconnect();
-  host._stickyHandle = null;
-  if (!host._ready || !host.sticky || !host.condense) return;
-  host._stickyHandle = setupNavbarStickyObserver(
-    host,
-    host as unknown as HTMLElement,
-  );
-}
-
 export function navbarOnLocationChange(host: NavbarLifecycleHost): void {
-  if (!isClient()) return;
+  if (!isClient() || !host.trackLocation) return;
   const next = window.location.pathname || null;
   if (host.activeRoute === next) return;
   host.activeRoute = next;

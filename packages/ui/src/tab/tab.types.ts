@@ -1,14 +1,14 @@
-/** Discrete size preset; `sm`|`md`|`lg` align with list/tree, `xs`/`xl` are density extras. */
-export type VuTabSize = "xs" | "sm" | "md" | "lg" | "xl";
+/** Discrete size preset; `sm`|`md`|`lg` align with button, list and tree heights. */
+export type VuTabSize = "sm" | "md" | "lg";
 
-/** Explicit corner preset; `full` is capsule ends, `none` is square. */
-export type VuTabRadius = "none" | "sm" | "md" | "lg" | "full";
+/** Corner preset: `full` is the capsule segmented control (default), `md` a rounded rectangle. */
+export type VuTabRadius = "full" | "md";
 
 /** Layout axis for segment list — horizontal row (default) or vertical stack. */
 export type VuTabOrientation = "horizontal" | "vertical";
 
-/** Intent token for the active thumb; per-item `color` overrides this (token keys only, same as vu-button). */
-export type VuTabColor = "default" | "primary" | "success" | "warning" | "danger";
+/** Area whose sideways swipes change the tab: a selector or the element; empty for none. */
+export type VuTabSwipeTarget = string | HTMLElement;
 
 /** One segment entry — shorthand string or full object. */
 export type VuTabStateObject = {
@@ -16,7 +16,8 @@ export type VuTabStateObject = {
   label?: string;
   icon?: string;
   disabled?: boolean;
-  color?: VuTabColor;
+  /** Accessible name (and tooltip) for an icon-only segment with no visible `label`. */
+  ariaLabel?: string;
 };
 
 export type VuTabStateItem = string | VuTabStateObject;
@@ -27,7 +28,7 @@ export type VuTabNormalizedItem = {
   label?: string;
   icon?: string;
   disabled?: boolean;
-  color?: VuTabColor;
+  ariaLabel?: string;
 };
 
 /** Detail payload for the `vu-change` event. */

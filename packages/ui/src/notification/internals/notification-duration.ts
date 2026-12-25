@@ -42,7 +42,7 @@ export class NotificationDurationController {
 
   resumeAll<T extends NotificationTimedItem>(items: T[], onExpire: (id: number) => void): void {
     for (const item of items) {
-      if (item.removing || item._remainingMs == null || item._remainingMs <= 0) continue;
+      if (item.removing || item._remainingMs == null) continue;
       if (item._timeout) continue;
       item._expiresAt = Date.now() + item._remainingMs;
       item._timeout = window.setTimeout(() => onExpire(item.id), item._remainingMs);

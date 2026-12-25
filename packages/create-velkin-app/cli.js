@@ -1,6 +1,14 @@
 #!/usr/bin/env node
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -12,6 +20,27 @@ function printHelp() {
 Scaffolds a Velkin UI app with VuThemeProvider, bundler plugins, example UI,
 universal AGENTS.md, agent playbooks/skills, and multi-client MCP configs.
 `);
+}
+
+/** Value of an option, from `--name=value` or the next argument. */
+function optionValue(name, inline, next) {
+  const value = inline ?? next;
+  if (!value || (inline === undefined && value.startsWith("-"))) {
+    throw new Error(`${name} needs a value.`);
+  }
+  return value;
+}
+
+/** npm accepts lower-case, URL-safe names that do not start with "." or "_". */
+function packageName(folder, fallback) {
+  const name = folder
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, "-")
+    .replace(/^[._-]+|-+$/g, "")
+    .slice(0, 214);
+  return !name || name === "node_modules" || name === "favicon.ico" ? fallback : name;
 }
 
 function parseArgs(argv) {
@@ -30,26 +59,18 @@ function parseArgs(argv) {
       force = true;
       continue;
     }
-    if (arg === "--template") {
-      template = args[++i] ?? template;
+    const option = /^(--template|--pm)(?:=(.*))?$/s.exec(arg);
+    if (option) {
+      const [, name, inline] = option;
+      const value = optionValue(name, inline, args[i + 1]);
+      if (inline === undefined) i++;
+      if (name === "--pm") pm = value;
+      else template = value;
       continue;
     }
-    if (arg?.startsWith("--template=")) {
-      template = arg.slice("--template=".length);
-      continue;
-    }
-    if (arg === "--pm") {
-      pm = args[++i] ?? pm;
-      continue;
-    }
-    if (arg?.startsWith("--pm=")) {
-      pm = arg.slice("--pm=".length);
-      continue;
-    }
-    if (arg?.startsWith("-")) {
-      throw new Error(`Unknown flag: ${arg}`);
-    }
-    if (!dir) dir = arg;
+    if (arg.startsWith("-")) throw new Error(`Unknown flag: ${arg}`);
+    if (dir) throw new Error(`Unexpected argument: ${arg}. Put quotes around a name with spaces.`);
+    dir = arg;
   }
   if (!dir) throw new Error("Provide a target directory.");
   if (template === "vite-react") template = "vite";
@@ -135,27 +156,28 @@ try {
     throw new Error(`${dir} is not empty. Pass --force to overwrite into it.`);
   }
   mkdirSync(dir, { recursive: true });
-  const tmplDir =
-    template === "vite" ? "vite-react" : template === "vue" ? "vite-vue" : "next";
+  const tmplDir = template === "vite" ? "vite-react" : template === "vue" ? "vite-vue" : "next";
   const tmpl = join(templatesRoot, tmplDir);
   if (!existsSync(tmpl)) throw new Error(`Missing template: ${tmpl}`);
   copyDir(tmpl, dir);
   copySharedAgentFiles(dir);
+  // Stored without the dot, because npm leaves .gitignore files out of a package.
+  const gitignore = join(dir, ".gitignore");
+  if (!existsSync(gitignore)) cpSync(join(templatesRoot, "shared", "gitignore"), gitignore);
 
   const pkgPath = join(dir, "package.json");
   if (existsSync(pkgPath)) {
     const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
-    pkg.name = dir.split(/[/\\]/).filter(Boolean).at(-1) || pkg.name;
+    pkg.name = packageName(basename(dir), pkg.name);
     writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + "\n");
   }
 
-  const install =
-    pm === "pnpm" ? "pnpm install" : pm === "yarn" ? "yarn" : "npm install";
+  const install = pm === "pnpm" ? "pnpm install" : pm === "yarn" ? "yarn" : "npm install";
   const dev = pm === "pnpm" ? "pnpm dev" : pm === "yarn" ? "yarn dev" : "npm run dev";
   console.log(`Created Velkin ${template} app at ${dir}
 
 Next:
-  cd ${dir}
+  cd ${/\s/.test(dir) ? `"${dir}"` : dir}
   ${install}
   ${dev}
 

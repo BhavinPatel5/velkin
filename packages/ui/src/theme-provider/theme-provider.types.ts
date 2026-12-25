@@ -2,9 +2,9 @@ import type {
   ThemeConfig,
   ThemePreference,
   VuThemeConfig,
-  VuThemeSeeds,
+  VuThemeDensity,
+  VuThemeRadius,
   VuThemeTint,
-  VuThemeVars,
 } from "./internals/theme-core.js";
 
 export type VuThemeProviderScope = "root" | "host" | "both";
@@ -24,4 +24,11 @@ export interface ThemeContextValue {
   togglePreference: () => ThemePreference;
 }
 
-export type { ThemeConfig, ThemePreference, VuThemeConfig, VuThemeSeeds, VuThemeTint, VuThemeVars };
+export type {
+  ThemeConfig,
+  ThemePreference,
+  VuThemeConfig,
+  VuThemeDensity,
+  VuThemeRadius,
+  VuThemeTint,
+};

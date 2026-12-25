@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { realpathSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import { McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
@@ -6,15 +8,22 @@ import { completable } from "@modelcontextprotocol/sdk/server/completable.js";
 import {
   getMainPackageVersion,
   loadVelkinComponentsCached,
+  fitsTier,
+  toCatalogEntry,
   normalizeComponentKey,
   resolveComponentEntry,
   resolveCorePackageRoot,
 } from "./catalog.js";
 import { handleGetVelkinComponentDocs } from "./component-docs-tool.js";
 import { handleGetComponentUsage } from "./component-usage-tool.js";
-import { listAllComponentDocs, searchComponentsByApi, searchVelkinComponents, getVelkinComponentDocs } from "./docs.js";
+import { listAllComponentDocs, searchComponentsByApi, getVelkinComponentDocs } from "./docs.js";
 import { getDocsPage, listDocsPaths } from "./docs-read.js";
-import { readCustomElementsManifestText, readDocsSnapshotText, readCustomElementsManifestFromRoots, readCustomElementsManifest } from "./cem.js";
+import {
+  readCustomElementsManifestText,
+  readDocsSnapshotText,
+  readCustomElementsManifestFromRoots,
+  readCustomElementsManifest,
+} from "./cem.js";
 import { McpErrorCode, mcpToolErr } from "./mcp-tool-errors.js";
 import { withVelkinMcpMeta } from "./mcp-response-meta.js";
 import { handleGetTheme, handleGetThemeTokens } from "./theme-tool.js";
@@ -22,6 +31,7 @@ import { handleGetRecipes } from "./recipes-tool.js";
 import { READ_ONLY_TOOL_NAMES } from "./read-only-tool-allowlist.js";
 import { handleVelkinLint } from "./lint-tool.js";
 import { handleSearchIcons } from "./icon-tool.js";
+import { searchCatalog } from "./search.js";
 import { handleSuggestComponent } from "./suggest-tool.js";
 import { handleValidateComponentUsage } from "./validate-tool.js";
 import { handleDiffComponentMigration } from "./diff-tool.js";
@@ -35,23 +45,28 @@ const instructions = `Velkin MCP — authoritative UI knowledge for AI coding as
 - MIT: @velkin/ui, @velkin/react, @velkin/vue
 - Pro (commercial): @velkin/ui-pro — data-table, date-picker, tree, etc.
 
+## Design (before the first page of an app)
+get_docs path "design-guidelines.md" → which component for which need, page patterns, spacing, type and color.
+Then follow designRules of each component in get_velkin_component_docs.
+
 ## Decision tree (follow in order)
 
 ### Discovery & Planning
-1. **Describe need, unknown component** → suggest_component (natural-language → ranked suggestions)
+1. **Describe a page or a need, unknown component** → suggest_component (plain words → page to start from + ranked components)
 2. **Find by name / search** → velkin_components (list|search|search_by_api)
 3. **Component dependency tree** → get_component_dependencies (what children/parents does it need?)
 
 ### API Truth
-4. **Props, events, slots** → get_velkin_component_docs (enrich:true — never invent)
+4. **Props, events, slots, design rules** → get_velkin_component_docs (enrich:true — never invent)
+   Fields of items, columns, series and event details → api.typeDefs of the same answer
 5. **Validate props before generating code** → validate_component_usage (check types, unknown props, enums)
 
 ### Code Generation
 6. **Starter snippets** → get_component_usage OR snippets from step 4
-7. **Multi-component patterns** → get_recipes (list then get by id)
+7. **Complete pages (dashboard, settings, pricing) and multi-component patterns** → get_recipes (list then get by id)
 
 ### Quality & Compliance
-8. **Validate generated code** → velkin_lint (7 rules: imports, events, a11y, style, pro tier)
+8. **Validate generated code** → velkin_lint (imports, events, prop values, labels, styles, forms, pro tier)
 9. **Accessibility** → get_a11y_guide (ARIA roles, keyboard patterns, WCAG refs)
 
 ### Migration & Upgrades
@@ -65,7 +80,7 @@ const instructions = `Velkin MCP — authoritative UI knowledge for AI coding as
 
 ### Setup & Guides
 15. **Install / bundler setup** → get_project_guide (lit|react|vue|next)
-16. **Long guides** → get_docs (agent-workflow.md, ai-checklist.md, theme-guidelines.md, react-integration.md)
+16. **Long guides** → get_docs (design-guidelines.md, agent-workflow.md, ai-checklist.md, theme-guidelines.md, react-integration.md)
 
 ## Import rules (critical)
   import { VuButton } from "@velkin/react/button"   // ✅ subpath
@@ -166,6 +181,9 @@ function installationGuide(framework: Framework): string {
   return lines.join("\n");
 }
 
+const PRO_BUNDLER_NOTE =
+  "Pro: no extra plugin. Import each component by subpath, e.g. @velkin/ui-pro/data-table.";
+
 function bundlerGuide(framework: Framework): string {
   const shared = "Same factory on every bundler — only the import path changes.";
   if (framework === "next") {
@@ -173,7 +191,7 @@ function bundlerGuide(framework: Framework): string {
       "## Bundler",
       "Use defineVelkin from @velkin/react/next (adds velkin() + velkinReact() on webpack).",
       "Vite/Rollup apps: same factories from @velkin/ui/{vite,rollup} + @velkin/react/{vite,rollup}.",
-      "Pro: velkinPro() from @velkin/ui-pro/{vite,webpack,rollup}.",
+      PRO_BUNDLER_NOTE,
     ].join("\n");
   }
   if (framework === "vue") {
@@ -186,7 +204,7 @@ function bundlerGuide(framework: Framework): string {
       'plugins: [vue({ template: { compilerOptions: { isCustomElement: (tag) => tag.startsWith("vu-") } } }), velkin(), velkinVue()].flat()',
       "",
       "Webpack/Rollup: same factories from /webpack or /rollup.",
-      "Pro: velkinPro() from @velkin/ui-pro/{vite,webpack,rollup}.",
+      PRO_BUNDLER_NOTE,
     ].join("\n");
   }
   if (framework === "lit") {
@@ -197,7 +215,7 @@ function bundlerGuide(framework: Framework): string {
       'import { velkin } from "@velkin/ui/vite"; // or /webpack / /rollup',
       "plugins: [velkin()]",
       "",
-      "Pro: velkinPro() from @velkin/ui-pro/{vite,webpack,rollup}.",
+      PRO_BUNDLER_NOTE,
     ].join("\n");
   }
   return [
@@ -210,11 +228,16 @@ function bundlerGuide(framework: Framework): string {
     "",
     "Webpack/Rollup: same factories from /webpack or /rollup.",
     "Next.js: defineVelkin from @velkin/react/next.",
-    "Pro: velkinPro() from @velkin/ui-pro/{vite,webpack,rollup}.",
+    PRO_BUNDLER_NOTE,
   ].join("\n");
 }
 
-export function createVelkinMcpServer(): McpServer {
+export type VelkinMcpServerOptions = {
+  /** Folder `velkin_lint` may read files from. Leave it out for servers that others can reach. */
+  fileRoot?: string;
+};
+
+export function createVelkinMcpServer({ fileRoot }: VelkinMcpServerOptions = {}): McpServer {
   const server = new McpServer({ name: "velkin", version: "1.0.0" }, { instructions });
 
   // Dynamically wrap registerTool to automatically send log notifications
@@ -226,9 +249,13 @@ export function createVelkinMcpServer(): McpServer {
         await server.sendLoggingMessage({
           level: "info",
           logger: "velkin-mcp",
-          data: `Executing tool "${name}"` + (hasInput ? ` with arguments: ${JSON.stringify(toolArgs[0])}` : "")
+          data:
+            `Executing tool "${name}"` +
+            (hasInput ? ` with arguments: ${JSON.stringify(toolArgs[0])}` : ""),
         });
-      } catch { /* ignore if not supported */ }
+      } catch {
+        /* ignore if not supported */
+      }
       return cb(...toolArgs);
     });
   };
@@ -246,7 +273,10 @@ export function createVelkinMcpServer(): McpServer {
     async ({ kind, framework }) => {
       const fw = parseFramework(framework);
       if (!fw) {
-        return mcpToolErr(McpErrorCode.INSTALL_GUIDE_INVALID_FRAMEWORK, `Unknown framework: ${framework}`);
+        return mcpToolErr(
+          McpErrorCode.INSTALL_GUIDE_INVALID_FRAMEWORK,
+          `Unknown framework: ${framework}`,
+        );
       }
       const text =
         kind === "installation"
@@ -256,7 +286,14 @@ export function createVelkinMcpServer(): McpServer {
         content: [
           {
             type: "text",
-            text: JSON.stringify(withVelkinMcpMeta({ kind, framework: fw, guide: text }, { truthLayer: "authoritative" }), null, 2),
+            text: JSON.stringify(
+              withVelkinMcpMeta(
+                { kind, framework: fw, guide: text },
+                { truthLayer: "authoritative" },
+              ),
+              null,
+              2,
+            ),
           },
         ],
       };
@@ -267,7 +304,8 @@ export function createVelkinMcpServer(): McpServer {
     "velkin_components",
     {
       title: "Component catalog",
-      description: "List, search, or API-search Velkin components. Use operation='list_experimental' to see all components not yet stable.",
+      description:
+        "List or search Velkin components: by name or in plain words (search), or by prop, event, slot or method (search_by_api). Returns names, summaries and imports; get_velkin_component_docs has the API. Use operation='list_experimental' to see all components not yet stable.",
       inputSchema: {
         operation: z.enum(["list", "search", "search_by_api", "list_experimental"]),
         query: z.string().nullish(),
@@ -281,7 +319,7 @@ export function createVelkinMcpServer(): McpServer {
         const max = limit ?? 30;
         const skip = offset ?? 0;
         let components = loadVelkinComponentsCached();
-        if (tier && tier !== "all") components = components.filter((c) => c.tier === tier);
+        components = components.filter((c) => fitsTier(c, tier));
 
         if (operation === "list_experimental") {
           const experimental = components.filter((c) => c.status === "experimental");
@@ -293,18 +331,9 @@ export function createVelkinMcpServer(): McpServer {
                   withVelkinMcpMeta(
                     {
                       total: experimental.length,
-                      warning: "These components have unstable APIs. Do not use in production without explicit acknowledgement.",
-                      components: experimental.map((c) => ({
-                        slug: c.slug,
-                        tag: c.tag,
-                        name: c.name,
-                        tier: c.tier,
-                        status: c.status,
-                        since: c.since,
-                        summary: c.summary,
-                        litImport: c.litImport,
-                        reactImport: c.reactImport,
-                      })),
+                      warning:
+                        "The API of these components may change in a later release. Pin the Velkin version and read get_changelog before an upgrade.",
+                      components: experimental.map(toCatalogEntry),
                     },
                     { truthLayer: "snapshot", source: "data/docs-snapshot.json" },
                   ),
@@ -324,7 +353,11 @@ export function createVelkinMcpServer(): McpServer {
                 type: "text",
                 text: JSON.stringify(
                   withVelkinMcpMeta(
-                    { total: components.length, offset: skip, components: slice.map((c) => ({ ...c, statusBadge: c.status !== "stable" ? `⚠️ ${c.status}` : undefined })) },
+                    {
+                      total: components.length,
+                      offset: skip,
+                      components: slice.map(toCatalogEntry),
+                    },
                     { truthLayer: "snapshot", source: "data/docs-snapshot.json" },
                   ),
                   null,
@@ -337,12 +370,23 @@ export function createVelkinMcpServer(): McpServer {
 
         if (operation === "search") {
           const q = query?.trim() ?? "";
-          const hits = q ? searchVelkinComponents(q, max) : [];
+          const hits = searchCatalog(q).filter((c) => fitsTier(c, tier));
           return {
             content: [
               {
                 type: "text",
-                text: JSON.stringify(withVelkinMcpMeta({ query: q, results: hits }, { truthLayer: "snapshot" }), null, 2),
+                text: JSON.stringify(
+                  withVelkinMcpMeta(
+                    {
+                      query: q,
+                      total: hits.length,
+                      results: hits.slice(0, max).map(toCatalogEntry),
+                    },
+                    { truthLayer: "snapshot" },
+                  ),
+                  null,
+                  2,
+                ),
               },
             ],
           };
@@ -354,12 +398,19 @@ export function createVelkinMcpServer(): McpServer {
           content: [
             {
               type: "text",
-              text: JSON.stringify(withVelkinMcpMeta({ query: q, results: hits }, { truthLayer: "snapshot" }), null, 2),
+              text: JSON.stringify(
+                withVelkinMcpMeta({ query: q, results: hits }, { truthLayer: "snapshot" }),
+                null,
+                2,
+              ),
             },
           ],
         };
       } catch (err) {
-        return mcpToolErr(McpErrorCode.COMPONENT_CATALOG_FAILED, err instanceof Error ? err.message : String(err));
+        return mcpToolErr(
+          McpErrorCode.COMPONENT_CATALOG_FAILED,
+          err instanceof Error ? err.message : String(err),
+        );
       }
     },
   );
@@ -368,11 +419,15 @@ export function createVelkinMcpServer(): McpServer {
     "get_velkin_component_docs",
     {
       title: "Component API docs",
-      description: "Props, slots, events, methods, CSS parts, and types for one or more components.",
+      description:
+        'Design rules, a real example, props, slots, events, methods and types for one or more components, one line each. Ask for about five at a time: more can be cut off. For the full tables pass detail: "full", or surface for one of them.',
       inputSchema: {
         name: z.string().nullish(),
         names: z.array(z.string()).nullish(),
-        surface: z.enum(["props", "events", "slots", "methods", "parts", "types"]).nullish(),
+        surface: z
+          .enum(["props", "events", "slots", "methods", "parts", "types", "design"])
+          .nullish(),
+        detail: z.enum(["brief", "full"]).nullish(),
         enrich: optionalBoolean(),
       },
     },
@@ -397,7 +452,8 @@ export function createVelkinMcpServer(): McpServer {
     "get_recipes",
     {
       title: "Composition recipes",
-      description: "Curated multi-component patterns (app shell, forms, dialogs, Pro data-table).",
+      description:
+        "Complete pages to start from, as files (dashboard, settings, pricing, frame of an app), and curated multi-component patterns (forms, dialogs, Pro data-table).",
       inputSchema: {
         operation: z.enum(["list", "get"]),
         id: z.string().nullish(),
@@ -423,9 +479,12 @@ export function createVelkinMcpServer(): McpServer {
     "get_theme_tokens",
     {
       title: "Design Tokens",
-      description: "Retrieve Velkin theme tokens (colors, spacing, corners).",
+      description: "Retrieve Velkin theme tokens (colors, spacing, corners, text styles).",
       inputSchema: {
-        category: z.enum(["colors", "spacing", "radius", "all"]).nullish().describe("Filter tokens by category (default: all)"),
+        category: z
+          .enum(["colors", "spacing", "radius", "typography", "all"])
+          .nullish()
+          .describe("Filter tokens by category (default: all)"),
       },
     },
     async (input) => handleGetThemeTokens(input),
@@ -435,24 +494,40 @@ export function createVelkinMcpServer(): McpServer {
     "velkin_lint",
     {
       title: "Velkin Code Linter",
-      description: "Analyze code files or strings for incorrect Velkin imports, event handlers, and props.",
+      description:
+        "Analyze code files or strings for incorrect Velkin imports, event handlers, and props.",
       inputSchema: {
         code: z.string().nullish().describe("Raw source code to lint"),
-        filePath: z.string().nullish().describe("Absolute file path to read and lint from"),
-        framework: z.enum(["react", "vue", "lit"]).nullish().describe("Target framework context (default: react)"),
+        ...(fileRoot && {
+          filePath: z.string().nullish().describe("Path of a file in the project to read and lint"),
+        }),
+        framework: z
+          .enum(["react", "vue", "lit"])
+          .nullish()
+          .describe("Target framework context (default: react)"),
       },
     },
-    async (input) => handleVelkinLint(input),
+    async (input) => handleVelkinLint(input, fileRoot),
   );
 
   server.registerTool(
     "search_icons",
     {
       title: "Velkin Icons",
-      description: "Search for approved Velkin icons.",
+      description:
+        "Find an icon by a word for it, such as delete, invoice or coffee. These icons ship with @velkin/ui.",
       inputSchema: {
-        query: z.string().nullish().describe("Substring query to match icons (e.g. 'arrow', 'home')"),
-        limit: z.number().int().min(1).max(100).nullish().describe("Limit search results (default: 20)"),
+        query: z
+          .string()
+          .nullish()
+          .describe("What the icon shows or stands for (e.g. 'arrow', 'shop', 'delete')"),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(100)
+          .nullish()
+          .describe("Limit search results (default: 20)"),
       },
     },
     async (input) => handleSearchIcons(input),
@@ -463,11 +538,24 @@ export function createVelkinMcpServer(): McpServer {
     {
       title: "Component suggester",
       description:
-        "Given a natural-language description of a UI need, returns ranked Velkin component suggestions with rationale. Use this when the user describes what they want rather than naming a component directly.",
+        "Describe a page or an element in plain words. Returns startFrom (complete pages, recipes or page patterns to begin with) and ranked components with the reason. Use this when the user says what they want rather than naming a component.",
       inputSchema: {
-        description: z.string().describe("Natural language description of the UI element or behavior needed (e.g. 'filterable dropdown with search')"),
-        tier: z.enum(["free", "pro", "all"]).nullish().describe("Filter by license tier (default: all)"),
-        limit: z.number().int().min(1).max(20).nullish().describe("Max suggestions to return (default: 5)"),
+        description: z
+          .string()
+          .describe(
+            "What is needed, in plain words (e.g. 'billing dashboard' or 'filterable dropdown with search')",
+          ),
+        tier: z
+          .enum(["free", "pro", "all"])
+          .nullish()
+          .describe("Filter by license tier (default: all)"),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(20)
+          .nullish()
+          .describe("Max suggestions to return (default: 5)"),
       },
     },
     async (input) => handleSuggestComponent(input),
@@ -480,8 +568,12 @@ export function createVelkinMcpServer(): McpServer {
       description:
         "Validates a set of props against the Velkin component schema. Detects unknown props, type mismatches, and invalid enum values before code generation.",
       inputSchema: {
-        component: z.string().describe("Component slug, tag, or name (e.g. 'button', 'vu-input', 'VuDialog')"),
-        props: z.record(z.string(), z.unknown()).describe("Key-value map of props to validate (e.g. { variant: 'ghost', size: 'sm' })"),
+        component: z
+          .string()
+          .describe("Component slug, tag, or name (e.g. 'button', 'vu-input', 'VuDialog')"),
+        props: z
+          .record(z.string(), z.unknown())
+          .describe("Key-value map of props to validate (e.g. { variant: 'ghost', size: 'sm' })"),
       },
     },
     async (input) => handleValidateComponentUsage(input),
@@ -511,7 +603,10 @@ export function createVelkinMcpServer(): McpServer {
       inputSchema: {
         fromVersion: z.string().nullish().describe("Minimum version (inclusive), e.g. '1.0.0'"),
         toVersion: z.string().nullish().describe("Maximum version (inclusive), e.g. '2.0.0'"),
-        component: z.string().nullish().describe("Filter entries to a specific component slug (e.g. 'button', 'dialog')"),
+        component: z
+          .string()
+          .nullish()
+          .describe("Filter entries to a specific component slug (e.g. 'button', 'dialog')"),
       },
     },
     async (input) => handleGetChangelog(input),
@@ -524,7 +619,9 @@ export function createVelkinMcpServer(): McpServer {
       description:
         "Returns ARIA roles, required attributes, keyboard interaction patterns, WCAG references, and practical tips for a Velkin component. Essential for building accessible UIs.",
       inputSchema: {
-        component: z.string().describe("Component slug, tag, or name (e.g. 'dialog', 'vu-button', 'DatePicker')"),
+        component: z
+          .string()
+          .describe("Component slug, tag, or name (e.g. 'dialog', 'vu-button', 'DatePicker')"),
       },
     },
     async (input) => handleGetA11yGuide(input),
@@ -537,11 +634,15 @@ export function createVelkinMcpServer(): McpServer {
       description:
         "Returns a component's dependency graph — which components it uses internally (children/composition) and which components use it as a child. Essential for planning multi-component compositions.",
       inputSchema: {
-        component: z.string().describe("Component slug, tag, or name (e.g. 'dialog', 'accordion', 'form')"),
+        component: z
+          .string()
+          .describe("Component slug, tag, or name (e.g. 'dialog', 'accordion', 'form')"),
         direction: z
           .enum(["uses", "usedBy", "both"])
           .nullish()
-          .describe("Which direction to traverse: 'uses' (children), 'usedBy' (parents), or 'both' (default)"),
+          .describe(
+            "Which direction to traverse: 'uses' (children), 'usedBy' (parents), or 'both' (default)",
+          ),
       },
     },
     async (input) => handleGetComponentDependencies(input),
@@ -571,17 +672,30 @@ export function createVelkinMcpServer(): McpServer {
         }
         const p = path ?? "installation.md";
         const page = getDocsPage(p);
-        if (!page) return mcpToolErr(McpErrorCode.DOCS_READ_FAILED, `Unknown doc: ${p}`, { available: listDocsPaths() });
+        if (!page)
+          return mcpToolErr(McpErrorCode.DOCS_READ_FAILED, `Unknown doc: ${p}`, {
+            available: listDocsPaths(),
+          });
         return {
           content: [
             {
               type: "text",
-              text: JSON.stringify(withVelkinMcpMeta(page, { truthLayer: "authoritative", source: `docs/${page.path}` }), null, 2),
+              text: JSON.stringify(
+                withVelkinMcpMeta(page, {
+                  truthLayer: "authoritative",
+                  source: `docs/${page.path}`,
+                }),
+                null,
+                2,
+              ),
             },
           ],
         };
       } catch (err) {
-        return mcpToolErr(McpErrorCode.DOCS_READ_FAILED, err instanceof Error ? err.message : String(err));
+        return mcpToolErr(
+          McpErrorCode.DOCS_READ_FAILED,
+          err instanceof Error ? err.message : String(err),
+        );
       }
     },
   );
@@ -645,7 +759,10 @@ export function createVelkinMcpServer(): McpServer {
         },
       },
     }),
-    { mimeType: "application/json", description: "API reference resource template for Velkin components" },
+    {
+      mimeType: "application/json",
+      description: "API reference resource template for Velkin components",
+    },
     async (uri, variables) => {
       const slug = String(variables.slug ?? "");
       const doc = getVelkinComponentDocs(slug);
@@ -661,13 +778,16 @@ export function createVelkinMcpServer(): McpServer {
           },
         ],
       };
-    }
+    },
   );
 
   server.registerResource(
     "velkin-custom-elements-manifest",
     "velkin://manifest/custom-elements.json",
-    { mimeType: "application/json", description: "CEM from installed @velkin/ui or workspace roots" },
+    {
+      mimeType: "application/json",
+      description: "CEM from installed @velkin/ui or workspace roots",
+    },
     async () => {
       let manifest: unknown = null;
       try {
@@ -675,7 +795,9 @@ export function createVelkinMcpServer(): McpServer {
         if (rootsResult && rootsResult.roots) {
           manifest = readCustomElementsManifestFromRoots(rootsResult.roots);
         }
-      } catch { /* ignore if roots are not supported by the client */ }
+      } catch {
+        /* ignore if roots are not supported by the client */
+      }
 
       if (!manifest) {
         manifest = readCustomElementsManifest();
@@ -688,7 +810,9 @@ export function createVelkinMcpServer(): McpServer {
             mimeType: "application/json",
             text: manifest
               ? JSON.stringify(manifest, null, 2)
-              : JSON.stringify({ error: "custom-elements.json not found — build @velkin/ui first" }),
+              : JSON.stringify({
+                  error: "custom-elements.json not found — build @velkin/ui first",
+                }),
           },
         ],
       };
@@ -713,47 +837,84 @@ export function createVelkinMcpServer(): McpServer {
   server.registerResource(
     "velkin-prompts-catalog",
     "velkin://prompts/catalog",
-    { mimeType: "application/json", description: "All Velkin MCP agent prompt templates and tool call sequences" },
+    {
+      mimeType: "application/json",
+      description: "All Velkin MCP agent prompt templates and tool call sequences",
+    },
     async () => ({
       contents: [
         {
           uri: "velkin://prompts/catalog",
           mimeType: "application/json",
-          text: JSON.stringify({
-            description: "Velkin MCP prompt templates catalog — use these sequences for common tasks",
-            templates: [
-              {
-                id: "new-component",
-                title: "Build a new component",
-                steps: ["suggest_component (describe need)", "get_velkin_component_docs (verify API)", "validate_component_usage (check props)", "get_component_usage (get snippet)", "velkin_lint (validate code)"],
-              },
-              {
-                id: "accessibility-review",
-                title: "Accessibility review",
-                steps: ["get_a11y_guide (get ARIA + keyboard patterns)", "velkin_lint (run rule checks)", "get_velkin_component_docs (verify props used)"],
-              },
-              {
-                id: "upgrade-migration",
-                title: "Upgrade / migration",
-                steps: ["get_changelog (surface breaking changes)", "diff_component_migration (compare before/after code)", "validate_component_usage (validate new props)", "velkin_lint (check for deprecated patterns)"],
-              },
-              {
-                id: "composition-planning",
-                title: "Multi-component composition",
-                steps: ["get_component_dependencies (find required children)", "get_velkin_component_docs (for each component)", "get_recipes (find matching recipe)", "validate_component_usage (validate all props)"],
-              },
-              {
-                id: "theming",
-                title: "Theming and design tokens",
-                steps: ["get_theme (full theme structure)", "get_theme_tokens (list --vu-* variables)", "search_icons (find icon strings)"],
-              },
-              {
-                id: "project-setup",
-                title: "Project setup",
-                steps: ["get_project_guide (installation + bundler)", "get_docs: react-integration.md (React-specific)", "get_docs: ai-checklist.md (agent validation checklist)"],
-              },
-            ],
-          }, null, 2),
+          text: JSON.stringify(
+            {
+              description:
+                "Velkin MCP prompt templates catalog — use these sequences for common tasks",
+              templates: [
+                {
+                  id: "new-component",
+                  title: "Build a new component",
+                  steps: [
+                    "suggest_component (describe need)",
+                    "get_velkin_component_docs (verify API)",
+                    "validate_component_usage (check props)",
+                    "get_component_usage (get snippet)",
+                    "velkin_lint (validate code)",
+                  ],
+                },
+                {
+                  id: "accessibility-review",
+                  title: "Accessibility review",
+                  steps: [
+                    "get_a11y_guide (get ARIA + keyboard patterns)",
+                    "velkin_lint (run rule checks)",
+                    "get_velkin_component_docs (verify props used)",
+                  ],
+                },
+                {
+                  id: "upgrade-migration",
+                  title: "Upgrade / migration",
+                  steps: [
+                    "get_changelog (surface breaking changes)",
+                    "diff_component_migration (compare before/after code)",
+                    "validate_component_usage (validate new props)",
+                    "velkin_lint (check for deprecated patterns)",
+                  ],
+                },
+                {
+                  id: "composition-planning",
+                  title: "Multi-component composition",
+                  steps: [
+                    "get_component_dependencies (find required children)",
+                    "get_velkin_component_docs (for each component)",
+                    "get_docs: design-guidelines.md (page patterns, spacing, type)",
+                    "get_recipes (find a complete page or pattern to start from)",
+                    "validate_component_usage (validate all props)",
+                  ],
+                },
+                {
+                  id: "theming",
+                  title: "Theming and design tokens",
+                  steps: [
+                    "get_theme (full theme structure)",
+                    "get_theme_tokens (list --vu-* variables)",
+                    "search_icons (find icon strings)",
+                  ],
+                },
+                {
+                  id: "project-setup",
+                  title: "Project setup",
+                  steps: [
+                    "get_project_guide (installation + bundler)",
+                    "get_docs: react-integration.md (React-specific)",
+                    "get_docs: ai-checklist.md (agent validation checklist)",
+                  ],
+                },
+              ],
+            },
+            null,
+            2,
+          ),
         },
       ],
     }),
@@ -774,17 +935,21 @@ export function createVelkinMcpServer(): McpServer {
             text: `Route Velkin requests to the correct tool. Follow this priority order:
 
 DISCOVERY
-- User describes a UI need without naming a component → suggest_component
+- User describes a page or a UI need without naming a component → suggest_component
 - User names a component or searches → velkin_components (list|search|search_by_api)
 - User asks what a component needs inside it → get_component_dependencies
 
+DESIGN (before the first page)
+- Layout, spacing, type, color, which component → get_docs (design-guidelines.md)
+
 API TRUTH (always do before writing code)
-- Props, events, slots for a component → get_velkin_component_docs (enrich:true)
+- Props, events, slots, design rules for a component → get_velkin_component_docs (enrich:true)
 - Verify props are valid before code gen → validate_component_usage
 
 CODE GENERATION
 - Starter snippets (React/Lit/Vue) → get_component_usage
-- App-level patterns (form, shell, dashboard) → get_recipes
+- A whole page (dashboard, settings, pricing) or the frame of an app → get_recipes, then adapt its files
+- App-level patterns (form, dialog, notifications) → get_recipes
 
 QUALITY
 - Lint generated code → velkin_lint
@@ -802,7 +967,7 @@ STYLING & ASSETS
 
 SETUP & GUIDES
 - Install / bundler → get_project_guide (lit|react|vue|next)
-- Long guides → get_docs (agent-workflow.md, ai-checklist.md, theme-guidelines.md, react-integration.md)
+- Long guides → get_docs (design-guidelines.md, agent-workflow.md, ai-checklist.md, theme-guidelines.md, react-integration.md)
 
 OPTIMAL FULL WORKFLOW:
 suggest_component → get_component_dependencies → get_velkin_component_docs → validate_component_usage → get_component_usage → velkin_lint → get_a11y_guide`,
@@ -818,13 +983,10 @@ suggest_component → get_component_dependencies → get_velkin_component_docs �
       title: "Component starter",
       description: "Generate a starter prompt for a Velkin component.",
       argsSchema: {
-        component: completable(
-          z.string().describe("Component slug or tag"),
-          async (value) => {
-            const comps = loadVelkinComponentsCached().map((c) => c.slug);
-            return comps.filter((slug) => slug.includes(String(value).toLowerCase()));
-          }
-        )
+        component: completable(z.string().describe("Component slug or tag"), async (value) => {
+          const comps = loadVelkinComponentsCached().map((c) => c.slug);
+          return comps.filter((slug) => slug.includes(String(value).toLowerCase()));
+        }),
       },
     },
     async ({ component }) => {
@@ -836,7 +998,7 @@ suggest_component → get_component_dependencies → get_velkin_component_docs �
             role: "user",
             content: {
               type: "text",
-              text: `Build a UI using Velkin ${name}. Workflow: get_velkin_component_docs → get_component_usage → get_docs ai-checklist.md. Respect tier (free vs pro). Subpath imports only.`,
+              text: `Build a UI using Velkin ${name}. Workflow: get_docs design-guidelines.md → get_velkin_component_docs (follow designRules) → get_component_usage → get_docs ai-checklist.md. Respect tier (free vs pro). Subpath imports only.`,
             },
           },
         ],
@@ -849,12 +1011,22 @@ suggest_component → get_component_dependencies → get_velkin_component_docs �
 
 export async function startVelkinMcpStdio(): Promise<void> {
   assertCoreDependencyAvailable();
-  const server = createVelkinMcpServer();
+  const server = createVelkinMcpServer({ fileRoot: process.cwd() });
   const transport = new StdioServerTransport();
   await server.connect(transport);
 }
 
-const isDirectRun = process.argv[1]?.includes("server");
+/** Is this file the program itself, and not a module of another one? */
+export function isEntryFile(moduleUrl: string, entry: string | undefined): boolean {
+  if (!entry) return false;
+  try {
+    return moduleUrl === pathToFileURL(realpathSync(entry)).href;
+  } catch {
+    return false;
+  }
+}
+
+const isDirectRun = isEntryFile(import.meta.url, process.argv[1]);
 if (isDirectRun) {
   startVelkinMcpStdio().catch((err: unknown) => {
     console.error(err);

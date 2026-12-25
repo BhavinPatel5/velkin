@@ -11,6 +11,7 @@ import {
 } from "../../internals/form/field-validation-render.js";
 import { ICONS } from "../../internals/icon.js";
 import { renderHighlightedLabel } from "../../internals/utils/filter-highlight.js";
+import { msg, str } from "../../internals/utils/localize.js";
 import {
   getFieldInputValue,
   getOptionLabel,
@@ -26,16 +27,21 @@ import {
 } from "./combobox-selection.js";
 import type {
   VuComboboxFilteredRow,
+  VuComboboxOption,
   VuComboboxRendererContext,
   VuComboboxRendererFn,
-  VuComboboxTone,
 } from "../combobox.types.js";
 import type { ComboboxKeyboardHost } from "./combobox-keyboard.js";
 
-/** md overlay row min-block-size (`--vu-space-8`); padding is inside border-box. */
-const COMBOBOX_OPTION_ESTIMATE = 32;
+/** md listbox row height (`--vu-row-height-md`, rowStates); padding is inside border-box. */
+const COMBOBOX_OPTION_ESTIMATE = 36;
 const COMBOBOX_OPTION_GAP = 2;
 const COMBOBOX_VIRTUAL_OVERSCAN = 8;
+
+/** Height of the in-flow header rows (Select All) above the virtual list. */
+function headerSize(host: { headerRows: number }): number {
+  return host.headerRows > 0 ? COMBOBOX_OPTION_ESTIMATE + COMBOBOX_OPTION_GAP : 0;
+}
 
 function stopEventPropagation(event: Event): void {
   event.stopPropagation();
@@ -59,19 +65,44 @@ function onActivationKeydownEvent(handler: (event: Event) => void): (event: Keyb
   };
 }
 
+/** Enter/Space activation for icon buttons; stops the event reaching the combobox trigger. */
+function onIconButtonKeydown(handler: (event: Event) => void): (event: KeyboardEvent) => void {
+  return (event: KeyboardEvent) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      event.stopPropagation();
+      handler(event);
+    }
+  };
+}
+
+/** Stable DOM id for a listbox row (`aria-activedescendant` target). */
+export function comboboxOptionId(host: { listboxId: string }, rowIndex: number): string {
+  return `${host.listboxId}-opt-${rowIndex}`;
+}
+
+/** `aria-activedescendant` for the focused combobox element while the popup is open. */
+function activeDescendant(host: ComboboxRenderHost): string | typeof nothing {
+  if (!host.open || host.loading || host.activeIndex < 0) return nothing;
+  const maxIndex = host.headerRows + host.filteredOptions.length - 1;
+  if (host.activeIndex > maxIndex) return nothing;
+  return comboboxOptionId(host, host.activeIndex);
+}
+
 export type ComboboxRenderHost = ComboboxOptionsHost &
   ComboboxKeyboardHost & {
     placeholder: string;
+    placeholderText: string;
     label: string;
     hint: string;
     clearable: boolean;
     loading: boolean;
     disabled: boolean;
     readonly: boolean;
+    required: boolean;
     multiple: boolean;
     addOption: boolean;
     searchable: boolean;
-    tone: VuComboboxTone;
     visibleChips: number;
     renderer: VuComboboxRendererFn | null;
     validationErrors: string[];
@@ -104,6 +135,7 @@ export type ComboboxRenderHost = ComboboxOptionsHost &
     handleFocus: () => void;
     handleBlur: () => void;
     handleFieldInputFocus: () => void;
+    openDropdown: () => void;
     handleContainerClick: (event: MouseEvent) => void;
     handleKeydown: (event: KeyboardEvent) => void;
     handleClear: (e: Event) => void;
@@ -111,9 +143,15 @@ export type ComboboxRenderHost = ComboboxOptionsHost &
     toggleDropdown: (event: MouseEvent) => void;
     emitQueryChanged: () => void;
     filterOptions: () => void;
-    handleAddOption: (e: MouseEvent) => void;
+    handleAddOption: (e: Event) => void;
     onChromeSlotChange: () => void;
   };
+
+function removeLabel(item: VuComboboxOption): string {
+  return msg(str`Remove ${getOptionLabel(item)}`, {
+    desc: "Accessible name for removing a pivot field chip.",
+  });
+}
 
 function renderChips(host: ComboboxRenderHost): TemplateResult {
   if (!host.multiple && host.selectedItems.length) {
@@ -140,10 +178,14 @@ function renderChips(host: ComboboxRenderHost): TemplateResult {
               <vu-icon
                 class="remove-chip"
                 part="remove-chip-icon"
+                role="button"
+                tabindex=${host.disabled || host.readonly ? "-1" : "0"}
+                aria-label=${removeLabel(item)}
                 @click=${(e: Event) => {
                   e.stopPropagation();
                   removeChip(host, item);
                 }}
+                @keydown=${onIconButtonKeydown(() => removeChip(host, item))}
                 icon=${ICONS.close}
               ></vu-icon>
             `,
@@ -161,7 +203,7 @@ function renderChips(host: ComboboxRenderHost): TemplateResult {
           @click=${host.toggleHiddenChips}
           @keydown=${onActivationKeydownEvent(host.toggleHiddenChips)}
         >
-          + ${overflow}
+          +${overflow}
         </button>
       `,
     )}
@@ -181,7 +223,7 @@ function renderHiddenChipsDropdown(host: ComboboxRenderHost): TemplateResult {
         left: var(--vu-hc-left, var(--vu-space-0));
         top: var(--vu-hc-top, var(--vu-space-0));
         width: var(--vu-hc-width, max-content);
-        z-index: var(--vu-combobox-z-index, 11);
+        z-index: var(--vu-z-popover);
       "
     >
       ${repeat(
@@ -194,10 +236,14 @@ function renderHiddenChipsDropdown(host: ComboboxRenderHost): TemplateResult {
               part="remove-chip-icon"
               class="remove-chip-inner"
               icon=${ICONS.close}
+              role="button"
+              tabindex="0"
+              aria-label=${removeLabel(item)}
               @click=${(e: MouseEvent) => {
                 e.stopPropagation();
                 removeChip(host, item);
               }}
+              @keydown=${onIconButtonKeydown(() => removeChip(host, item))}
             ></vu-icon>
           </div>
         `,
@@ -218,20 +264,26 @@ function renderFieldInput(host: ComboboxRenderHost): TemplateResult {
       aria-expanded=${host.open ? "true" : "false"}
       aria-controls=${host.listboxId}
       aria-autocomplete="list"
+      aria-required=${host.required ? "true" : nothing}
       aria-invalid=${host.showError ? "true" : "false"}
       aria-describedby=${host.ariaDescribedBy}
       aria-labelledby=${host.triggerLabelledBy}
       aria-label=${host.triggerAriaLabel}
       aria-busy=${host.loading ? "true" : "false"}
+      aria-activedescendant=${activeDescendant(host)}
       .value=${live(getFieldInputValue(host))}
-      placeholder=${showPlaceholder ? host.placeholder : ""}
+      placeholder=${showPlaceholder ? host.placeholderText : ""}
       ?readonly=${host.readonly}
       ?disabled=${host.disabled}
       @input=${host.handleInput}
       @keydown=${host.onSearchKeydown}
       @focus=${host.handleFieldInputFocus}
       @blur=${host.handleBlur}
-      @click=${(e: MouseEvent) => e.stopPropagation()}
+      @click=${(e: MouseEvent) => {
+        e.stopPropagation();
+        /* Focus opens the list; a field that kept the focus gets no new focus event. */
+        if (!host.open) host.openDropdown();
+      }}
     />
   `;
 }
@@ -243,7 +295,8 @@ function renderDisplayValue(host: ComboboxRenderHost): TemplateResult {
       html`<div class="chip-container chip-container--static" part="chip-container">
         ${renderChips(host)}
       </div>`,
-    () => html`<span class="placeholder-label" part="placeholder-label">${host.placeholder}</span>`,
+    () =>
+      html`<span class="placeholder-label" part="placeholder-label">${host.placeholderText}</span>`,
   );
 }
 
@@ -295,9 +348,7 @@ function renderDropdownOption(
   index: number,
 ): TemplateResult {
   const { original } = row;
-  const isSelected = host.selectedItems.some(
-    (item) => optionKey(item) === optionKey(original),
-  );
+  const isSelected = host.selectedItems.some((item) => optionKey(item) === optionKey(original));
   const rowIndex = host.headerRows + index;
   const itemClasses = classMap({
     "dropdown-item": true,
@@ -307,6 +358,7 @@ function renderDropdownOption(
   return html`
     <div
       class=${itemClasses}
+      id=${comboboxOptionId(host, rowIndex)}
       data-row-index=${rowIndex}
       role="option"
       aria-selected=${isSelected ? "true" : "false"}
@@ -316,13 +368,19 @@ function renderDropdownOption(
     >
       ${when(
         host.multiple,
-        () => html`<vu-checkbox
-          tone=${host.tone}
-          .checked=${isSelected}
-          readonly
-        ></vu-checkbox>`,
+        () => html`<vu-checkbox .checked=${isSelected} readonly></vu-checkbox>`,
       )}
       ${renderItemContent(host, row, rowIndex, isSelected)}
+      ${when(
+        isSelected && !host.multiple,
+        () =>
+          html`<vu-icon
+            class="option-check"
+            part="option-check"
+            icon=${ICONS.check}
+            aria-hidden="true"
+          ></vu-icon>`,
+      )}
     </div>
   `;
 }
@@ -347,8 +405,9 @@ function renderDropdown(host: ComboboxRenderHost): TemplateResult {
         part="dropdown-scroller"
         id=${host.listboxId}
         role="listbox"
+        aria-multiselectable=${host.multiple ? "true" : nothing}
         aria-busy=${host.loading ? "true" : "false"}
-        aria-label=${host.placeholder}
+        aria-label=${host.placeholderText}
       >
         ${when(host.multiple && !host.loading && host.filteredOptions.length, () => {
           const selectAllClasses = classMap({
@@ -359,6 +418,7 @@ function renderDropdown(host: ComboboxRenderHost): TemplateResult {
           return html`
             <div
               class=${selectAllClasses}
+              id=${comboboxOptionId(host, 0)}
               data-row-index="0"
               role="option"
               aria-selected=${isAllFilteredSelected(host) ? "true" : "false"}
@@ -366,12 +426,8 @@ function renderDropdown(host: ComboboxRenderHost): TemplateResult {
               @click=${() => toggleSelectAll(host)}
               @keydown=${onActivationKeydown(() => toggleSelectAll(host))}
             >
-              <vu-checkbox
-                tone=${host.tone}
-                .checked=${isAllFilteredSelected(host)}
-                readonly
-              ></vu-checkbox>
-              Select All
+              <vu-checkbox .checked=${isAllFilteredSelected(host)} readonly></vu-checkbox>
+              ${msg("Select All", { desc: "Combobox row that selects every option." })}
             </div>
           `;
         })}
@@ -380,7 +436,9 @@ function renderDropdown(host: ComboboxRenderHost): TemplateResult {
           () => html`
             <div class="dropdown-loading" part="dropdown-loading" role="status" aria-live="polite">
               <div class="loading-indicator" part="dropdown-loading-indicator"></div>
-              <span part="dropdown-loading-label">Loading…</span>
+              <span part="dropdown-loading-label"
+                >${msg("Loading…", { desc: "Data iterator loading state (no rows yet)." })}</span
+              >
             </div>
           `,
           () =>
@@ -393,8 +451,13 @@ function renderDropdown(host: ComboboxRenderHost): TemplateResult {
                   estimateSize: () => COMBOBOX_OPTION_ESTIMATE,
                   gap: COMBOBOX_OPTION_GAP,
                   overscan: COMBOBOX_VIRTUAL_OVERSCAN,
-                  scrollMargin:
-                    host.headerRows > 0 ? COMBOBOX_OPTION_ESTIMATE + COMBOBOX_OPTION_GAP : 0,
+                  /* The Select All row sits above the list in flow. The shared virtualizer places a
+                     row at (start - scrollMargin), so the header height goes into the starts too
+                     (paddingStart, cancelled at the end by paddingEnd): rows land right below the
+                     header and scrollToIndex offsets match the scroller. */
+                  scrollMargin: headerSize(host),
+                  paddingStart: headerSize(host),
+                  paddingEnd: -headerSize(host),
                   scrollPaddingStart: host.headerRows > 0 ? COMBOBOX_OPTION_ESTIMATE : 0,
                   keyFunction: (item) => {
                     const row = item as VuComboboxFilteredRow;
@@ -412,7 +475,7 @@ function renderDropdown(host: ComboboxRenderHost): TemplateResult {
                   aria-selected="false"
                   aria-disabled="true"
                 >
-                  No options found
+                  ${msg("No options found", { desc: "Combobox options panel without any match." })}
                 </div>
               `,
             ),
@@ -446,11 +509,13 @@ export function renderCombobox(host: ComboboxRenderHost): TemplateResult {
           aria-haspopup=${host.hasFieldInput ? nothing : "listbox"}
           aria-expanded=${host.hasFieldInput ? nothing : host.open ? "true" : "false"}
           aria-controls=${host.hasFieldInput ? nothing : host.listboxId}
+          aria-required=${!host.hasFieldInput && host.required ? "true" : nothing}
           aria-invalid=${host.hasFieldInput ? nothing : host.showError ? "true" : "false"}
           aria-describedby=${host.hasFieldInput ? nothing : host.ariaDescribedBy}
           aria-labelledby=${host.hasFieldInput ? nothing : host.triggerLabelledBy}
           aria-label=${host.hasFieldInput ? nothing : host.triggerAriaLabel}
           aria-busy=${host.loading ? "true" : "false"}
+          aria-activedescendant=${host.hasFieldInput ? nothing : activeDescendant(host)}
           ?open=${host.open}
           @click=${host.handleContainerClick}
           @keydown=${host.hasFieldInput ? nothing : host.handleKeydown}
@@ -474,34 +539,46 @@ export function renderCombobox(host: ComboboxRenderHost): TemplateResult {
           >
             <slot name="end"></slot>
           </span>
-          ${when(
-            host.addOption,
-            () => html`
+          ${when(host.addOption, () => {
+            const label = msg("Add as new option", {
+              desc: "Combobox control that adds the typed text as an option.",
+            });
+            return html`
               <vu-icon
                 class="new-option-btn"
                 icon=${ICONS.increment}
                 part="add-option-icon"
-                title="Add as new option"
-                aria-label="Add as new option"
+                title=${label}
+                aria-label=${label}
+                role="button"
+                tabindex=${host.disabled || host.readonly ? "-1" : "0"}
                 @click=${host.handleAddOption}
+                @keydown=${onIconButtonKeydown(host.handleAddOption)}
               ></vu-icon>
-            `,
-          )}
+            `;
+          })}
           ${when(
-            host.clearable && (host.value || host.selectedItems.length),
+            host.clearable && host.selectedItems.length > 0,
             () => html`
               <vu-icon
                 class="clear-button"
                 part="clear-button"
                 icon=${ICONS.close}
+                role="button"
+                tabindex=${host.disabled || host.readonly ? "-1" : "0"}
+                aria-label=${msg("Clear selection", {
+                  desc: "Button label to clear all selected rows.",
+                })}
                 @click=${host.handleClear}
+                @keydown=${onIconButtonKeydown(host.handleClear)}
               ></vu-icon>
             `,
           )}
           <vu-icon
             class="dropdown-button"
             part="dropdown-button"
-            icon=${host.open ? ICONS.chevronUp : ICONS.chevronDown}
+            icon=${ICONS.selectChevron}
+            aria-hidden="true"
             @click=${(e: MouseEvent) => {
               e.stopPropagation();
               if (!host.disabled && !host.readonly) host.toggleDropdown(e);

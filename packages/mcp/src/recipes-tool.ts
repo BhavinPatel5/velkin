@@ -2,6 +2,15 @@ import { getRecipe, listRecipes } from "./recipes.js";
 import { McpErrorCode, mcpToolErr } from "./mcp-tool-errors.js";
 import { withVelkinMcpMeta } from "./mcp-response-meta.js";
 
+const FOR_A_PATTERN = "Follow agentChecklist; call get_velkin_component_docs for each component.";
+const FOR_A_PAGE = [
+  "Write the files into one folder as they are, then adapt them: the name of the product, texts, links, places and example data become those of this app.",
+  "Keep the structure, spacing and the loading, empty and error states. Remove what this app does not need; do not add decoration.",
+  "The files are React. In Vue or Lit keep the structure, texts and CSS, and take the syntax from get_component_usage.",
+  "A comment names the components that are still experimental: pin the exact Velkin version.",
+  "Run velkin_lint, then look at the page at 375px and 1280px, in light and dark mode.",
+].join(" ");
+
 export function handleGetRecipes(req: { operation: "list" | "get"; id?: string | null }) {
   try {
     if (req.operation === "list") {
@@ -40,7 +49,7 @@ export function handleGetRecipes(req: { operation: "list" | "get"; id?: string |
               { recipe },
               {
                 truthLayer: "authoritative",
-                agentMust: "Follow agentChecklist; call get_velkin_component_docs for each component.",
+                agentMust: recipe.files ? FOR_A_PAGE : FOR_A_PATTERN,
               },
             ),
             null,
@@ -50,6 +59,9 @@ export function handleGetRecipes(req: { operation: "list" | "get"; id?: string |
       ],
     };
   } catch (err) {
-    return mcpToolErr(McpErrorCode.RECIPES_FAILED, err instanceof Error ? err.message : String(err));
+    return mcpToolErr(
+      McpErrorCode.RECIPES_FAILED,
+      err instanceof Error ? err.message : String(err),
+    );
   }
 }

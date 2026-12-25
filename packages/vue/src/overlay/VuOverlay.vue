@@ -10,17 +10,24 @@ import { VuOverlayCloseDetail } from "@velkin/ui/overlay";
 export interface Props {
   open?: boolean;
   persistent?: boolean;
-  closeOnEsc?: boolean;
-  backdropblur?: boolean;
+  closeOnEscape?: boolean;
   lockscroll?: boolean;
   ariaLabel?: string;
 }
 defineOptions({ name: "Overlay" });
 
-const vueProps = defineProps<Props>();
+const vueProps = withDefaults(defineProps<Props>(), {
+  open: undefined,
+  persistent: undefined,
+  closeOnEscape: undefined,
+  lockscroll: undefined,
+});
 
 const attrs = useAttrs();
-const __velkinM0 = defineModel<Props["open"] | undefined>("open", { required: false });
+const __velkinM0 = defineModel<Props["open"] | undefined>("open", {
+  required: false,
+  default: undefined,
+});
 const defaults = reactive({} as Props);
 const vDefaults = {
   created(el: any) {
@@ -30,7 +37,8 @@ const vDefaults = {
   },
 };
 
-let hasRendered = false;
+/** Props that the app has passed at least once. */
+const passed = new Set<string>();
 
 const emit = defineEmits<{
   (e: "vu-open", payload: CustomEvent<void>): void;
@@ -46,8 +54,10 @@ const render = () => {
     onVuOpen: (event: CustomEvent<void>) => emit("vu-open", event as CustomEvent<void>),
     onVuAfteropen: (event: CustomEvent<void>) => emit("vu-afteropen", event as CustomEvent<void>),
     onVuClose: (event: CustomEvent<VuOverlayCloseDetail>) => {
-      __velkinM0.value = false as Props["open"];
       emit("vu-close", event as CustomEvent<VuOverlayCloseDetail>);
+      if (event.target === event.currentTarget && !event.defaultPrevented) {
+        __velkinM0.value = false as Props["open"];
+      }
     },
     onVuAfterclose: (event: CustomEvent<void>) => emit("vu-afterclose", event as CustomEvent<void>),
   };
@@ -55,14 +65,14 @@ const render = () => {
 
   for (const p in vueProps) {
     const v = vueProps[p as keyof Props];
-    if (v !== undefined || hasRendered) {
+    if (v !== undefined) passed.add(p);
+    if (passed.has(p)) {
       (props[p as keyof Props] as unknown) = v ?? defaults[p as keyof Props];
     }
   }
 
-  hasRendered = true;
-
-  (props as unknown as Record<string, unknown>)["open"] = __velkinM0.value;
+  if (__velkinM0.value !== undefined)
+    (props as unknown as Record<string, unknown>)["open"] = __velkinM0.value;
 
   return h("vu-overlay", { ...attrs, ...props }, assignSlotNodes(slots));
 };

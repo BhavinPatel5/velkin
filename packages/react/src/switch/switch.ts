@@ -7,7 +7,7 @@ import {
   VuSwitchValueClearedDetail,
 } from "@velkin/ui/switch";
 
-export const VuSwitch = createComponent({
+const component = createComponent({
   displayName: "Switch",
   react: React,
   tagName: "vu-switch",
@@ -18,4 +18,9 @@ export const VuSwitch = createComponent({
     onVuClear: "vu-clear" as EventName<CustomEvent<VuSwitchValueClearedDetail>>,
   },
 });
+
+/** Adds the props @lit/react omits because they share a name with a native HTMLElement member. */
+export const VuSwitch = component as React.ForwardRefExoticComponent<
+  React.ComponentPropsWithRef<typeof component> & Partial<Pick<VuSwitchElement, "ariaLabel">>
+>;
 export type * from "@velkin/ui/switch";

@@ -37,26 +37,29 @@ export function syncCarouselItems(
 
 export const CAROUSEL_DRAG_THRESHOLD = 50;
 
+/** Pointer travel (px) after which a press is a drag, so the click that follows is cancelled. */
+export const CAROUSEL_CLICK_SLOP = 10;
+
 export function carouselDragShouldNavigate(delta: number): boolean {
   return Math.abs(delta) >= CAROUSEL_DRAG_THRESHOLD;
 }
 
-export function carouselDragDirection(delta: number): "prev" | "next" | null {
+/**
+ * Physical drag delta → navigation. In RTL the next slide sits to the left, so dragging the
+ * content right (positive delta) advances.
+ */
+export function carouselDragDirection(delta: number, rtl = false): "prev" | "next" | null {
   if (!carouselDragShouldNavigate(delta)) return null;
-  return delta > 0 ? "prev" : "next";
+  const towardsStart = rtl ? delta < 0 : delta > 0;
+  return towardsStart ? "prev" : "next";
 }
 
+/** Controls that keep their own pointer gestures; links are left out so linked slides can be swiped. */
 export function isCarouselDragControlTarget(path: EventTarget[]): boolean {
   return path.some((node) => {
     if (!(node instanceof Element)) return false;
     const tag = node.tagName?.toLowerCase();
-    if (
-      tag === "button" ||
-      tag === "a" ||
-      tag === "input" ||
-      tag === "textarea" ||
-      tag === "select"
-    ) {
+    if (tag === "button" || tag === "input" || tag === "textarea" || tag === "select") {
       return true;
     }
     return (node as HTMLElement).isContentEditable === true;

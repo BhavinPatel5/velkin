@@ -5,7 +5,6 @@ import { carouselItemStyles } from "./carousel-item.style.js";
 import type { VuCarouselItemOrientation } from "./carousel-item.types.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
-
 export type { VuCarouselItemOrientation } from "./carousel-item.types.js";
 
 /**

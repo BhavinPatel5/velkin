@@ -1,15 +1,22 @@
 import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
-import { styleMap, type StyleInfo } from "lit/directives/style-map.js";
 import { hasLightChildrenInSlot } from "../internals/utils/slot.js";
 import { badgeStyles } from "./badge.style.js";
-import type { VuBadgeColor, VuBadgePlacement, VuBadgeSize } from "./badge.types.js";
+import type { VuBadgeColor, VuBadgeOverlap, VuBadgePosition, VuBadgeSize } from "./badge.types.js";
+import { defaultTruePresenceConverter } from "../internals/utils/boolean-attribute.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
-import { reflectString } from "../internals/utils/reflect-string.js";
+import { devWarnInvalidPropValue } from "../internals/utils/dev-warn.js";
 
+export type { VuBadgeColor, VuBadgeOverlap, VuBadgePosition, VuBadgeSize } from "./badge.types.js";
 
-export type { VuBadgeColor, VuBadgePlacement, VuBadgeSize } from "./badge.types.js";
+const BADGE_POSITIONS: readonly VuBadgePosition[] = ["top-end", "bottom-end"];
+
+/** Pre-RTL physical names still map to their logical equivalent. */
+const LEGACY_POSITIONS: Readonly<Record<string, VuBadgePosition>> = {
+  "top-right": "top-end",
+  "bottom-right": "bottom-end",
+};
 
 /**
  * @element vu-badge
@@ -29,14 +36,14 @@ export type { VuBadgeColor, VuBadgePlacement, VuBadgeSize } from "./badge.types.
  * @property {boolean} dot - Pure-dot mode. Default: `false`.
  * @property {VuBadgeSize} size - Pill / dot scale. Default: `"md"`.
  * @property {VuBadgeColor} color - Intent palette; defaults to `"danger"` for count/alert marks. Default: `"danger"`.
- * @property {VuBadgePlacement} placement - Corner anchor. Default: `"top-right"`.
- * @property {string} offset - CSS-length nudge from the anchor corner.
- * @property {boolean} bordered - Halo cutout ring (match parent via `--badge-bordered-gap-color`). Default: `true`.
+ * @property {VuBadgePosition} position - Trailing corner anchor: `"top-end"` or `"bottom-end"` (logical — mirrors in RTL). Legacy `top-right` / `bottom-right` map to these; anything else falls back to `"top-end"`. Default: `"top-end"`.
+ * @property {VuBadgeOverlap} overlap - `rectangular` straddles the bounding-box corner; `circular` sits on the edge of a round anchor (avatar, FAB); `auto` uses `circular` when the anchor is a round `vu-avatar`. Default: `"auto"`.
  * @property {boolean} show - Explicit visibility toggle. Default: `true`.
- * @property {boolean} hideOnZero - Auto-hides when numeric `value` is 0 (`hideonzero` attr). Default: `false`.
+ * @property {boolean} hideOnZero - Auto-hides when numeric `value` is 0 (`hideonzero` attr). An empty `value` (dot / mark badges) is never treated as 0. Default: `false`.
  * @property {boolean} processing - Outward pulse animation. Default: `false`.
  * @property {boolean} disabled - Dims the badge. Default: `false`.
- * @property {string} label - Accessible name override.
+ * @property {string} label - Accessible name override (e.g. "5 unread messages").
+ * @property {boolean} live - Announces changes through a polite `role="status"` live region. Opt-in: use it for one count that updates while the user works, not for static or per-row badges. Default: `false`.
  *
  * @csspart base - Wrapper holding anchor and badge.
  * @csspart badge - Overlaid pill or dot.
@@ -44,10 +51,11 @@ export type { VuBadgeColor, VuBadgePlacement, VuBadgeSize } from "./badge.types.
  * @cssproperty --badge-bg - Surface color.
  * @cssproperty --badge-fg - Text or glyph color.
  * @cssproperty --badge-ring - Pulse color when `processing`.
- * @cssproperty --badge-min-size - Dot diameter and pill block-size / min inline-size.
+ * @cssproperty --badge-min-size - Pill block-size / min inline-size.
+ * @cssproperty --badge-dot-size - Status-dot diameter (8 / 10 / 12px by size).
  * @cssproperty --badge-px - Horizontal pill padding (block padding is 0; height from min-size).
  * @cssproperty --badge-font-size - Pill type size.
- * @cssproperty --badge-bordered-gap-color - Halo fill — must match the parent surface (defaults to page background).
+ * @cssproperty --badge-bordered-gap-color - Halo ring fill (always on) — must match the parent surface (defaults to page background).
  */
 @customElement("vu-badge")
 @withComponentPresets
@@ -74,20 +82,16 @@ export class VuBadge extends LitElement {
   @property({ type: String, reflect: true })
   color: VuBadgeColor = "danger";
 
-  /** Corner anchor over slotted content. */
+  /** Trailing corner anchor over slotted content (`top-end` | `bottom-end`). */
   @property({ type: String, reflect: true })
-  placement: VuBadgePlacement = "top-right";
+  position: VuBadgePosition = "top-end";
 
-  /** CSS-length nudge from the anchor corner. */
-  @property(reflectString)
-  offset = "";
-
-  /** Colored ring with halo cutout. */
-  @property({ type: Boolean, reflect: true })
-  bordered = true;
+  /** `rectangular` (bounding-box corner), `circular` (round anchor edge) or `auto`. */
+  @property({ type: String, reflect: true })
+  overlap: VuBadgeOverlap = "auto";
 
   /** Explicit visibility toggle. */
-  @property({ type: Boolean })
+  @property({ type: Boolean, converter: defaultTruePresenceConverter })
   show = true;
 
   /** Auto-hides when numeric `value` is 0. */
@@ -106,7 +110,18 @@ export class VuBadge extends LitElement {
   @property({ type: String })
   label = "";
 
+  /** Opt-in polite live region (`role="status"`) that announces value changes. */
+  @property({ type: Boolean })
+  live = false;
+
   override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("position") && !BADGE_POSITIONS.includes(this.position)) {
+      const legacy = LEGACY_POSITIONS[this.position as string];
+      if (!legacy) {
+        devWarnInvalidPropValue(this, "position", this.position, BADGE_POSITIONS, "top-end");
+      }
+      this.position = legacy ?? "top-end";
+    }
     if (changed.has("disabled")) {
       if (this.disabled) {
         this.setAttribute("aria-disabled", "true");
@@ -123,21 +138,27 @@ export class VuBadge extends LitElement {
   /** True when the badge should render at all (combines `show` + `hideOnZero`). */
   private get _isVisible(): boolean {
     if (!this.show) return false;
-    if (this.hideOnZero) {
-      const n = Number(this.value);
+    if (this.hideOnZero && this._valueText.trim() !== "") {
+      const n = Number(this._valueText);
       if (!Number.isNaN(n) && n === 0) return false;
     }
     return true;
   }
 
+  /** `value` as text; JS and Vue callers may pass a number or null. */
+  private get _valueText(): string {
+    return String(this.value ?? "");
+  }
+
   /** Formatted text shown inside the pill — or empty string for dot mode. */
   private get _displayValue(): string {
-    if (this.dot || this.value === "") return "";
-    const n = Number(this.value);
+    const text = this._valueText;
+    if (this.dot || text === "") return "";
+    const n = Number(text);
     if (!Number.isNaN(n) && this.max > 0 && n > this.max) {
       return `${this.max}+`;
     }
-    return this.value;
+    return text;
   }
 
   /** True when the badge should render as a pure dot (no value, no slotted content, or `dot` forced). */
@@ -153,32 +174,48 @@ export class VuBadge extends LitElement {
     return this._displayValue;
   }
 
-  /** Inline margin offsets pushed outward from the anchor corner; sign derived from placement. */
-  private get _offsetStyle(): StyleInfo {
-    if (!this.offset) return {};
-    const isBottom = this.placement.startsWith("bottom");
-    const isLeft = this.placement.endsWith("left");
-    const isCenter = this.placement === "top-center";
-
-    return {
-      marginBlockStart: isBottom ? this.offset : `calc(-1 * ${this.offset})`,
-      marginInlineStart: isCenter
-        ? "0"
-        : isLeft
-          ? `calc(-1 * ${this.offset})`
-          : this.offset,
-    };
-  }
-
   private _onMarkSlotChange = (): void => {
     this.requestUpdate();
   };
+
+  private _onAnchorSlotChange = (): void => {
+    this.requestUpdate();
+  };
+
+  /** No anchor (no element or text in the default slot): the badge flows inline, like a sidebar count. */
+  private get _isStandalone(): boolean {
+    // SSR has no light DOM: render anchored; the client re-evaluates after hydration.
+    if (typeof this.querySelector !== "function") return false;
+    for (const node of Array.from(this.childNodes)) {
+      if (node.nodeType === Node.ELEMENT_NODE && !(node as Element).hasAttribute("slot"))
+        return false;
+      if (node.nodeType === Node.TEXT_NODE && node.textContent?.trim()) return false;
+    }
+    return true;
+  }
+
+  /** Resolved overlap: `auto` is circular for a round `vu-avatar` anchor (its default radius). */
+  private get _isCircularOverlap(): boolean {
+    if (this.overlap === "circular") return true;
+    if (this.overlap !== "auto") return false;
+    // SSR has no light DOM to inspect: render the rectangular default; the client
+    // re-evaluates after hydration.
+    if (typeof this.querySelector !== "function") return false;
+    const anchor = this.querySelector(":scope > :not([slot])");
+    if (!anchor || anchor.localName !== "vu-avatar") return false;
+    const radius = anchor.getAttribute("radius");
+    return radius === null || radius === "full";
+  }
 
   override render() {
     const display = this._displayValue;
     const isDot = this._isDotMode;
     const isVisible = this._isVisible;
     const accessibleLabel = this._accessibleLabel;
+    const live = this.live;
+    /* Without a live region an explicit `label` is read as visually hidden text (aria-label on a
+       role-less span is prohibited) and the visible glyph is hidden from AT. */
+    const hiddenLabel = !live && this.label ? this.label : "";
 
     const badgeClass = classMap({
       "is-dot": isDot,
@@ -186,22 +223,32 @@ export class VuBadge extends LitElement {
     });
 
     return html`
-      <div part="base">
-        <slot></slot>
+      <div
+        part="base"
+        class=${classMap({
+          "overlap-circular": this._isCircularOverlap,
+          standalone: this._isStandalone,
+        })}
+      >
+        <slot @slotchange=${this._onAnchorSlotChange}></slot>
         <span
           part="badge"
           class=${badgeClass}
-          style=${styleMap(this._offsetStyle)}
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-          aria-label=${accessibleLabel || nothing}
+          role=${live ? "status" : nothing}
+          aria-live=${live ? "polite" : nothing}
+          aria-atomic=${live ? "true" : nothing}
+          aria-label=${live && accessibleLabel ? accessibleLabel : nothing}
           aria-hidden=${isVisible ? "false" : "true"}
-        >${
-          isDot
-            ? html`<slot name="mark" hidden @slotchange=${this._onMarkSlotChange}></slot>`
-            : html`<slot name="mark" @slotchange=${this._onMarkSlotChange}>${display}</slot>`
-        }</span>
+          >${hiddenLabel ? html`<span class="visually-hidden">${hiddenLabel}</span>` : nothing}<span
+            class="mark"
+            aria-hidden=${hiddenLabel ? "true" : nothing}
+            >${
+              isDot
+                ? html`<slot name="mark" hidden @slotchange=${this._onMarkSlotChange}></slot>`
+                : html`<slot name="mark" @slotchange=${this._onMarkSlotChange}>${display}</slot>`
+            }</span
+          ></span
+        >
       </div>
     `;
   }

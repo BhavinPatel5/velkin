@@ -1,39 +1,27 @@
-import {
-  resolveColor,
-  resolveTextColorForToken,
-} from "../../internals/utils/color-resolver.js";
-import type {
-  VuTabColor,
-  VuTabStateItem,
-  VuTabNormalizedItem,
-  VuTabSize,
-} from "../tab.types.js";
+import type { VuTabStateItem, VuTabNormalizedItem, VuTabSize } from "../tab.types.js";
+
+/** Allowed `size` values; anything else normalizes to `md`. */
+export const TAB_SIZES: readonly VuTabSize[] = ["sm", "md", "lg"];
 
 /** Min width per size; used to avoid recreating objects in render. */
 export const TAB_SIZE_MIN_WIDTHS: Record<VuTabSize, number> = {
-  xs: 28,
-  sm: 36,
-  md: 44,
-  lg: 52,
-  xl: 60,
+  sm: 32,
+  md: 40,
+  lg: 48,
 };
 
 /** Font size (px) per `size` for 1em icon width estimates when canvas measure is unavailable. */
 const TAB_SIZE_FONT_PX: Record<VuTabSize, number> = {
-  xs: 12,
-  sm: 12,
+  sm: 14,
   md: 14,
-  lg: 14,
-  xl: 16,
+  lg: 18,
 };
 
-/** Total inline padding (px) per `size`; mirrors `--item-pad` horizontal axis. */
+/** Total inline padding (px) per `size`; mirrors `--tab-item-pad` horizontal axis. */
 const TAB_SIZE_INLINE_PAD_PX: Record<VuTabSize, number> = {
-  xs: 16,
   sm: 20,
   md: 28,
-  lg: 34,
-  xl: 40,
+  lg: 32,
 };
 
 /** Gap between icon and label; mirrors `--vu-space-1-5`. */
@@ -50,27 +38,22 @@ export function estimateTabSegmentMinWidth(
   if (iconOnly || !item.label) return sizeMinW;
   const iconWidth = item.icon ? TAB_SIZE_FONT_PX[size] : 0;
   const gap = item.icon ? TAB_ICON_LABEL_GAP_PX : 0;
-  return Math.max(
-    sizeMinW,
-    labelWidth + iconWidth + TAB_SIZE_INLINE_PAD_PX[size] + gap,
-  );
+  return Math.max(sizeMinW, labelWidth + iconWidth + TAB_SIZE_INLINE_PAD_PX[size] + gap);
 }
 
 /** Coerces `states` prop entries into a stable normalized list. */
-export function normalizeTabItems(
-  states: VuTabStateItem[] | undefined,
-): VuTabNormalizedItem[] {
+export function normalizeTabItems(states: VuTabStateItem[] | undefined): VuTabNormalizedItem[] {
   return (states ?? []).map((entry) =>
     typeof entry === "string" ? { value: entry, label: entry } : { ...entry },
   );
 }
 
 /** Index of the selected value; falls back to 0 when missing. */
-export function tabSelectedIndex(
-  items: VuTabNormalizedItem[],
-  value: string,
-): number {
-  return Math.max(0, items.findIndex((item) => item.value === value));
+export function tabSelectedIndex(items: VuTabNormalizedItem[], value: string): number {
+  return Math.max(
+    0,
+    items.findIndex((item) => item.value === value),
+  );
 }
 
 /** Next enabled index walking forward or backward with wrap. */
@@ -88,58 +71,23 @@ export function findNextEnabledTabIndex(
 }
 
 /** First enabled segment index, or -1 when every segment is disabled. */
-export function findFirstEnabledTabIndex(
-  items: VuTabNormalizedItem[],
-): number {
+export function findFirstEnabledTabIndex(items: VuTabNormalizedItem[]): number {
   return items.findIndex((item) => !item.disabled);
 }
 
+/** Segment that owns `tabindex="0"`: the selected one, or the first enabled when that is disabled. */
+export function tabStopIndex(items: VuTabNormalizedItem[], selectedIndex: number): number {
+  if (!items[selectedIndex]?.disabled) return selectedIndex;
+  const first = findFirstEnabledTabIndex(items);
+  return first >= 0 ? first : selectedIndex;
+}
+
 /** Last enabled segment index, or -1 when every segment is disabled. */
-export function findLastEnabledTabIndex(
-  items: VuTabNormalizedItem[],
-): number {
+export function findLastEnabledTabIndex(items: VuTabNormalizedItem[]): number {
   for (let i = items.length - 1; i >= 0; i--) {
     if (!items[i].disabled) return i;
   }
   return -1;
-}
-
-/** Effective color token for the active segment (item override or host `color`). */
-export function tabEffectiveColor(
-  items: VuTabNormalizedItem[],
-  index: number,
-  fallbackColor: VuTabColor,
-): string {
-  const selected = items[index];
-  return (selected?.color ?? fallbackColor) || "primary";
-}
-
-/** Resolves thumb background and active label color for the current selection. */
-export function applyTabEffectiveColor(
-  hostStyle: CSSStyleDeclaration | undefined,
-  token: string,
-): void {
-  if (!hostStyle) return;
-  /* Default thumb fill equals the track (`--vu-color-default` ≡ surface-secondary) — use surface + stroke. */
-  const isNeutral = token === "default";
-  hostStyle.setProperty(
-    "--tab-thumb-bg",
-    isNeutral ? "var(--vu-color-surface)" : resolveColor(token),
-  );
-  hostStyle.setProperty(
-    "--tab-active-fg",
-    isNeutral ? "var(--vu-color-foreground)" : resolveTextColorForToken(token),
-  );
-  hostStyle.setProperty(
-    "--tab-thumb-border",
-    isNeutral
-      ? "var(--vu-border-width) solid var(--vu-color-border)"
-      : "var(--vu-border-width) solid transparent",
-  );
-  hostStyle.setProperty(
-    "--tab-thumb-shadow",
-    isNeutral ? "var(--vu-shadow-surface)" : "none",
-  );
 }
 
 /** True when running under Vitest (jsdom canvas is unreliable). */

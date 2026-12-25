@@ -1,8 +1,13 @@
 import type { PopoverControllerOptions } from "../../internals/controllers/popover-controller.js";
+import { OVERLAY_PRESET_DEFAULTS } from "../../internals/controllers/popover-presets.js";
+import { readMotionDurationMs } from "../../internals/utils/motion.js";
 import { cssVarToPx } from "../../internals/utils/size-resolver.js";
 import type { VuSpeeddial } from "../speeddial.js";
 
-/** PopoverController defaults for the FAB action menu cluster. */
+/**
+ * PopoverController defaults for the FAB action menu cluster. Durations are left to the controller
+ * (theme `--vu-duration-normal` enter / `--vu-duration-exit` exit); the rows stagger on top.
+ */
 export function speeddialPopoverOptions(host: VuSpeeddial): PopoverControllerOptions {
   return {
     getAnchor: () => host.fabAnchorEl,
@@ -11,18 +16,16 @@ export function speeddialPopoverOptions(host: VuSpeeddial): PopoverControllerOpt
     cssVarTop: "--speeddial-menu-top",
     getPlacement: () => host.expand,
     getAlign: () => "center",
-    getGap: () => cssVarToPx(host, "--speeddial-offset", 10),
-    getPadding: () => 8,
+    getGap: () => cssVarToPx(host, "--speeddial-offset", 0),
+    getPadding: () => cssVarToPx(host, "--vu-space-2", 0),
     getMatchAnchorWidth: () => false,
     getMaxWidthToViewport: () => false,
     getMaxWidthMode: () => "cap",
     getFlip: () => false,
-    getPreset: () => "scale",
-    getDuration: () => 200,
-    getCloseDuration: () => 150,
+    getPreset: () => OVERLAY_PRESET_DEFAULTS.menu,
     getAnimateReposition: () => false,
-    getRepositionMs: () => 120,
-    getCloseOnEscape: () => host.closeOnEsc,
+    getRepositionMs: () => readMotionDurationMs(host, "fast"),
+    getCloseOnEscape: () => host.closeOnEscape,
     getCloseOnOutside: () => host.closeOnOutside,
     escapeRequiresFocus: false,
     getRestoreFocusOnClose: () => true,

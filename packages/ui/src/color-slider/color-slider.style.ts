@@ -1,15 +1,27 @@
 import { css } from "lit";
 import { fieldValidationStyles } from "../internals/form/field-validation.style.js";
+import { directionHost } from "../internals/styles/direction.css.js";
+import { valueThumb, valueThumbTokens } from "../internals/styles/value-thumb.css.js";
 
+/**
+ * Horizontal tracks run from the inline-start like every other slider: the track is laid out and
+ * painted left → right (gradient, physical `left` thumb, `clientX − rect.left` pointer maths) and
+ * the whole track is mirrored with `scale: var(--vu-dir) 1` in RTL, so the minimum (hue 0°,
+ * transparent, 0%) sits at the right edge. Pointer and arrow-key maths flip to match in
+ * color-slider.ts. Vertical tracks run bottom → top in both directions.
+ * Thumb paint is the shared `valueThumb` (same size, ring, elevation and focus as vu-color-area).
+ */
 export const colorSliderStyles = css`
   ${fieldValidationStyles}
+  ${directionHost}
+  ${valueThumbTokens}
 
   :host {
     display: inline-flex;
     flex-direction: column;
     align-items: stretch;
     box-sizing: border-box;
-    inline-size: var(--color-slider-length, 16rem);
+    inline-size: var(--color-slider-length, calc(var(--vu-space-8) * 8));
     color: var(--vu-color-foreground);
     font-family: var(--vu-font-sans);
     user-select: none;
@@ -21,12 +33,19 @@ export const colorSliderStyles = css`
     --color-slider-base: hsl(0 100% 50%);
     --color-slider-track-solid: hsl(0 100% 50%);
 
-    --color-slider-radius: var(--vu-radius-full, 999px);
+    --color-slider-radius: var(--vu-radius-full);
+    /* Same thumb as a default (md) vu-slider: 24px white-ringed knob on a 12px gradient rail. */
+    --color-slider-track-thickness: var(--color-slider-thickness, var(--vu-space-3));
+    --color-slider-thumb-size: var(--vu-space-6);
+    --color-slider-check: var(--vu-space-2-5);
 
-    --color-slider-thumb-size: max(
-      var(--vu-space-6),
-      calc(var(--color-slider-thickness, 0.875rem) + 0.5rem)
-    );
+    --value-thumb-size: var(--color-slider-thumb-size);
+    --value-thumb-bg: var(--color-slider-thumb-color, transparent);
+    --value-thumb-ring-color: var(--vu-white);
+    --value-thumb-ring-width: var(--vu-border-width-emphasis);
+    --value-thumb-shadow:
+      0 0 0 var(--vu-border-width) color-mix(in oklab, var(--vu-black) 40%, transparent),
+      var(--vu-shadow-raised);
   }
 
   .color-slider-field {
@@ -44,18 +63,17 @@ export const colorSliderStyles = css`
   }
 
   :host([orientation="vertical"]) {
-    inline-size: var(--color-slider-thickness, 0.875rem);
+    inline-size: var(--color-slider-track-thickness);
     block-size: var(--color-slider-length, 16rem);
   }
 
+  /* Interaction is blocked in JS (pointer + keys); the host keeps a disabled cursor. */
   :host([disabled]) {
-    pointer-events: none;
     opacity: var(--vu-opacity-disabled-control);
-    cursor: not-allowed;
   }
-  /* Parent picker already dims — avoid stacking with relayed disabled. */
-  :host([disabled]):host-context(vu-color-picker[disabled]) {
-    opacity: 1;
+
+  :host([disabled]) [part="track"] {
+    cursor: var(--vu-cursor-disabled);
   }
 
   :host([readonly]) [part="track"] {
@@ -66,18 +84,34 @@ export const colorSliderStyles = css`
     position: relative;
     inline-size: 100%;
     block-size: 100%;
-    min-block-size: var(--color-slider-thickness, 0.875rem);
+    min-block-size: var(--color-slider-track-thickness);
     border-radius: var(--color-slider-radius);
-    box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 12%, transparent);
+    box-shadow: inset 0 0 0 var(--vu-border-width)
+      color-mix(in oklab, currentColor 12%, transparent);
     cursor: pointer;
     overflow: visible;
     flex: 1 1 auto;
   }
 
+  /* WCAG 2.5.8: the press target is at least 24px across the thin track (and covers the thumb). */
+  [part="track"]::before {
+    content: "";
+    position: absolute;
+    inset: 50% auto auto 50%;
+    inline-size: 100%;
+    block-size: max(100%, var(--vu-target-min));
+    translate: -50% -50%;
+  }
+
+  :host([orientation="vertical"]) [part="track"]::before {
+    inline-size: max(100%, var(--vu-target-min));
+    block-size: 100%;
+  }
+
   :host([orientation="vertical"]) [part="track"] {
     inline-size: 100%;
     block-size: 100%;
-    min-inline-size: var(--color-slider-thickness, 0.875rem);
+    min-inline-size: var(--color-slider-track-thickness);
     min-block-size: 0;
   }
 
@@ -86,7 +120,7 @@ export const colorSliderStyles = css`
   }
 
   :host([channel="alpha"]) [part="track"] {
-    background-color: var(--vu-color-surface, white);
+    background-color: var(--vu-color-surface);
     background-image:
       linear-gradient(
         var(--color-slider-alpha-direction, to right),
@@ -107,8 +141,14 @@ export const colorSliderStyles = css`
         transparent 75%,
         color-mix(in oklab, currentColor 14%, transparent) 75%
       );
-    background-size: 100% 100%, 10px 10px, 10px 10px;
-    background-position: 0 0, 0 0, 5px 5px;
+    background-size:
+      100% 100%,
+      var(--color-slider-check) var(--color-slider-check),
+      var(--color-slider-check) var(--color-slider-check);
+    background-position:
+      0 0,
+      0 0,
+      calc(var(--color-slider-check) / 2) calc(var(--color-slider-check) / 2);
   }
   :host([channel="alpha"][orientation="horizontal"]) {
     --color-slider-alpha-direction: to right;
@@ -117,29 +157,31 @@ export const colorSliderStyles = css`
     --color-slider-alpha-direction: to top;
   }
 
+  ${valueThumb({
+    thumb: '[part="thumb"]',
+    focus: ':host(:focus-visible) [part="thumb"]',
+    hover: ':host(:not([disabled]):not([readonly])) [part="track"]:hover [part="thumb"]',
+    active: ':host(:not([disabled]):not([readonly])) [part="track"]:active [part="thumb"]',
+  })}
+
   [part="thumb"] {
     position: absolute;
-    inline-size: var(--color-slider-thumb-size);
-    block-size: var(--color-slider-thumb-size);
-    border-radius: 9999px;
-    background: var(--color-slider-thumb-color, transparent);
-    box-shadow:
-      0 0 0 2px #fff,
-      0 0 0 3px rgba(0, 0, 0, 0.4),
-      0 1px 2px rgba(0, 0, 0, 0.3);
-    transform: translate(-50%, -50%);
+    translate: -50% -50%;
     pointer-events: none;
-    transition:
-      box-shadow var(--vu-duration-fast) var(--vu-ease-out-cubic),
-      background var(--vu-duration-fast) var(--vu-ease-out-cubic);
   }
+  /* Mirrors gradient, checkerboard and thumb position together; the round thumb is symmetric. */
+  :host([orientation="horizontal"]) [part="track"] {
+    scale: var(--vu-dir) 1;
+  }
+
+  /* Physical on purpose: positions are measured left → right inside the (mirrored) track. */
   :host([orientation="horizontal"]) [part="thumb"] {
-    inset-block-start: 50%;
-    inset-inline-start: calc(var(--color-slider-position) * 1%);
+    top: 50%;
+    left: calc(var(--color-slider-position) * 1%);
   }
   :host([orientation="vertical"]) [part="thumb"] {
-    inset-inline-start: 50%;
-    inset-block-start: calc((100 - var(--color-slider-position)) * 1%);
+    left: 50%;
+    top: calc((100 - var(--color-slider-position)) * 1%);
   }
 
   :host(:focus) {
@@ -148,13 +190,6 @@ export const colorSliderStyles = css`
 
   :host(:focus-visible) [part="track"] {
     box-shadow: none;
-  }
-
-  :host(:focus-visible) [part="thumb"] {
-    box-shadow:
-      0 0 0 2px #fff,
-      0 0 0 4px var(--vu-color-focus, var(--vu-color-accent)),
-      0 1px 2px rgba(0, 0, 0, 0.3);
   }
 
   [part="live"] {
@@ -170,20 +205,12 @@ export const colorSliderStyles = css`
     white-space: nowrap;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    [part="thumb"] {
-      transition: none;
-    }
-  }
-
   @media (prefers-contrast: more) {
+    :host {
+      --value-thumb-shadow: 0 0 0 var(--vu-border-width-emphasis) var(--vu-color-foreground);
+    }
     [part="track"] {
       box-shadow: inset 0 0 0 var(--vu-border-width-emphasis) currentColor;
-    }
-    [part="thumb"] {
-      box-shadow:
-        0 0 0 2px #fff,
-        0 0 0 calc(var(--vu-border-width-emphasis) * 3) currentColor;
     }
   }
 
@@ -205,16 +232,9 @@ export const colorSliderStyles = css`
 
     [part="thumb"] {
       forced-color-adjust: none;
-      background: Highlight;
-      box-shadow:
-        0 0 0 2px Canvas,
-        0 0 0 3px CanvasText;
-    }
-
-    :host(:focus-visible) [part="thumb"] {
-      box-shadow:
-        0 0 0 2px Canvas,
-        0 0 0 4px CanvasText;
+      background-color: Highlight;
+      border-color: Canvas;
+      outline: var(--vu-border-width) solid CanvasText;
     }
   }
 `;

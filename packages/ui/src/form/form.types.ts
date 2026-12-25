@@ -29,6 +29,8 @@ export type VuFormSubmitDetail = {
   values: VuFormValues;
   formData: FormData;
   success: boolean;
+  /** Button that triggered the submit (its `name`/`value` is in `formData`), or `null`. */
+  submitter: HTMLElement | null;
 };
 
 /** Fallback `formdata` detail when `FormDataEvent` is unavailable. */

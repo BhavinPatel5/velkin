@@ -1,6 +1,6 @@
 import { LitElement, type PropertyValues } from "lit";
 import { property } from "lit/decorators.js";
-import { closestVuFormElement } from "./vu-form-owner.js";
+import { closestVuFormElement, formById } from "./vu-form-owner.js";
 import { unshadowFormControlFields } from "./unshadow-fields.js";
 import { reflectString } from "../utils/reflect-string.js";
 
@@ -18,6 +18,7 @@ export abstract class FormControlBase extends LitElement {
   /** Native form attributes shared by all form-associated controls. */
   @property(reflectString) name = "";
   @property(reflectString) defaultValue = "";
+  /** External `<form>` id; mapped onto the native `form` attribute (which wins when the consumer sets it). */
   @property(reflectString) formId: string | null = null;
   @property({ type: Boolean, reflect: true }) disabled = false;
   @property({ type: Boolean, reflect: true }) readonly = false;
@@ -45,6 +46,9 @@ export abstract class FormControlBase extends LitElement {
 
     /* One call here fixes Lit class-field shadowing for every subclass (see unshadow-fields.ts). */
     unshadowFormControlFields(this);
+
+    /* External `<label for="hostId">` clicks land on the host itself. */
+    this.addEventListener("click", this._onHostClick);
   }
 
   protected override willUpdate(_changed: PropertyValues): void {
@@ -59,6 +63,11 @@ export abstract class FormControlBase extends LitElement {
   // ---- Native form APIs (pass-through)
   get form() {
     if (this.internals.form) return this.internals.form;
+    const formAttr = this.getAttribute("form")?.trim();
+    if (formAttr) {
+      const byId = formById(this, formAttr);
+      if (byId) return byId;
+    }
     const light = this.closest("form") as HTMLFormElement | null;
     if (light) return light;
     return closestVuFormElement(this);
@@ -86,10 +95,78 @@ export abstract class FormControlBase extends LitElement {
     this.syncValidity();
   }
 
+  /**
+   * Ancestor `<fieldset disabled>` state. Kept separate from the consumer's own
+   * `disabled` so re-enabling the fieldset re-enables the control (a reflected
+   * `disabled` attribute would otherwise make the browser consider the element
+   * disabled on its own and never call back with `false`).
+   */
+  private _fieldsetDisabled = false;
+  private _suppressDisabledAttrSync = false;
+
   formDisabledCallback(disabled: boolean) {
-    this.disabled = disabled;
+    if (disabled) {
+      if (!this.disabled) {
+        this._fieldsetDisabled = true;
+        this.disabled = true;
+      }
+    } else if (this._fieldsetDisabled) {
+      this._fieldsetDisabled = false;
+      this.disabled = false;
+    }
     this.onFormDisabled(disabled);
+    this.syncFormValue();
     this.syncValidity();
+  }
+
+  /** True while the host `form` attribute mirrors `formId` (not set by the consumer). */
+  private _ownsFormAttr = false;
+
+  /** `formId` → native `form` attribute, so the browser associates the control with that form. */
+  private _syncFormIdAttribute(): void {
+    const id = (this.formId ?? "").trim();
+    if (id) {
+      if (this._ownsFormAttr || !this.hasAttribute("form")) {
+        if (this.getAttribute("form") !== id) this.setAttribute("form", id);
+        this._ownsFormAttr = true;
+      }
+    } else if (this._ownsFormAttr) {
+      this._ownsFormAttr = false;
+      this.removeAttribute("form");
+    }
+  }
+
+  protected override update(changed: PropertyValues): void {
+    if (changed.has("formId")) this._syncFormIdAttribute();
+    // Lit reflects attributes inside `update()`; those echoes are not consumer intent.
+    this._suppressDisabledAttrSync = true;
+    try {
+      super.update(changed);
+    } finally {
+      this._suppressDisabledAttrSync = false;
+    }
+    // `disabled` reflects; when it only mirrors the fieldset, drop the attribute so the
+    // element's own disabled state stays "inherited" and the browser keeps tracking it.
+    if (this._fieldsetDisabled && this.hasAttribute("disabled")) {
+      this._suppressDisabledAttrSync = true;
+      try {
+        this.removeAttribute("disabled");
+      } finally {
+        this._suppressDisabledAttrSync = false;
+      }
+    }
+  }
+
+  override attributeChangedCallback(name: string, old: string | null, value: string | null): void {
+    if (name === "disabled" && this._suppressDisabledAttrSync) {
+      // Own reflection / fieldset bookkeeping: let Lit see reflection (it ignores it),
+      // but never let our own removal flip the property back to false.
+      if (value === null && this._fieldsetDisabled) return;
+    } else if (name === "disabled") {
+      // Consumer explicitly set/removed `disabled`: it now owns the state.
+      this._fieldsetDisabled = false;
+    }
+    super.attributeChangedCallback(name, old, value);
   }
 
   formStateRestoreCallback(formState: FormState) {
@@ -152,9 +229,56 @@ export abstract class FormControlBase extends LitElement {
     return "";
   }
 
+  /** Value a form reset goes back to: `defaultValue`, else the first value. */
+  protected get formResetValue(): string {
+    return this.defaultValue.trim() || this._formResetValue;
+  }
+
   /** Optional: reset component to default */
   protected onFormReset() {
-    this.setValueFromFormState(this.defaultValue.trim() || this._formResetValue);
+    this.setValueFromFormState(this.formResetValue);
+  }
+
+  /**
+   * Hook: the host itself was clicked — an external `<label for="hostId">` (the browser
+   * forwards the label click to the form-associated host) or the bare host box. Default
+   * focuses the inner control; toggles override it to activate the control like a native
+   * labelled input.
+   */
+  protected onLabelActivation(_event: MouseEvent): void {
+    this.focus();
+  }
+
+  private _onHostClick = (event: MouseEvent): void => {
+    /* Clicks from shadow content or slotted children have a deeper origin; only react
+       to clicks dispatched on the host (label activation). */
+    if (event.defaultPrevented || this.disabled) return;
+    if (event.composedPath()[0] !== this) return;
+    this.onLabelActivation(event);
+  };
+
+  /**
+   * Text of external `<label for="hostId">` / wrapping `<label>` elements. Their name
+   * targets the host, not the shadow control, so subclasses use it as an inner
+   * `aria-label` fallback.
+   */
+  protected externalLabelText(): string {
+    /* A label can only target the host via `for=id` or by wrapping it; skip the
+       (document-wide) `labels` lookup otherwise — this runs on every render. */
+    if (!this.id && (typeof this.closest !== "function" || !this.closest("label"))) return "";
+    let labels: NodeList | null;
+    try {
+      labels = this.internals.labels;
+    } catch {
+      return "";
+    }
+    if (!labels || labels.length === 0) return "";
+    const parts: string[] = [];
+    for (const label of Array.from(labels)) {
+      const text = (label.textContent ?? "").replace(/\s+/g, " ").trim();
+      if (text) parts.push(text);
+    }
+    return parts.join(" ");
   }
 
   /** Optional: react to fieldset disabled */
@@ -191,12 +315,13 @@ export abstract class FormControlBase extends LitElement {
     this.internals.setFormValue(v);
   }
 
-  /** Anchor must be a shadow descendant; passing the host throws in Chromium. */
+  /** Anchor must be a shadow-including descendant (a slotted member's inner input counts), never the host. */
   private _validityAnchor(): HTMLElement | undefined {
     const anchor = this.getValidityAnchor();
     if (!anchor || anchor === this) return undefined;
-    if (this.shadowRoot?.contains(anchor) || this.contains(anchor)) return anchor;
-    return undefined;
+    let node: Node | null = anchor;
+    while (node && node !== this) node = node.parentNode ?? (node as ShadowRoot).host ?? null;
+    return node ? anchor : undefined;
   }
 
   private _setValidity(flags: ValidityStateFlags, message?: string): void {
@@ -210,17 +335,25 @@ export abstract class FormControlBase extends LitElement {
     }
   }
 
+  /** Message from `setCustomValidity`; persists across recomputes like the native API. */
+  private _customValidityMessage = "";
+
   protected syncValidity() {
     if (this.disabled) {
       this._setValidity({});
       return;
     }
 
-    if (this.required && this.isEmpty()) {
+    if (this._customValidityMessage) {
       this._setValidity(
-        { valueMissing: true },
-        this.requiredMessage || "This field is required.",
+        { customError: true, valueMissing: this.required && this.isEmpty() },
+        this._customValidityMessage,
       );
+      return;
+    }
+
+    if (this.required && this.isEmpty()) {
+      this._setValidity({ valueMissing: true }, this.requiredMessage || "This field is required.");
       return;
     }
 
@@ -251,11 +384,21 @@ export abstract class FormControlBase extends LitElement {
     this.dispatchEvent(ev);
   }
 
-  /** Snapshot for `formResetCallback`; call from `connectedCallback` (or constructor), not `firstUpdated`. */
-  protected captureDefaultValue(initial: string): void {
+  /** Set by the first `captureDefaultValue`; later connects (re-parenting) keep that snapshot. */
+  private _defaultCaptured = false;
+
+  /**
+   * Snapshot for `formResetCallback`; call from `connectedCallback` (or constructor), not
+   * `firstUpdated`. Only the first call counts: a reconnect after the user edited the
+   * value must not promote the edit to the reset default. Pass `secret` for a value that must
+   * not reach the markup: `defaultValue` reflects, so it is left alone (see `formResetValue`).
+   */
+  protected captureDefaultValue(initial: string, secret = false): void {
+    if (this._defaultCaptured) return;
+    this._defaultCaptured = true;
     const next = initial ?? "";
     this._formResetValue = next;
-    if (!this.defaultValue.trim()) {
+    if (!secret && !this.defaultValue.trim()) {
       this._pendingDefaultValue = next;
     }
   }
@@ -295,12 +438,18 @@ export abstract class FormControlBase extends LitElement {
   }
 
   // ---- focus/blur/click/showPicker
+  /* Controls without an inner native element (colour area / slider: the host is the focusable,
+     `tabindex="0"` with its own role) focus the host itself; otherwise `el.focus()` was a no-op. */
   override focus(options?: FocusOptions) {
-    this.nativeControl?.focus?.(options);
+    const native = this.nativeControl;
+    if (native) native.focus?.(options);
+    else super.focus(options);
   }
 
   override blur() {
-    this.nativeControl?.blur?.();
+    const native = this.nativeControl;
+    if (native) native.blur?.();
+    else super.blur();
   }
 
   override click() {
@@ -436,13 +585,7 @@ export abstract class FormControlBase extends LitElement {
 
   // ---- native-ish validity API
   setCustomValidity(message: string) {
-    if (this.disabled) return;
-
-    if (message) {
-      this._setValidity({ customError: true }, message);
-    } else {
-      this._setValidity({});
-      this.syncValidity();
-    }
+    this._customValidityMessage = message == null ? "" : String(message);
+    this.syncValidity();
   }
 }

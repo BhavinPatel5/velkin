@@ -1,5 +1,10 @@
-import type { PopoverPreset, PopoverPresetConfig, PopoverSide } from "./popover-controller.js";
-import { MOTION_SPRING } from "../utils/motion.js";
+import type {
+  PopoverAlign,
+  PopoverPreset,
+  PopoverPresetConfig,
+  PopoverSide,
+} from "./popover-controller.js";
+import { MOTION_SPRING, type MotionEasingRole } from "../utils/motion.js";
 
 /** Shared easing curves for overlay motion. */
 const EASE = {
@@ -11,10 +16,21 @@ const EASE = {
   smoothOut: "cubic-bezier(0.16, 1, 0.3, 1)",
   expoOut: "cubic-bezier(0.23, 1, 0.32, 1)",
   sharpIn: "cubic-bezier(0.55, 0.055, 0.675, 0.19)",
+  /** Fallback of `--vu-ease-out-fluid` (theme enter). */
+  themeEnter: "cubic-bezier(0.32, 0.72, 0, 1)",
+  /** Fallback of `--vu-ease-in-out-cubic` (theme exit). */
+  themeExit: "cubic-bezier(0.645, 0.045, 0.355, 1)",
+  /** Fallback of `--vu-ease-in-cubic` (theme leave: off-screen exits). */
+  themeLeave: "cubic-bezier(0.55, 0.055, 0.675, 0.19)",
   springSoft: MOTION_SPRING.soft,
   springPop: MOTION_SPRING.pop,
   springExit: MOTION_SPRING.exit,
 } as const;
+
+/** Neutral presets: theme enter + exit easing at play time. */
+const THEME_EASING = { open: "enter", close: "exit" } as const;
+/** Springy-enter presets (rule 71): bespoke spring in, theme cubic out. */
+const CUBIC_EXIT = { close: "exit" } as const;
 
 /** Preset-native durations before theme scaling. */
 const DUR = {
@@ -26,9 +42,15 @@ const DUR = {
   sheet: { enter: 280, exit: 200 },
 } as const;
 
-type PresetDef = {
+/** One registry entry: defaults, keyframe builder and optional theme easing roles. */
+export type PopoverPresetDef = {
   name: PopoverPreset;
   defaults: Required<PopoverPresetConfig>;
+  /**
+   * Phases whose easing reads the theme (`--vu-ease-*`) at play time instead of
+   * `defaults.easingOpen` / `easingClose` (which stay as the token fallbacks).
+   */
+  themeEasing?: { open?: MotionEasingRole; close?: MotionEasingRole };
   getKeyframes: (args: {
     side: PopoverSide;
     phase: "open" | "close";
@@ -37,12 +59,86 @@ type PresetDef = {
   }) => Keyframe[];
 };
 
+type PresetDef = PopoverPresetDef;
+
+/**
+ * Default preset per overlay role (rule 71 hybrid matrix). Hosts pick the role, not a preset name:
+ * - `menu`: dropdown, context-menu, combobox listbox, date-picker and colour-picker panels,
+ *   popover, speeddial (springy scale enter from the aligned corner, cubic exit);
+ * - `chromeMenu`: navbar, menubar and adaptive-bar flyouts (scale from the trigger);
+ * - `tooltip`: fade;
+ * - `sheet`: drawers and mobile sheets (full-travel edge slide, no bounce).
+ */
+export const OVERLAY_PRESET_DEFAULTS = {
+  menu: "scale",
+  chromeMenu: "chromeMenu",
+  tooltip: "fade",
+  sheet: "sheet",
+} as const satisfies Record<string, PopoverPreset>;
+
+/** Overlay roles with a library default preset. */
+export type OverlayPresetRole = keyof typeof OVERLAY_PRESET_DEFAULTS;
+
 /** Side-aware offset for enter/exit along the placement axis. */
 export function popoverVec(side: PopoverSide, px: number): { x: number; y: number } {
   if (side === "top") return { x: 0, y: px };
   if (side === "bottom") return { x: 0, y: -px };
   if (side === "left") return { x: px, y: 0 };
   return { x: -px, y: 0 };
+}
+
+/** Inputs for {@link computePopoverOrigin}. */
+export type PopoverOriginArgs = {
+  /** Final side after flip. */
+  side: PopoverSide;
+  /** Final physical align after flip and RTL mirroring (`start` = left / top edge). */
+  align: PopoverAlign;
+  /** Preset origin mode. */
+  mode: PopoverPresetConfig["origin"];
+  /**
+   * Anchor point along the cross axis as a % of the surface size (0 = left/top edge).
+   * Used by `anchor` / `auto` so a clamped surface still grows out of its trigger.
+   */
+  anchorCrossPct?: number;
+};
+
+function alignPct(align: PopoverAlign): number {
+  if (align === "start") return 0;
+  if (align === "end") return 100;
+  return 50;
+}
+
+function roundPct(n: number): string {
+  const clamped = Math.min(100, Math.max(0, n));
+  return `${Math.round(clamped * 10) / 10}%`;
+}
+
+/**
+ * `transform-origin` for a popover surface: the edge facing the anchor on the main axis, and the
+ * aligned corner on the cross axis (a start-aligned bottom menu grows from its top-start corner).
+ * - `center`: `50% 50%`.
+ * - `corner`: aligned corner (`start` / `center` / `end`).
+ * - `anchor` / `auto`: the anchor's aligned point projected onto the surface edge (falls back to
+ *   the aligned corner without `anchorCrossPct`).
+ */
+export function computePopoverOrigin(args: PopoverOriginArgs): string {
+  const { side, align, mode } = args;
+  if (mode === "center") return "50% 50%";
+  const useAnchor =
+    (mode === "anchor" || mode === "auto" || mode === undefined) &&
+    typeof args.anchorCrossPct === "number" &&
+    Number.isFinite(args.anchorCrossPct);
+  const cross = roundPct(useAnchor ? (args.anchorCrossPct as number) : alignPct(align));
+  if (side === "top") return `${cross} 100%`;
+  if (side === "bottom") return `${cross} 0%`;
+  if (side === "left") return `100% ${cross}`;
+  return `0% ${cross}`;
+}
+
+/** Full-travel translate (100% of the surface) from the anchor side, for edge sheets. */
+function sheetTranslate(side: PopoverSide): string {
+  const v = popoverVec(side, 100);
+  return `translate3d(${v.x}%, ${v.y}%, 0)`;
 }
 
 type KfOpts = { filter?: string; offset?: number };
@@ -144,11 +240,12 @@ export const POPOVER_PRESET_REGISTRY: Record<PopoverPreset, PresetDef> = {
       rotateDeg: 8,
       tiltDeg: 6,
       origin: "center",
-      easingOpen: EASE.smoothOut,
-      easingClose: EASE.materialExit,
+      easingOpen: EASE.themeEnter,
+      easingClose: EASE.themeExit,
       enterDuration: DUR.standard.enter,
       exitDuration: DUR.standard.exit,
     },
+    themeEasing: THEME_EASING,
     getKeyframes: ({ phase, cfg }) =>
       phase === "open"
         ? [popoverKf(0, `scale(${cfg.enterScale})`), popoverKf(1, "scale(1)")]
@@ -169,11 +266,60 @@ export const POPOVER_PRESET_REGISTRY: Record<PopoverPreset, PresetDef> = {
       tiltDeg: 6,
       origin: "corner",
       easingOpen: EASE.springSoft,
-      easingClose: EASE.springExit,
+      easingClose: EASE.themeExit,
       enterDuration: DUR.menu.enter,
       exitDuration: DUR.menu.exit,
     },
+    themeEasing: CUBIC_EXIT,
     getKeyframes: ({ phase, cfg }) => scaleKeyframes(phase, cfg),
+  },
+
+  chromeMenu: {
+    name: "chromeMenu",
+    defaults: {
+      enterPx: 0,
+      exitPx: 0,
+      enterScale: 0.95,
+      exitScale: 0.97,
+      blurInPx: 0,
+      blurOutPx: 0,
+      perspectivePx: 900,
+      rotateDeg: 8,
+      tiltDeg: 6,
+      origin: "anchor",
+      easingOpen: EASE.springSoft,
+      easingClose: EASE.themeExit,
+      enterDuration: DUR.menu.enter,
+      exitDuration: DUR.menu.exit,
+    },
+    themeEasing: CUBIC_EXIT,
+    getKeyframes: ({ phase, cfg }) => scaleKeyframes(phase, cfg),
+  },
+
+  sheet: {
+    name: "sheet",
+    defaults: {
+      enterPx: 0,
+      exitPx: 0,
+      enterScale: 1,
+      exitScale: 1,
+      blurInPx: 0,
+      blurOutPx: 0,
+      perspectivePx: 900,
+      rotateDeg: 8,
+      tiltDeg: 6,
+      origin: "auto",
+      easingOpen: EASE.themeEnter,
+      easingClose: EASE.themeLeave,
+      enterDuration: DUR.sheet.enter,
+      exitDuration: DUR.sheet.exit,
+    },
+    themeEasing: { open: "enter", close: "leave" },
+    // Full travel, opaque: the panel slides in from (and out past) its docked edge.
+    getKeyframes: ({ phase, side }) =>
+      phase === "open"
+        ? [popoverKf(1, sheetTranslate(side)), popoverKf(1, "translate3d(0, 0, 0)")]
+        : [popoverKf(1, "translate3d(0, 0, 0)"), popoverKf(1, sheetTranslate(side))],
   },
 
   slide: {
@@ -189,11 +335,12 @@ export const POPOVER_PRESET_REGISTRY: Record<PopoverPreset, PresetDef> = {
       rotateDeg: 8,
       tiltDeg: 6,
       origin: "auto",
-      easingOpen: EASE.expoOut,
-      easingClose: EASE.sharpIn,
+      easingOpen: EASE.themeEnter,
+      easingClose: EASE.themeExit,
       enterDuration: DUR.relaxed.enter,
       exitDuration: DUR.relaxed.exit,
     },
+    themeEasing: THEME_EASING,
     getKeyframes: ({ phase, side, cfg }) => slideKeyframes(phase, side, cfg),
   },
 
@@ -322,11 +469,12 @@ export const POPOVER_PRESET_REGISTRY: Record<PopoverPreset, PresetDef> = {
       rotateDeg: 8,
       tiltDeg: 6,
       origin: "center",
-      easingOpen: EASE.smoothOut,
-      easingClose: EASE.materialExit,
+      easingOpen: EASE.themeEnter,
+      easingClose: EASE.themeExit,
       enterDuration: DUR.relaxed.enter,
       exitDuration: DUR.relaxed.exit,
     },
+    themeEasing: THEME_EASING,
     getKeyframes: ({ phase, side, cfg }) => {
       const enter = popoverVec(side, cfg.enterPx);
       const exit = popoverVec(side, cfg.exitPx);
@@ -359,11 +507,12 @@ export const POPOVER_PRESET_REGISTRY: Record<PopoverPreset, PresetDef> = {
       rotateDeg: 8,
       tiltDeg: 6,
       origin: "center",
-      easingOpen: EASE.smoothOut,
-      easingClose: EASE.materialExit,
+      easingOpen: EASE.themeEnter,
+      easingClose: EASE.themeExit,
       enterDuration: DUR.standard.enter,
       exitDuration: DUR.standard.exit,
     },
+    themeEasing: THEME_EASING,
     getKeyframes: ({ phase, side, cfg }) => {
       const enter = popoverVec(side, cfg.enterPx);
       const exit = popoverVec(side, cfg.exitPx);
@@ -396,11 +545,12 @@ export const POPOVER_PRESET_REGISTRY: Record<PopoverPreset, PresetDef> = {
       rotateDeg: 8,
       tiltDeg: 6,
       origin: "corner",
-      easingOpen: EASE.materialEnter,
-      easingClose: EASE.materialExit,
+      easingOpen: EASE.themeEnter,
+      easingClose: EASE.themeExit,
       enterDuration: DUR.snappy.enter,
       exitDuration: DUR.snappy.exit,
     },
+    themeEasing: THEME_EASING,
     getKeyframes: ({ phase, side, cfg }) => {
       const enter = popoverVec(side, cfg.enterPx);
       const exit = popoverVec(side, cfg.exitPx);
@@ -429,11 +579,12 @@ export const POPOVER_PRESET_REGISTRY: Record<PopoverPreset, PresetDef> = {
       rotateDeg: 8,
       tiltDeg: 6,
       origin: "center",
-      easingOpen: EASE.smoothOut,
-      easingClose: EASE.materialExit,
+      easingOpen: EASE.themeEnter,
+      easingClose: EASE.themeExit,
       enterDuration: DUR.standard.enter,
       exitDuration: DUR.standard.exit,
     },
+    themeEasing: THEME_EASING,
     getKeyframes: ({ phase, cfg }) =>
       phase === "open"
         ? [
@@ -461,11 +612,12 @@ export const POPOVER_PRESET_REGISTRY: Record<PopoverPreset, PresetDef> = {
       rotateDeg: 8,
       tiltDeg: 6,
       origin: "center",
-      easingOpen: EASE.smoothOut,
-      easingClose: EASE.materialExit,
+      easingOpen: EASE.themeEnter,
+      easingClose: EASE.themeExit,
       enterDuration: DUR.relaxed.enter,
       exitDuration: DUR.relaxed.exit,
     },
+    themeEasing: THEME_EASING,
     getKeyframes: ({ phase, side, cfg }) => {
       const enter = popoverVec(side, cfg.enterPx);
       const exit = popoverVec(side, cfg.exitPx);
@@ -850,11 +1002,12 @@ export const POPOVER_PRESET_REGISTRY: Record<PopoverPreset, PresetDef> = {
       rotateDeg: 8,
       tiltDeg: 6,
       origin: "center",
-      easingOpen: EASE.materialEmphasized,
-      easingClose: EASE.materialExit,
+      easingOpen: EASE.themeEnter,
+      easingClose: EASE.themeExit,
       enterDuration: DUR.glide.enter,
       exitDuration: DUR.glide.exit,
     },
+    themeEasing: THEME_EASING,
     getKeyframes: ({ phase, side, cfg }) => slideKeyframes(phase, side, cfg),
   },
 
@@ -892,11 +1045,12 @@ export const POPOVER_PRESET_REGISTRY: Record<PopoverPreset, PresetDef> = {
       rotateDeg: 8,
       tiltDeg: 6,
       origin: "center",
-      easingOpen: EASE.materialEmphasized,
-      easingClose: EASE.sharpIn,
+      easingOpen: EASE.themeEnter,
+      easingClose: EASE.themeExit,
       enterDuration: DUR.relaxed.enter,
       exitDuration: DUR.standard.exit,
     },
+    themeEasing: THEME_EASING,
     getKeyframes: ({ phase, side, cfg }) => slideKeyframes(phase, side, cfg),
   },
 

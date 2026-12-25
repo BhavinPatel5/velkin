@@ -33,6 +33,7 @@ export function clearSelection(host: ComboboxSelectionHost): void {
   host.selectedItems = [];
   host.query = "";
   host.emitQueryChanged();
+  if (host.open) void host.dropdownPopover.closePopover("api");
   host.open = false;
 
   emitComboboxChange(host, {
@@ -53,12 +54,17 @@ export function selectOption(host: ComboboxSelectionHost, option: VuComboboxOpti
     const alreadySelected =
       host.selectedItems.length > 0 && keyOf(host.selectedItems[0]!) === keyOf(option);
     if (alreadySelected) {
-      host.selectedItems = [];
-      host.value = "";
-    } else {
-      host.selectedItems = [option];
-      host.value = String(getOptionValue(option)) as VuComboboxValue;
+      // Re-choosing the current option confirms it (native <select> behaviour); only the
+      // clear control / `clearSelection()` deselects. No `vu-change` for an unchanged value.
+      if (host.query !== "") {
+        host.query = "";
+        host.emitQueryChanged();
+      }
+      host.dropdownPopover.closePopover("api");
+      return;
     }
+    host.selectedItems = [option];
+    host.value = String(getOptionValue(option)) as VuComboboxValue;
     host.validateInput();
     emitComboboxChange(host, {
       value: host.value,

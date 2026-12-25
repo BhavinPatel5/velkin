@@ -1,44 +1,64 @@
 import { css } from "lit";
+import { chromeItem, chromeItemTokens } from "../internals/styles/chrome-item.css.js";
 
 export const breadcrumbItemStyles = css`
+  ${chromeItemTokens}
+
   :host {
     display: inline-flex;
     align-items: center;
-    gap: var(--breadcrumb-item-gap, calc(var(--vu-spacing) * 1.5));
+    gap: var(--breadcrumb-item-gap, var(--vu-space-1-5));
     font-family: var(--vu-font-sans);
     font-size: var(--breadcrumb-font-size, var(--vu-font-size-sm));
     line-height: var(--vu-line-height-snug);
     color: var(--vu-color-foreground);
     min-inline-size: 0;
 
-    --breadcrumb-link-gap: calc(var(--vu-spacing) * 1.25);
+    --breadcrumb-link-gap: var(--vu-space-1-25);
+    /* Inactive links / separators: opacity tokens (subtle 0.75, muted 0.45). */
+    --breadcrumb-link-opacity: var(--vu-opacity-subtle);
+    --breadcrumb-separator-opacity: var(--vu-opacity-muted);
+  }
+
+  /* Links are compact chrome items: a 24px target (WCAG 2.5.8 without the spacing exception),
+     family hover / press tints, outer focus ring, control radius. */
+  :host,
+  :host([size]) {
+    --chrome-item-block-size: var(--vu-target-min);
+    --chrome-item-px: var(--vu-space-1-25);
+    --chrome-item-gap: var(--breadcrumb-link-gap);
   }
 
   :host([size="sm"]) {
     --breadcrumb-font-size: var(--vu-font-size-xs);
-    --breadcrumb-item-gap: var(--vu-spacing);
-    --breadcrumb-link-gap: var(--vu-spacing);
+    --breadcrumb-item-gap: var(--vu-space-1);
+    --breadcrumb-link-gap: var(--vu-space-1);
+    --chrome-item-px: var(--vu-space-1);
   }
   :host([size="md"]) {
     --breadcrumb-font-size: var(--vu-font-size-sm);
   }
   :host([size="lg"]) {
     --breadcrumb-font-size: var(--vu-font-size-md);
-    --breadcrumb-item-gap: calc(var(--vu-spacing) * 2);
-    --breadcrumb-link-gap: calc(var(--vu-spacing) * 1.5);
+    --breadcrumb-item-gap: var(--vu-space-2);
+    --breadcrumb-link-gap: var(--vu-space-1-5);
+    --chrome-item-block-size: var(--vu-control-height-compact-md);
+    --chrome-item-px: var(--vu-space-1-5);
   }
 
   [part="separator"] {
     display: inline-flex;
     align-items: center;
     color: var(--vu-color-foreground);
-    opacity: 0.45;
+    opacity: var(--breadcrumb-separator-opacity);
     user-select: none;
     font-size: 1em;
     line-height: 1;
   }
-  [part="separator"]::before {
-    content: var(--breadcrumb-separator, "/");
+  /* Always a chevron (path-control style); chevron-forward mirrors itself in RTL (vu-icon),
+     so it points toward the leaf. */
+  [part="separator"] vu-icon {
+    font-size: 0.875em;
   }
   :host([first]) [part="separator"] {
     display: none;
@@ -51,70 +71,54 @@ export const breadcrumbItemStyles = css`
     display: inline-flex;
     align-items: center;
     gap: var(--breadcrumb-link-gap);
+    box-sizing: border-box;
     min-inline-size: 0;
+    min-block-size: var(--chrome-item-block-size);
+    padding-inline: var(--chrome-item-px);
     color: inherit;
     text-decoration: none;
-    border-radius: var(--vu-radius-sm);
-    padding-block: calc(var(--vu-spacing) * 0.5);
-    padding-inline: calc(var(--vu-spacing) * 1.25);
+    border-radius: var(--chrome-item-radius);
     user-select: none;
     -webkit-tap-highlight-color: transparent;
-    transition:
-      color var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      background var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      opacity var(--vu-duration-normal) var(--vu-ease-out-cubic);
-  }
-
-  :host([size="sm"]) [part="link"] {
-    padding-block: calc(var(--vu-spacing) * 0.375);
-    padding-inline: calc(var(--vu-spacing) * 1);
-  }
-  :host([size="lg"]) [part="link"] {
-    padding-block: calc(var(--vu-spacing) * 0.625);
-    padding-inline: calc(var(--vu-spacing) * 1.5);
   }
 
   a[part="link"] {
     cursor: pointer;
-    color: var(--vu-color-foreground);
-    opacity: 0.72;
+    color: color-mix(
+      in oklab,
+      var(--vu-color-foreground) calc(var(--breadcrumb-link-opacity) * 100%),
+      transparent
+    );
   }
+
+  ${chromeItem({ item: 'a[part="link"]' })}
+
   @media (hover: hover) {
     a[part="link"]:hover {
-      opacity: 1;
-      background: var(--vu-color-hover-tint);
+      color: var(--vu-color-foreground);
     }
   }
-  a[part="link"]:active {
-    background: var(--vu-color-active-tint);
-    opacity: 1;
-  }
-  a[part="link"]:focus-visible {
-    outline: none;
-    box-shadow: var(--vu-focus-ring);
-    opacity: 1;
+  a[part="link"]:is(:active, :focus-visible) {
+    color: var(--vu-color-foreground);
   }
 
   :host([current]) [part="link"] {
     color: var(--vu-color-foreground);
     font-weight: var(--vu-font-weight-semibold);
     cursor: default;
-    opacity: 1;
   }
 
+  /* The link / span is inert-equivalent while disabled (no href, aria-disabled); the host keeps
+     hit testing so the disabled cursor shows (rule 20: never pointer-events on the host). */
   :host([disabled]) {
-    pointer-events: none;
     opacity: var(--vu-opacity-disabled-control);
+    cursor: var(--vu-cursor-disabled);
   }
-  :host([disabled]) a[part="link"] {
-    cursor: default;
+  /* A disabled parent trail already dims once: don't stack separator / item opacity under it. */
+  :host([groupdisabled]) {
+    --breadcrumb-separator-opacity: 1;
   }
-  /* Parent trail already dims — don't stack link/separator opacity under it. */
-  :host-context(vu-breadcrumb[disabled]) a[part="link"],
-  :host-context(vu-breadcrumb[disabled]) [part="separator"] {
-    opacity: 1;
-  }
-  :host([disabled]):host-context(vu-breadcrumb[disabled]) {
+  :host([disabled][groupdisabled]) {
     opacity: 1;
   }
 
@@ -139,21 +143,14 @@ export const breadcrumbItemStyles = css`
   :host:not(:has([slot="start"])) [part="start"] {
     display: none;
   }
-
-  @media (prefers-reduced-motion: reduce) {
-    [part="link"] {
-      transition-duration: var(--vu-duration-instant);
-    }
+  :host([data-vu-slots]:not([data-vu-slots~="start"])) [part="start"] {
+    display: none;
   }
 
   @media (prefers-contrast: more) {
-    [part="separator"] {
-      opacity: 1;
-    }
-    @media (hover: hover) {
-      a[part="link"]:hover {
-        background: var(--vu-color-surface-hover);
-      }
+    :host {
+      --breadcrumb-separator-opacity: 1;
+      --breadcrumb-link-opacity: 1;
     }
     a[part="link"]:focus-visible {
       box-shadow: none;
@@ -162,29 +159,23 @@ export const breadcrumbItemStyles = css`
     }
   }
 
+  /* Opacity is not "transparency": keep the disabled dim and add a grayscale cue. */
   @media (prefers-reduced-transparency: reduce) {
     :host([disabled]) {
-      opacity: 1;
       filter: grayscale(1);
-    }
-    @media (hover: hover) {
-      a[part="link"]:hover {
-        background: var(--vu-color-surface-hover);
-      }
-    }
-    a[part="link"]:active {
-      background: var(--vu-color-surface-active);
     }
   }
 
   @media (forced-colors: active) {
-    a[part="link"]:focus-visible {
-      outline: var(--vu-border-width-emphasis) solid CanvasText;
-      box-shadow: none;
-    }
     :host([current]) [part="link"] {
       color: CanvasText;
       forced-color-adjust: none;
+    }
+    :host([disabled]) [part="link"] {
+      color: GrayText;
+    }
+    [part="separator"] {
+      color: CanvasText;
     }
   }
 `;

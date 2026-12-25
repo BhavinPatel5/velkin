@@ -42,6 +42,8 @@ type AnimateHost = {
     center?: boolean,
   ) => Keyframe[] | undefined;
   hostUpdated: () => Promise<void>;
+  disconnected: () => Promise<void>;
+  element: Element;
   options: Options;
 };
 
@@ -68,6 +70,15 @@ function patchLitAnimatePrototype(ctor: { prototype: object }): void {
       if (/forEach|reading '0'/.test(message)) return;
       throw err;
     }
+  };
+  /* Lit calls this when the part goes, but also when the whole host leaves or moves in the page.
+     The leave animation ends by removing the element, so a moved host would stay blank. */
+  const originalDisconnected = proto.disconnected;
+  proto.disconnected = async function disconnectedSafe(this: AnimateHost) {
+    /* Lit takes a removed part out of the page right after this call. */
+    await Promise.resolve();
+    if (this.element.parentNode) return;
+    await originalDisconnected.call(this);
   };
 }
 

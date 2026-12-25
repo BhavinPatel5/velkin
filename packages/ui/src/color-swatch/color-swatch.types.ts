@@ -1,7 +1,7 @@
 /** Public type aliases for `<vu-color-swatch>`. Re-exported from the component file. */
 
 /** Visual size preset; override per-instance with `--color-swatch-size`. */
-export type VuColorSwatchSize = "xs" | "sm" | "md" | "lg" | "xl";
+export type VuColorSwatchSize = "sm" | "md" | "lg";
 
 /** Chip outline: full circle or square (sharp corners). */
 export type VuColorSwatchShape = "circle" | "square";

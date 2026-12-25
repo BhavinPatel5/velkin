@@ -1,9 +1,10 @@
 // plugins/vite-plugin.ts
 import fs from "fs";
+import { createRequire } from "module";
 import path from "path";
 import { fileURLToPath } from "url";
-import Components from "unplugin-vue-components/vite";
-import { VELKIN_UI_TAG_NAMES, getCoreImportPath, VelkinUIMainResolver } from "../auto-import.js";
+import { VELKIN_UI_TAG_NAMES, getCoreImportPath } from "../auto-import.js";
+var require2 = createRequire(import.meta.url);
 var __dirname = path.dirname(fileURLToPath(import.meta.url));
 var CORE_DIST = path.resolve(__dirname, "..", "dist");
 var VIRTUAL_ID = "\0velkin-ui-core-auto-import";
@@ -68,7 +69,7 @@ ${imports}
       if (id.startsWith("@velkin/ui/")) {
         const subpath = id.slice("@velkin/ui/".length);
         const full = path.join(CORE_DIST, subpath);
-        if (fs.existsSync(full)) return full;
+        if (fs.existsSync(full) && fs.statSync(full).isFile()) return full;
       }
       return null;
     },
@@ -88,19 +89,34 @@ ${code}`,
     }
   };
 }
-function coreVueComponentsVitePlugin(options = {}) {
+function loadVueComponentsPlugin() {
+  const id = "unplugin-vue-components/vite";
+  try {
+    require2.resolve(id);
+  } catch (error) {
+    if (error.code === "MODULE_NOT_FOUND") return null;
+    throw error;
+  }
+  const loaded = require2(id);
+  return typeof loaded === "function" ? loaded : loaded.default;
+}
+function coreVueComponentsVitePlugin(options = {}, required = false) {
+  const Components = loadVueComponentsPlugin();
+  if (!Components) {
+    if (!required) return [];
+    throw new Error('velkin({ mode: "vue" }) needs unplugin-vue-components. Install it.');
+  }
   return Components({
-    resolvers: [VelkinUIMainResolver(options.resolverOptions ?? {})],
     dts: options.dts !== false,
     ...options.componentsOptions
   });
 }
 function velkin(options = {}) {
-  const { mode = "vue", ...rest } = options;
+  const { mode, ...rest } = options;
   if (mode === "auto-import") {
     return coreAutoImportVitePlugin(rest);
   }
-  return coreVueComponentsVitePlugin(rest);
+  return coreVueComponentsVitePlugin(rest, mode === "vue");
 }
 export {
   velkin

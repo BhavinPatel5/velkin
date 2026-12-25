@@ -15,7 +15,9 @@ export function getMcpRuntimeStatus() {
   const components = loadVelkinComponentsCached();
   let version = "0.0.0";
   try {
-    const pkg = JSON.parse(readFileSync(join(mcpPackageRoot(), "package.json"), "utf8")) as { version?: string };
+    const pkg = JSON.parse(readFileSync(join(mcpPackageRoot(), "package.json"), "utf8")) as {
+      version?: string;
+    };
     version = pkg.version ?? version;
   } catch {
     /* ignore */
@@ -23,7 +25,8 @@ export function getMcpRuntimeStatus() {
 
   const remediation: string[] = [];
   if (!coreRoot) remediation.push("Install peer @velkin/ui alongside @velkin/mcp");
-  if (!isCemManifestPresent()) remediation.push("Build @velkin/ui to generate dist/custom-elements.json");
+  if (!isCemManifestPresent())
+    remediation.push("Build @velkin/ui to generate dist/custom-elements.json");
 
   return {
     ok: true,

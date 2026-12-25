@@ -18,20 +18,7 @@ export function velkinVue(options: VelkinVuePluginOptions = {}): Plugin {
   const treeShake = options.treeShake !== false;
   return {
     name: "velkin-vue",
-    options(inputOptions) {
-      if (!treeShake) return;
-      const prev = inputOptions.treeshake;
-      const prevSideEffects = typeof prev === "object" && prev !== null && prev.moduleSideEffects;
-      inputOptions.treeshake = {
-        ...(typeof prev === "object" && prev !== null ? prev : {}),
-        moduleSideEffects(id: string) {
-          if (isCoreModule(id)) return true;
-          if (typeof prevSideEffects === "function") return prevSideEffects(id, false);
-          if (Array.isArray(prevSideEffects)) return prevSideEffects.some((s) => id.includes(s));
-          return prevSideEffects !== false;
-        },
-      };
-    },
+    /* Only marks our own modules: the app keeps its own tree-shaking settings. */
     transform(_, id) {
       if (!treeShake) return null;
       if (isCoreModule(id)) return { moduleSideEffects: true };

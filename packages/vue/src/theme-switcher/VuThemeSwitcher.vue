@@ -1,10 +1,8 @@
 <script lang="ts">
 export type {
-  VuThemeSwitcherColor,
-  VuThemeSwitcherRadius,
-  VuThemeSwitcherSize,
+  VuButtonSize,
+  VuThemeSwitcherChangeDetail,
   VuThemeSwitcherType,
-  VuThemeSwitcherVariant,
 } from "@velkin/ui/theme-switcher";
 </script>
 <script setup lang="ts">
@@ -12,11 +10,9 @@ import { h, useSlots, reactive, useAttrs } from "vue";
 import { assignSlotNodes, Slots } from "@lit-labs/vue-utils/wrapper-utils.js";
 import "@velkin/ui/theme-switcher";
 import {
-  VuThemeSwitcherColor,
-  VuThemeSwitcherRadius,
-  VuThemeSwitcherSize,
+  VuButtonSize,
+  VuThemeSwitcherChangeDetail,
   VuThemeSwitcherType,
-  VuThemeSwitcherVariant,
 } from "@velkin/ui/theme-switcher";
 
 export interface Props {
@@ -24,16 +20,13 @@ export interface Props {
   lightIcon?: string;
   systemIcon?: string;
   type?: VuThemeSwitcherType;
-  color?: VuButtonColor;
   disabled?: boolean;
   size?: VuButtonSize;
-  variant?: VuButtonVariant;
-  radius?: VuThemeSwitcherRadius;
   iconOnly?: boolean;
 }
 defineOptions({ name: "ThemeSwitcher" });
 
-const vueProps = defineProps<Props>();
+const vueProps = withDefaults(defineProps<Props>(), { disabled: undefined, iconOnly: undefined });
 
 const attrs = useAttrs();
 const defaults = reactive({} as Props);
@@ -45,7 +38,8 @@ const vDefaults = {
   },
 };
 
-let hasRendered = false;
+/** Props that the app has passed at least once. */
+const passed = new Set<string>();
 
 const emit = defineEmits<{
   (e: "vu-theme", payload: CustomEvent<VuThemeSwitcherChangeDetail>): void;
@@ -62,12 +56,11 @@ const render = () => {
 
   for (const p in vueProps) {
     const v = vueProps[p as keyof Props];
-    if (v !== undefined || hasRendered) {
+    if (v !== undefined) passed.add(p);
+    if (passed.has(p)) {
       (props[p as keyof Props] as unknown) = v ?? defaults[p as keyof Props];
     }
   }
-
-  hasRendered = true;
 
   return h("vu-theme-switcher", { ...attrs, ...props }, assignSlotNodes(slots));
 };

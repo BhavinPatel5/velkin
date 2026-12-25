@@ -44,9 +44,9 @@ export function handleSerialCellInput(host: SerialInputHost, event: Event, index
   const char = rawIn.slice(-1);
 
   if (char && !isValidChar(host, char)) {
-    target.value = "";
-    host.displayValues[index] = "";
-    applyDisplayToValue(host);
+    /* Typing has already replaced the selected character: put it back, selected as before. */
+    target.value = host.displayValues[index] ?? "";
+    target.select();
     return;
   }
 
@@ -67,6 +67,7 @@ export function handleSerialCellKeydown(
 
   switch (event.key) {
     case "Backspace": {
+      if (host.disabled || host.readonly) break;
       if (!inputs[index].value && index > 0) {
         inputs[index - 1].focus();
       } else {
@@ -84,6 +85,11 @@ export function handleSerialCellKeydown(
       if (index < host.length - 1) inputs[index + 1].focus();
       break;
     default:
+      /* Safari puts the caret back into the cell after a click: select the character again, so that
+         typing replaces it. */
+      if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && inputs[index].value) {
+        inputs[index].select();
+      }
       break;
   }
 }
@@ -98,6 +104,8 @@ export function handleSerialPaste(host: SerialInputHost, event: ClipboardEvent):
   event.preventDefault();
   const clipboardData = event.clipboardData?.getData("text") ?? "";
   const raw = normalizeSerialRaw(host, clipboardData);
+  /* Nothing usable: the number stays. */
+  if (!raw) return;
   host.displayValues = Array.from({ length: host.length }, (_, i) => raw[i] ?? "");
   host.value = canonicalSerialFromRaw(host, raw);
   host.requestUpdate("value");
@@ -110,14 +118,6 @@ export function focusSerialAfterPaste(host: SerialInputHost): void {
   const firstEmpty = Array.from(inputs).find((_, i) => !host.displayValues[i]);
   if (firstEmpty) firstEmpty.focus();
   else inputs[host.length - 1]?.focus();
-}
-
-/** Clears native input values after programmatic reset. */
-export function clearSerialNativeInputs(host: SerialInputHost): void {
-  const inputs = host.shadowRoot?.querySelectorAll<HTMLInputElement>(".serial-cell");
-  inputs?.forEach((input) => {
-    input.value = "";
-  });
 }
 
 /** Replays shake affordance when `focus()` targets the control. */

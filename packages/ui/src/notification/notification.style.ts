@@ -1,30 +1,41 @@
 import { css } from "lit";
 import { overlaySurfaceGuard } from "../internals/styles/overlay-surface-guard.css.js";
 import { controlSizeMetricsTokens } from "../internals/styles/control-size-metrics.css.js";
+import {
+  overlaySurface,
+  overlaySurfaceTokens,
+} from "../internals/styles/overlay-surface.css.js";
+import { iconButton, iconButtonTokens } from "../internals/styles/icon-button.css.js";
 
 export const notificationStyles = css`
   ${overlaySurfaceGuard}
   ${controlSizeMetricsTokens}
+  ${overlaySurfaceTokens}
+  ${iconButtonTokens}
 
   :host {
     display: block;
     position: fixed;
-    z-index: 9999;
+    z-index: var(--vu-z-toast);
     font-family: var(--vu-font-sans);
     pointer-events: none;
     --nt-item-width: 20rem;
-    --nt-stack-hover-gap: 8px;
+    --nt-stack-hover-gap: var(--vu-space-2);
     --nt-stack-fan-limit: 3;
-    --nt-stack-peek: 12px;
+    --nt-stack-peek: var(--vu-space-3);
     --nt-stack-scale-step: 0.05;
-    --nt-stack-transition-ms: var(--vu-duration-slow, 300ms);
-    --nt-motion-ms: var(--vu-duration-slow, 300ms);
-    --nt-stack-inset: 18px;
-    --nt-viewport-offset: var(--vu-space-2-5);
-    --nt-list-gap: var(--vu-space-2);
+    --nt-stack-transition-ms: var(--vu-duration-slow);
+    /* Enter on --vu-duration-slow; exits are faster (--vu-duration-exit). */
+    --nt-motion-ms: var(--vu-duration-slow);
+    --nt-exit-ms: var(--vu-duration-exit);
+    --nt-stack-inset: calc(var(--vu-spacing) * 4.5);
+    /* --nt-viewport-offset / --nt-list-gap are read with fallbacks (not declared here) so they
+       inherit from ancestors such as vu-notification-provider. */
     /* Toast density — one step under Role D dismiss (sm CSM). */
     --nt-close-size: var(--vu-space-6);
     --nt-close-icon-size: var(--vu-font-size-xs);
+    --icon-button-size: var(--nt-close-size);
+    --icon-button-icon-size: var(--nt-close-icon-size);
   }
 
   [part="base"] {
@@ -36,14 +47,32 @@ export const notificationStyles = css`
     pointer-events: none;
   }
 
+  /* Visually hidden, always-present live regions for toast announcements. */
+  .live {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   [part="panel"] {
     box-sizing: border-box;
     inline-size: max-content;
     position: fixed;
     background: transparent;
     border: none;
-    inset-block-start: var(--vu-pop-top);
-    inset-inline-start: var(--vu-pop-left);
+    /* Physical viewport coordinates from PopoverController. */
+    top: var(--nt-panel-top, 0px);
+    left: var(--nt-panel-left, 0px);
+    /* The UA popover style sets every inset to 0; with left + a max-content width an RTL
+       document drops left (over-constrained) and pins the panel to the right edge. */
+    right: auto;
+    bottom: auto;
     overflow: visible;
     margin: 0;
     pointer-events: auto;
@@ -53,11 +82,12 @@ export const notificationStyles = css`
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: var(--nt-list-gap);
+    gap: var(--nt-list-gap, var(--vu-space-2));
   }
 
-  :host([layout="list"]) [part="list"] {
-    transition: gap var(--nt-motion-ms) var(--vu-ease-out-fluid);
+  /* Otherwise the browser takes the swipe for scrolling and cancels it. */
+  :host([swipedismiss]) [part="item"] {
+    touch-action: pinch-zoom;
   }
 
   :host([layout="list"]) [part="item"] {
@@ -73,11 +103,11 @@ export const notificationStyles = css`
     padding: var(--nt-stack-inset);
     inline-size: calc(var(--nt-item-width) + var(--nt-stack-inset) * 2);
     overflow: visible;
-    gap: 0;
-    transition:
-      block-size var(--nt-stack-transition-ms) var(--vu-ease-out-fluid),
-      height var(--nt-stack-transition-ms) var(--vu-ease-out-fluid),
-      inline-size var(--nt-stack-transition-ms) var(--vu-ease-out-fluid);
+    /* Every stack child is absolutely positioned, so the gaps never affect layout: they carry the
+       hover gap / peek metrics to JS as resolved px (getComputedStyle row-gap / column-gap). The
+       list is sized once per layout (no size transition); items move with transform only. */
+    row-gap: var(--nt-stack-hover-gap);
+    column-gap: var(--nt-stack-peek);
   }
 
   :host([layout="stack"]) [part="list"]::after {
@@ -96,12 +126,15 @@ export const notificationStyles = css`
     inset-block-end: var(--nt-stack-inset);
   }
 
+  /* Toasts float above everything: Role C′ overlay recipe (shared module), not the surface one. */
+  ${overlaySurface('[part="item"]')}
+
   [part="item"] {
-    --nt-strong: var(--vu-color-surface);
-    --nt-strong-fg: var(--vu-color-foreground);
+    --nt-strong: var(--vu-color-overlay);
+    --nt-strong-fg: var(--vu-color-overlay-foreground);
     --nt-soft: var(--vu-color-surface-secondary);
     --nt-soft-fg: var(--vu-color-surface-secondary-foreground);
-    --nt-edge: var(--vu-color-border);
+    --nt-edge: var(--vu-color-overlay-edge);
     --nt-accent: var(--vu-color-foreground);
     --nt-muted: var(--vu-color-muted);
     --nt-item-bg: var(--nt-strong);
@@ -111,15 +144,14 @@ export const notificationStyles = css`
     --nt-item-muted: var(--nt-muted);
     --nt-item-border: var(--vu-border-width) solid var(--nt-item-edge);
     --nt-item-accent-bar: 0 solid transparent;
+    /* Glass-aware fill; intent-solid toasts stay opaque (see below). */
+    --nt-fill: var(--vu-overlay-fill);
 
-    background: color-mix(in oklab, var(--nt-item-bg) var(--vu-surface-fill, 100%), transparent);
-    border: var(--nt-item-border);
-    border-radius: var(--vu-radius-lg);
-    box-sizing: border-box;
-    padding: var(--vu-space-2-5) var(--vu-space-3);
-    box-shadow: var(--vu-shadow-surface);
-    backdrop-filter: var(--vu-surface-backdrop-filter);
-    -webkit-backdrop-filter: var(--vu-surface-backdrop-filter);
+    --overlay-surface-bg: color-mix(in oklab, var(--nt-item-bg) var(--nt-fill), transparent);
+    --overlay-surface-fg: var(--nt-item-fg);
+    --overlay-surface-border: var(--nt-item-border);
+    --overlay-surface-pad: var(--vu-space-2-5) var(--vu-space-3);
+
     display: flex;
     flex-direction: column;
     gap: var(--vu-space-2);
@@ -136,15 +168,15 @@ export const notificationStyles = css`
   [part="progress"] {
     position: absolute;
     inset-inline: 0;
-    block-size: 2px;
+    block-size: var(--vu-border-width-emphasis);
     background: var(--nt-item-accent);
     opacity: 0.55;
     transform-origin: 0% 50%;
     pointer-events: none;
-    animation: nt-progress var(--nt-item-duration-ms, 4000ms) linear forwards;
+    animation: nt-progress var(--nt-item-duration-ms, 4000ms) var(--vu-ease-linear) forwards;
   }
 
-  :host([dir="rtl"]) [part="progress"] {
+  :host(:dir(rtl)) [part="progress"] {
     transform-origin: 100% 50%;
   }
 
@@ -182,7 +214,8 @@ export const notificationStyles = css`
     position: absolute;
     inset-block-end: 0;
     inset-inline-end: var(--nt-stack-inset);
-    z-index: 4;
+    /* Above the stacked toasts (their inline z-index counts up from 1). */
+    z-index: var(--vu-z-sticky);
     padding: 0;
   }
 
@@ -222,49 +255,12 @@ export const notificationStyles = css`
     --nt-accent: var(--vu-color-danger);
   }
 
-  [part="item"][variant="flat"] {
-    --nt-item-bg: var(--vu-color-surface);
-    --nt-item-fg: var(--vu-color-foreground);
-    --nt-item-edge: var(--vu-color-border);
+  [part="item"] {
+    --nt-item-bg: var(--vu-color-overlay);
+    --nt-item-fg: var(--vu-color-overlay-foreground);
+    --nt-item-edge: var(--vu-color-overlay-edge);
     --nt-item-muted: var(--vu-color-muted);
     --nt-item-border: var(--vu-border-width) solid var(--nt-item-edge);
-  }
-
-  [part="item"][variant="soft"] {
-    --nt-item-bg: var(--nt-soft);
-    --nt-item-fg: var(--nt-soft-fg);
-    --nt-item-muted: color-mix(in srgb, var(--nt-soft-fg) 72%, transparent);
-    --nt-item-border: var(--vu-border-width) solid color-mix(in srgb, var(--nt-edge) 24%, transparent);
-  }
-
-  :host([layout="stack"]) [part="item"][variant="soft"] {
-    --nt-item-bg: color-mix(in oklab, var(--nt-soft) 78%, transparent);
-    --nt-item-border: var(--vu-border-width) solid color-mix(in oklab, var(--nt-edge) 18%, transparent);
-    backdrop-filter: var(--vu-overlay-backdrop-filter);
-    -webkit-backdrop-filter: var(--vu-overlay-backdrop-filter);
-  }
-
-  [part="item"][variant="solid"] {
-    --nt-item-bg: var(--nt-strong);
-    --nt-item-fg: var(--nt-strong-fg);
-    --nt-item-muted: color-mix(in srgb, var(--nt-strong-fg) 82%, transparent);
-    --nt-item-border: var(--vu-border-width) solid transparent;
-  }
-
-  /* Default solid uses surface fill — keep a stroke so toasts don't vanish on the page. */
-  [part="item"][variant="solid"]:not([color]),
-  [part="item"][variant="solid"][color="default"] {
-    --nt-item-border: var(--vu-border-width) solid var(--vu-color-border);
-  }
-
-  [part="item"][variant="bordered"] {
-    --nt-item-bg: var(--vu-color-surface);
-    --nt-item-fg: var(--vu-color-foreground);
-    --nt-item-edge: var(--vu-color-border);
-    --nt-item-muted: var(--vu-color-muted);
-    --nt-item-border: var(--vu-border-width) solid var(--nt-item-edge);
-    --nt-item-accent-bar: 3px solid var(--nt-item-accent);
-    border-inline-start: var(--nt-item-accent-bar);
   }
 
   :host([layout="stack"]) [part="item"] {
@@ -274,9 +270,8 @@ export const notificationStyles = css`
     margin: 0;
     pointer-events: none;
     will-change: transform, opacity;
+    /* Fixed edge inset; stack offsets (peek lift, expanded fan) are translate only. */
     transition:
-      inset-block-start var(--nt-stack-transition-ms) var(--vu-ease-out-fluid),
-      inset-block-end var(--nt-stack-transition-ms) var(--vu-ease-out-fluid),
       transform var(--nt-stack-transition-ms) var(--vu-ease-out-fluid),
       opacity var(--nt-stack-transition-ms) var(--vu-ease-out-fluid);
   }
@@ -298,7 +293,14 @@ export const notificationStyles = css`
   }
 
   :host([layout="stack"]) [part="item"]:not(.is-front):not(.is-expanded) {
-    box-shadow: none;
+    --overlay-surface-shadow: none;
+  }
+
+  /* Collapsed stack: the cards behind the front one are blank layers (notification
+     stacks), so their text and symbols don't show through the front card's glass. */
+  :host([layout="stack"]) [part="item"]:not(.is-front):not(.is-expanded) > * {
+    opacity: 0;
+    transition: opacity var(--nt-stack-transition-ms) var(--vu-ease-out-fluid);
   }
 
   :host([layout="stack"]) [part="item"].is-front,
@@ -311,12 +313,8 @@ export const notificationStyles = css`
     pointer-events: none;
   }
 
-  :host([layout="stack"]) [part="item"].is-front {
-    z-index: 3;
-  }
-
   :host([layout="stack"]) [part="item"].is-expanded {
-    box-shadow: var(--vu-shadow-overlay);
+    --overlay-surface-shadow: var(--vu-shadow-overlay);
   }
 
   :host([layout="stack"]) [part="item"]:not(.is-removing) {
@@ -325,7 +323,7 @@ export const notificationStyles = css`
 
   @media (hover: hover) {
     :host([layout="list"]) [part="item"]:not(.is-removing):hover {
-      box-shadow: var(--vu-shadow-overlay);
+      --overlay-surface-shadow: var(--vu-shadow-modal);
     }
   }
 
@@ -346,11 +344,6 @@ export const notificationStyles = css`
     line-height: 1;
     margin-block-start: 1px;
     color: var(--nt-item-accent);
-  }
-
-  [part="item"][variant="soft"] [part="icon"],
-  [part="item"][variant="solid"] [part="icon"] {
-    color: inherit;
   }
 
   [part="spinner"] {
@@ -384,9 +377,15 @@ export const notificationStyles = css`
     color: var(--nt-item-muted);
   }
 
+  /* Action sits in the text column, under the message (banner button). */
   [part="action"] {
     align-self: flex-start;
-    margin-block-start: var(--vu-space-1);
+    margin-block-start: var(--vu-space-1-5);
+  }
+
+  /* A message with no title is the whole notification: label colour, not secondary. */
+  [part="copy"]:not(:has([part="title"])) [part="message"] {
+    color: var(--nt-item-fg);
   }
 
   [part="body"] {
@@ -409,53 +408,26 @@ export const notificationStyles = css`
     border-radius: var(--vu-radius-md);
   }
 
+  ${iconButton('[part="close"]')}
+
+  [part="item"] {
+    --icon-button-fg: var(--nt-item-muted);
+  }
+
   [part="close"] {
     position: absolute;
     inset-block-start: var(--vu-space-1-5);
     inset-inline-end: var(--vu-space-1-5);
-    border-radius: var(--vu-radius-full);
-    display: inline-flex;
-    inline-size: var(--nt-close-size);
-    block-size: var(--nt-close-size);
-    padding: 0;
-    align-items: center;
-    justify-content: center;
-    color: var(--nt-item-muted);
-    cursor: var(--vu-cursor-interactive);
-    background: transparent;
-    border: 0;
-    font-size: var(--nt-close-icon-size);
     line-height: 0;
     -webkit-tap-highlight-color: transparent;
-    transition:
-      color var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      background-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      transform var(--vu-duration-fast) var(--vu-ease-out-cubic);
-    z-index: 2;
-  }
-
-  [part="close"] vu-icon {
-    display: inline-flex;
-    font-size: 1em;
-    width: 1em;
-    height: 1em;
+    /* Above the toast copy (the item is its own stacking context). */
+    z-index: 1;
   }
 
   @media (hover: hover) {
     [part="close"]:hover {
-      color: var(--nt-item-fg);
-      background: color-mix(in oklab, var(--nt-item-fg) 12%, transparent);
+      --icon-button-fg: var(--nt-item-fg);
     }
-  }
-
-  [part="close"]:active {
-    transform: scale(0.94);
-    background: color-mix(in oklab, var(--nt-item-fg) 18%, transparent);
-  }
-
-  [part="close"]:focus-visible {
-    outline: none;
-    box-shadow: var(--vu-focus-ring);
   }
 
   :host([layout="list"]) [part="item"].is-removing,
@@ -464,30 +436,22 @@ export const notificationStyles = css`
   }
 
   @media (prefers-reduced-motion: reduce) {
-    [part="item"] {
+    [part="list"],
+    [part="item"],
+    :host([layout="list"]) [part="list"],
+    :host([layout="list"]) [part="item"],
+    :host([layout="stack"]) [part="item"] {
       transition-duration: var(--vu-duration-instant);
-    }
-
-    [part="close"] {
-      transition-duration: var(--vu-duration-instant);
-    }
-
-    [part="close"]:active {
-      transform: none;
     }
 
     :host([layout="list"]) [part="item"]:not(.is-removing):hover {
-      box-shadow: var(--vu-shadow-surface);
+      --overlay-surface-shadow: var(--vu-shadow-overlay);
     }
   }
 
   @media (prefers-contrast: more) {
     [part="item"] {
       --nt-item-border: var(--vu-border-width-emphasis) solid var(--nt-item-edge);
-    }
-
-    [part="close"] {
-      outline: 1px solid transparent;
     }
 
     [part="close"]:focus-visible {
@@ -506,25 +470,12 @@ export const notificationStyles = css`
       backdrop-filter: none;
       -webkit-backdrop-filter: none;
     }
-
-    :host([layout="stack"]) [part="item"][variant="soft"] {
-      --nt-item-bg: color-mix(in oklab, var(--nt-soft) 100%, var(--vu-color-surface));
-      --nt-item-border: var(--vu-border-width) solid color-mix(in oklab, var(--nt-edge) 24%, var(--vu-color-surface));
-      backdrop-filter: none;
-      -webkit-backdrop-filter: none;
-    }
   }
 
   @media (forced-colors: active) {
-    [part="item"],
-    [part="close"] {
+    [part="item"] {
       forced-color-adjust: none;
-      border: 1px solid CanvasText;
-    }
-
-    :host([layout="stack"]) [part="item"][variant="soft"] {
-      backdrop-filter: none;
-      -webkit-backdrop-filter: none;
+      border: var(--vu-border-width) solid CanvasText;
     }
   }
 `;

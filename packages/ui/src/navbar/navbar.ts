@@ -2,6 +2,7 @@ import { localized } from "@lit/localize";
 import { LitElement, type PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import type { PopoverController } from "../internals/controllers/popover-controller.js";
+import { StickyController } from "../internals/controllers/sticky-controller.js";
 import { isClient } from "../internals/utils/env.js";
 import { VuDrawer } from "../drawer/drawer.js";
 import { VuIcon } from "../icon/icon.js";
@@ -23,6 +24,7 @@ import {
   navbarOnMenuRowEnter,
   navbarOnMobileDrawerClose,
   navbarOnNavPanelChange,
+  navbarOnNavPanelClick,
   navbarOnNestedMenuKeydown,
   navbarOnTopLinkClick,
   navbarOnTopLinkEnter,
@@ -31,7 +33,7 @@ import {
   navbarOpenNestedFromRow,
   type NavbarHandlerHost,
 } from "./internals/navbar.handlers.js";
-import { createNavbarTypeaheadState } from "./internals/navbar-keyboard.js";
+import { collectNavbarTopLinks, createNavbarTypeaheadState } from "./internals/navbar-keyboard.js";
 import { buildNavbarLabels } from "./internals/navbar.labels.js";
 import {
   navbarCloseDesktopMenus,
@@ -44,7 +46,6 @@ import {
   navbarWillUpdate,
   type NavbarLifecycleHost,
 } from "./internals/navbar.lifecycle.js";
-import { measureNavbarOverflow } from "./internals/navbar.overflow.js";
 import type { NavbarOverlayHost } from "./internals/navbar.overlay.js";
 import type { NavbarPathHost } from "./internals/navbar.paths.js";
 import { resolveNavbarMenuTrigger } from "./internals/navbar-pointer.js";
@@ -53,6 +54,7 @@ import {
   type NavbarPopoverSetupHost,
 } from "./internals/navbar.popovers-setup.js";
 import { renderNavbar } from "./internals/navbar.render.js";
+import { syncNavbarIndicator } from "./internals/navbar.indicator.js";
 import {
   navbarItemAtPath,
   navbarItemsToNavPanel,
@@ -60,22 +62,29 @@ import {
   navbarRootItems,
 } from "./internals/navbar.utils.js";
 import { navbarStyles } from "./navbar.style.js";
+import { devWarnInvalidPropValue } from "../internals/utils/dev-warn.js";
 import type {
   VuNavbarAlign,
   VuNavbarIndicator,
   VuNavbarItem,
-  VuNavbarItemActivateDetail,
   VuNavbarLabels,
   VuNavbarMenuTrigger,
-  VuNavbarNavigateDetail,
   VuNavbarPlacement,
-  VuNavbarRouteMatch,
   VuNavbarSize,
-  VuNavbarTone,
   VuNavbarVariant,
 } from "./navbar.types.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
+import type {
+  VuNavbarAction,
+  VuNavbarActionContext,
+  VuNavbarIcon,
+  VuNavbarItemActivateDetail,
+  VuNavbarNavigateDetail,
+  VuNavbarPanelVariant,
+  VuNavbarRouteMatch,
+} from "./navbar.types.js";
+import { SlotPresenceController } from "../internals/controllers/slot-presence.js";
 export type {
   VuNavbarAction,
   VuNavbarActionContext,
@@ -91,9 +100,11 @@ export type {
   VuNavbarPlacement,
   VuNavbarRouteMatch,
   VuNavbarSize,
-  VuNavbarTone,
   VuNavbarVariant,
-} from "./navbar.types.js";
+};
+
+const NAVBAR_VARIANTS: readonly VuNavbarVariant[] = ["flat", "transparent"];
+const NAVBAR_INDICATORS: readonly VuNavbarIndicator[] = ["pill", "none"];
 
 /**
  * @element vu-navbar
@@ -118,32 +129,29 @@ export type {
  * @slot footer - Footer content for the mobile drawer.
  *
  * @property {VuNavbarItem[]} items - Full menu item model.
- * @property {VuNavbarVariant} variant - Bar surface recipe (`flat`/`outline`/`elevated` plus chrome extras `transparent`/`inset`). Default: `"flat"`.
- * @property {VuNavbarTone} tone - Neutral surface weight; also relays into flyout panels. Default: `"normal"`.
+ * @property {VuNavbarVariant} variant - Bar surface: `flat` (default bar material) or `transparent` (over media heroes; gains the solid surface when stuck). Default: `"flat"`.
  * @property {VuNavbarSize} size - Bar height and link padding scale; also relays into flyout panels. Default: `"md"`.
- * @property {VuNavbarIndicator} indicator - Active top-level link affordance (`underline`/`pill`/`dot`/`none`); `pill` is selection chrome — not `radius="full"`. Default: `"underline"`.
+ * @property {VuNavbarIndicator} indicator - Current-page top-level link affordance: `pill` (tinted pill) or `none`. Default: `"pill"`.
  * @property {boolean} contained - Centers the bar row with a max inline width. Default: `false`.
- * @property {string | null} activeRoute - Active route for highlighting (`activeroute` attr).
+ * @property {string | null} activeRoute - Active route for highlighting (`activeroute` attr). Consumer-controlled unless `trackLocation` is set.
+ * @property {boolean} trackLocation - Opt-in: sync `activeRoute` to `location.pathname` on connect, popstate, hashchange, and `history.pushState` / `replaceState` (installs a reference-counted history patch while any tracking navbar is connected) (`tracklocation` attr). Default: `false`.
  * @property {number} breakpoint - Mobile breakpoint in pixels. Default: `768`.
  * @property {boolean} isMobile - Mobile layout flag (`ismobile` attr).
  * @property {number} overflowThreshold - Minimum visible items before overflow mode. Default: `0`.
- * @property {string} justifyBar - CSS `justify-content` for the outer bar (`justifybar` attr).
- * @property {string} justifyBarItems - CSS `justify-content` for the item row (`justifybaritems` attr).
  * @property {boolean} pwaOverlay - Window-controls-overlay placement (`pwaoverlay` attr). Default: `false`.
  * @property {boolean} customEvent - Emits `vu-activate` instead of `vu-navigate` (`customevent` attr). Default: `false`.
  * @property {VuNavbarMenuTrigger} menuTrigger - Desktop submenu open interaction (`menutrigger` attr). Default: `"hover"`.
  * @property {VuNavbarPlacement} placement - Preferred side for top dropdown. Default: `"bottom"`.
  * @property {VuNavbarAlign} align - Alignment along the trigger edge. Default: `"start"`.
- * @property {number} offset - Gap in px between trigger and dropdown. Default: `8`.
  * @property {boolean} sticky - Pins to the top of the scroll container. Default: `false`.
- * @property {boolean} condense - Elevates and shortens the bar when `sticky`. Default: `false`.
- * @property {string} arialabel - Mobile drawer accessible name (`arialabel` attr).
+ * @property {boolean} condense - When `sticky` and scrolled, shortens the bar one chrome step and adds the sticky shadow. Default: `false`.
+ * @property {string} drawerLabel - Mobile drawer accessible name (`drawerlabel` attr). Replaces the former `ariaLabel` override, which shadowed the host's native ARIA reflection.
  * @property {string} menuLabel - Mobile menu toggle accessible name (`menulabel` attr).
  * @property {string} closeLabel - Mobile drawer close accessible name (`closelabel` attr).
  * @property {string} menubarLabel - Desktop menubar row accessible name (`menubarlabel` attr).
  *
  * @method openMenu - Opens the mobile drawer menu.
- * @method closeMenu - Closes mobile drawer and desktop submenus.
+ * @method closeMenu - Closes mobile drawer and desktop submenus. Choosing an item does this by itself, also one with an `href` such as `#prices`.
  * @method toggleMenu - Toggles the mobile drawer menu.
  * @method closeMenus - Closes all open menus.
  *
@@ -165,10 +173,12 @@ export type {
  * @cssproperty --navbar-fg - Bar foreground.
  * @cssproperty --navbar-max-width - Max inline size when `contained`.
  */
-@localized()
 @customElement("vu-navbar")
+@localized()
 @withComponentPresets
 export class VuNavbar extends LitElement {
+  /* Marks filled slots on the host so empty regions hide in every engine. */
+  private readonly slotPresence = new SlotPresenceController(this);
   static override styles = navbarStyles;
 
   static dependencies: Record<string, CustomElementConstructor> = {
@@ -181,23 +191,27 @@ export class VuNavbar extends LitElement {
   /** Full menu item model. */
   @property({ type: Array }) items: VuNavbarItem[] = [];
 
-  /** Bar surface paint recipe. */
+  /** Bar surface: `flat` or `transparent` (over media heroes). */
   @property({ type: String, reflect: true }) variant: VuNavbarVariant = "flat";
-
-  /** Neutral surface weight. */
-  @property({ type: String, reflect: true }) tone: VuNavbarTone = "normal";
 
   /** Bar height and link padding scale. */
   @property({ type: String, reflect: true }) size: VuNavbarSize = "md";
 
-  /** Active top-level link affordance (`underline`/`pill`/`dot`/`none`). `pill` is selection chrome — not `radius="full"`. */
-  @property({ type: String, reflect: true }) indicator: VuNavbarIndicator = "underline";
+  /** Current-page top-level link affordance: `pill` (tinted pill) or `none`. */
+  @property({ type: String, reflect: true }) indicator: VuNavbarIndicator = "pill";
 
   /** Centers the bar row with a max inline width. */
   @property({ type: Boolean, reflect: true }) contained = false;
 
-  /** Active route for highlighting. */
+  /** Active route for highlighting. Consumer-controlled unless `trackLocation` is set. */
   @property({ type: String }) activeRoute: string | null = null;
+
+  /**
+   * Opt-in: keep `activeRoute` in sync with `location.pathname` (connect, popstate,
+   * hashchange, pushState / replaceState). Off by default so a controlled `activeRoute`
+   * (hash routers, server-rendered attribute) is never overwritten.
+   */
+  @property({ type: Boolean }) trackLocation = false;
 
   /** Mobile breakpoint in pixels. */
   @property({ type: Number }) breakpoint = 768;
@@ -207,12 +221,6 @@ export class VuNavbar extends LitElement {
 
   /** Minimum visible items before overflow mode. */
   @property({ type: Number }) overflowThreshold = 0;
-
-  /** CSS `justify-content` for the outer bar. */
-  @property({ type: String }) justifyBar = "space-between";
-
-  /** CSS `justify-content` for the item row. */
-  @property({ type: String }) justifyBarItems = "center";
 
   /** Window-controls-overlay placement. */
   @property({ type: Boolean, reflect: true }) pwaOverlay = false;
@@ -229,17 +237,14 @@ export class VuNavbar extends LitElement {
   /** Alignment along the trigger edge. */
   @property({ type: String, reflect: true }) align: VuNavbarAlign = "start";
 
-  /** Gap in px between trigger and dropdown. */
-  @property({ type: Number }) offset = 8;
-
   /** Pins to the top of the scroll container. */
   @property({ type: Boolean, reflect: true }) sticky = false;
 
-  /** Elevates and shortens the bar when `sticky`. */
+  /** When `sticky` and scrolled, shortens the bar one chrome step and adds the sticky shadow. */
   @property({ type: Boolean, reflect: true }) condense = false;
 
-  /** Mobile drawer accessible name. */
-  @property({ type: String }) override ariaLabel = "";
+  /** Mobile drawer accessible name. (Native `ariaLabel` / `aria-label` now label the host.) */
+  @property({ type: String }) drawerLabel = "";
 
   /** Mobile menu toggle accessible name. */
   @property({ type: String }) menuLabel = "";
@@ -252,6 +257,9 @@ export class VuNavbar extends LitElement {
 
   /** Desktop open path (topId[/childId[/...]]). */
   @state() activePath: string[] = [];
+
+  /** Roving tabindex: the top-level link that was focused last owns `tabindex="0"`. */
+  @state() focusedIndex = 0;
 
   /** Whether the top dropdown popover is open */
   @state() topMenuOpen = false;
@@ -274,8 +282,18 @@ export class VuNavbar extends LitElement {
   /** Mobile drawer open */
   @state() drawerOpen = false;
 
-  /** True when `sticky` + `condense` and the host has scrolled past its natural position */
-  @state() stuck = false;
+  /**
+   * Stuck detection (`sticky` + `condense`, or `sticky` + `variant="transparent"`). Mirrors a host
+   * `stuck` attribute that drives the condensed height, the sticky shadow and the solid surface.
+   */
+  private readonly _sticky = new StickyController(this, {
+    enabled: () => this.sticky && (this.condense || this.variant === "transparent"),
+  });
+
+  /** True while pinned at the top edge and scrolled away from the natural position. */
+  get stuck(): boolean {
+    return this._sticky.stuck;
+  }
 
   /** True when a top submenu was recently open (hover chaining); not rendered. */
   lastTopHadSubmenuOpen = false;
@@ -295,7 +313,12 @@ export class VuNavbar extends LitElement {
   _topAnchorEl: HTMLElement | null = null;
   _nestedAnchorEl: HTMLElement | null = null;
   _pendingTopId: string | null = null;
+  /** Move focus into the panel once it is shown (click / keyboard only, never hover). */
+  _focusTopOnOpen = false;
+  _focusNestedOnOpen = false;
   _ready = false;
+  /** True while listening to location changes (`trackLocation`); not rendered. */
+  _trackingLocation = false;
   _syncingTopPopover = false;
   _syncingNestedPopover = false;
   _overlayOpen = false;
@@ -306,7 +329,6 @@ export class VuNavbar extends LitElement {
   _closeTimeout: number | null = null;
 
   readonly _menuTypeahead = createNavbarTypeaheadState();
-  private _stickyHandle: NavbarLifecycleHost["_stickyHandle"] = null;
   private readonly _winResize = () => navbarSyncResponsive(this._lifecycleHost);
   private readonly _onLocationChange = () => navbarOnLocationChange(this._lifecycleHost);
 
@@ -372,10 +394,6 @@ export class VuNavbar extends LitElement {
     return this.activeTopItem?.columns ?? 3;
   }
 
-  setStuck(stuck: boolean): void {
-    this.stuck = stuck;
-  }
-
   _roots(): VuNavbarItem[] {
     return navbarRootItems(this.visibleItems, this.overflowItems);
   }
@@ -400,7 +418,7 @@ export class VuNavbar extends LitElement {
   }
 
   get navPanelValue(): string {
-    return navbarNavPanelValue(this.activeRoute, this.navPanelItems, this.items);
+    return navbarNavPanelValue(this.activeRoute, this.items);
   }
 
   openMenu(): void {
@@ -423,7 +441,7 @@ export class VuNavbar extends LitElement {
   openTopMenu(): void {
     if (this.isMobile || !this._pendingTopId || !this._topAnchorEl) return;
     const item = navbarItemAtPath(this._roots(), [this._pendingTopId]);
-    if (!item?.submenu?.length) return;
+    if (!item?.submenu?.length || item.disabled) return;
     this.activePath = [this._pendingTopId];
     this.lastTopId = this._pendingTopId;
     this.lastTopHadSubmenuOpen = true;
@@ -450,15 +468,37 @@ export class VuNavbar extends LitElement {
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("variant") && !NAVBAR_VARIANTS.includes(this.variant)) {
+      devWarnInvalidPropValue(this, "variant", this.variant, NAVBAR_VARIANTS, "flat");
+      this.variant = "flat";
+    }
+    if (changed.has("indicator") && !NAVBAR_INDICATORS.includes(this.indicator)) {
+      devWarnInvalidPropValue(this, "indicator", this.indicator, NAVBAR_INDICATORS, "pill");
+      this.indicator = "pill";
+    }
     navbarWillUpdate(this._lifecycleHost, changed);
   }
 
   protected override updated(changed: PropertyValues<this>): void {
     navbarOnUpdated(this._lifecycleHost, changed);
+    const instant = changed.has("indicator") || changed.has("size") || changed.has("isMobile");
+    if (
+      instant ||
+      changed.has("activeRoute") ||
+      changed.has("visibleItems") ||
+      changed.has("overflowItems")
+    ) {
+      this.syncIndicator(instant);
+    }
   }
 
   override render() {
     return renderNavbar(this);
+  }
+
+  /** Re-measures the sliding current-page indicator (`instant` jumps without sliding). */
+  syncIndicator(instant = false): void {
+    syncNavbarIndicator(this.renderRoot, this.indicator, instant);
   }
 
   setVisibleItems(items: VuNavbarItem[]): void {
@@ -503,17 +543,24 @@ export class VuNavbar extends LitElement {
 
   onBarSlotChange = (): void => navbarOnBarSlotChange(this._handlerHost);
 
+  onNavPanelClick = (e: MouseEvent): void => navbarOnNavPanelClick(this._handlerHost, e);
+
   onNavPanelChange = (e: CustomEvent<VuNavPanelChangeDetail>): void =>
     navbarOnNavPanelChange(this._handlerHost, e);
 
-  onMenubarKeydown = (e: KeyboardEvent): void =>
-    navbarOnMenubarKeydown(this._handlerHost, e);
+  onMenubarKeydown = (e: KeyboardEvent): void => navbarOnMenubarKeydown(this._handlerHost, e);
 
-  onTopMenuKeydown = (e: KeyboardEvent): void =>
-    navbarOnTopMenuKeydown(this._handlerHost, e);
+  /** Tracks the focused top-level link for roving tabindex (Tab back returns to it). */
+  onMenubarFocusIn = (e: FocusEvent): void => {
+    const links = collectNavbarTopLinks(this.renderRoot);
+    const origin = e.composedPath()[0];
+    const idx = links.findIndex((link) => link === origin || link.contains(origin as Node));
+    if (idx >= 0 && idx !== this.focusedIndex) this.focusedIndex = idx;
+  };
 
-  onNestedMenuKeydown = (e: KeyboardEvent): void =>
-    navbarOnNestedMenuKeydown(this._handlerHost, e);
+  onTopMenuKeydown = (e: KeyboardEvent): void => navbarOnTopMenuKeydown(this._handlerHost, e);
+
+  onNestedMenuKeydown = (e: KeyboardEvent): void => navbarOnNestedMenuKeydown(this._handlerHost, e);
 
   closeNestedMenu(): void {
     navbarCloseNestedMenu(this._handlerHost);

@@ -7,7 +7,7 @@ import {
   VuRadioValueClearedDetail,
 } from "@velkin/ui/radio";
 
-export const VuRadio = createComponent({
+const component = createComponent({
   displayName: "Radio",
   react: React,
   tagName: "vu-radio",
@@ -18,4 +18,9 @@ export const VuRadio = createComponent({
     onVuClear: "vu-clear" as EventName<CustomEvent<VuRadioValueClearedDetail>>,
   },
 });
+
+/** Adds the props @lit/react omits because they share a name with a native HTMLElement member. */
+export const VuRadio = component as React.ForwardRefExoticComponent<
+  React.ComponentPropsWithRef<typeof component> & Partial<Pick<VuRadioElement, "ariaLabel">>
+>;
 export type * from "@velkin/ui/radio";

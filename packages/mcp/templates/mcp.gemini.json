@@ -5,10 +5,7 @@
     },
     "velkin-stdio": {
       "command": "npx",
-      "args": [
-        "-y",
-        "@velkin/mcp"
-      ]
+      "args": ["-y", "@velkin/mcp"]
     }
   }
 }

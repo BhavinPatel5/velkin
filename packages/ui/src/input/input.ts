@@ -3,52 +3,48 @@ import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { FormControlBase, type FormState } from "../internals/form/form-control-base.js";
 import { FieldValidationController } from "../internals/form/field-validation-controller.js";
-import { requiredFieldValidator } from "../internals/form/field-validation.js";
+import {
+  customFieldValidator,
+  requiredFieldValidator,
+} from "../internals/form/field-validation.js";
+import { msg } from "../internals/utils/localize.js";
 import type { FieldValidator } from "../internals/form/field-validation.types.js";
 import { unshadowFormControlFields } from "../internals/form/unshadow-fields.js";
 import { hasLightChildrenInSlot, slotOrPropVisible } from "../internals/utils/slot.js";
+import { defaultTruePresenceConverter } from "../internals/utils/boolean-attribute.js";
+import { isComposingKey } from "../internals/utils/composition.js";
 import { VuIcon } from "../icon/icon.js";
-import {
-  emitInputChange,
-  emitInputClear,
-  emitInputFile,
-} from "./internals/input-events.js";
-import {
-  fileListLabel,
-  formatInputFileSize,
-  sumFileSizes,
-} from "./internals/input-file.js";
+import { VuSpinner } from "../spinner/spinner.js";
+import { emitInputChange, emitInputClear, emitInputFile } from "./internals/input-events.js";
+import { fileListLabel, formatInputFileSize, sumFileSizes } from "./internals/input-file.js";
 import { renderInput, type InputRenderHost } from "./internals/input-render.js";
 import { emittedInputValue, stepInputNumber } from "./internals/input-value.js";
+import { submitOnEnter } from "./internals/input-implicit-submit.js";
 import { inputStyles } from "./input.style.js";
+import type { VuInputSize, VuInputType, VuInputValue } from "./input.types.js";
+import { withComponentPresets } from "../internals/controllers/preset-controller.js";
+
 import type {
   VuInputChangeDetail,
   VuInputClearDetail,
   VuInputFileDetail,
   VuInputInvalidDetail,
-  VuInputSize,
-  VuInputTone,
-  VuInputType,
   VuInputValidation,
-  VuInputValue,
-  VuInputVariant,
-  VuInputRadius
 } from "./input.types.js";
-import { withComponentPresets } from "../internals/controllers/preset-controller.js";
-
+import { SlotPresenceController } from "../internals/controllers/slot-presence.js";
 export type {
   VuInputChangeDetail,
   VuInputClearDetail,
   VuInputFileDetail,
   VuInputInvalidDetail,
   VuInputSize,
-  VuInputTone,
   VuInputType,
   VuInputValidation,
   VuInputValue,
-  VuInputVariant,
-  VuInputRadius
-} from "./input.types.js";
+};
+
+/** Validator signature for `validations` (inherited from the form control base). */
+export type { VuFormValidation } from "../internals/form/form-control-base.js";
 
 /**
  * @element vu-input
@@ -65,29 +61,27 @@ export type {
  *
  * @slot label - Rich label markup; takes precedence over string `label` when assigned.
  * @slot hint - Optional helper copy (HTML); overrides string `hint` when assigned.
- * @slot error - Replaces default validation message list when assigned.
+ * @slot error - Replaces the default messages while a validation fails. Return an error of your own, such as from the server, from `validations`.
  * @slot start - Leading icon or affix inside the field container.
  * @slot end - Trailing icon or affix inside the field container.
  *
- * @property {VuInputVariant} variant - Field chrome recipe. Default: `"default"`.
- * @property {VuInputTone} tone - Neutral chrome weight. Default: `"normal"`.
  * @property {VuInputSize} size - Field scale. Default: `"md"`.
- * @property {VuInputRadius} radius - Corner preset (`none`/`sm`/`md`/`lg`/`full`). Default: `md`.
  * @property {boolean} block - Stretches the field to the container width. Default: `false`.
  * @property {string} name - Form field name. Default: `""`.
- * @property {string} defaultValue - Uncontrolled initial value; HTML attribute is `value`. Default: `""`.
- * @property {string | null} formId - ID of an external `<form>`; HTML attribute is `formid`. Default: `null`.
+ * @property {string} defaultValue - Value restored on form reset; HTML attribute is `defaultvalue` (seeds `value` when no `value` is given). Default: `""`.
+ * @property {string | null} formId - ID of an external `<form>`; HTML attribute is `formid` (mapped onto the native `form` attribute). Default: `null`.
  * @property {boolean} disabled - Non-interactive state. Default: `false`.
  * @property {boolean} readonly - Read-only; keeps focus without editing. Default: `false`.
  * @property {boolean} required - Marks the field required for form validation. Default: `false`.
  * @property {string} requiredMessage - Message when `required` fails. Default: `"This field is required."`.
- * @property {VuInputValue} value - Current value; `number` when `type="number"`.
+ * @property {VuInputValue} value - Current value; `number` when `type="number"`. The HTML `value` attribute sets the initial value.
  * @property {string} placeholder - Placeholder or file-input fallback label.
  * @property {string} label - Plain-text label; slotted `label` wins when assigned.
  * @property {string} hint - Helper text; `hint` slot wins when assigned.
  * @property {VuInputType} type - Native type, or `textarea` / `file`. Default: `"text"`.
+ * Enter in a single-line field inside a native `<form>` performs implicit submission (clicks the
+ * default submit button, or submits when it is the only text field); `preventDefault()` on `keydown` cancels it.
  * @property {VuInputValidation[]} validations - Custom validators returning `true` or an error string.
- * @property {boolean} compact - Tighter vertical spacing. Default: `false`.
  * @property {boolean} loading - Shows a trailing spinner. Default: `false`.
  * @property {boolean} showErrors - Shows validation messages after `validationActive`. Default: `false`.
  * @property {boolean} clearable - Shows a clear button when the field has a value. Default: `false`.
@@ -97,9 +91,9 @@ export type {
  * @property {string | null} min - Native `min` constraint.
  * @property {string | null} max - Native `max` constraint.
  * @property {string} autocapitalize - Native `autocapitalize`. Default: `"off"`.
- * @property {string} autocomplete - Native `autocomplete`. Default: `"off"`.
+ * @property {string} autocomplete - Native `autocomplete`. Set it for personal data (`email`, `name`, `current-password`), or the browser cannot fill it in. Default: `"off"`.
  * @property {boolean} spellcheck - Native `spellcheck`. Default: `false`.
- * @property {string} dir - Text direction. Default: `"ltr"`.
+ * @property {string} dir - Text direction of the inner control (`ltr` / `rtl` / `auto`). Default: `""` (inherits the document direction).
  * @property {number} rows - Textarea row count. Default: `6`.
  * @property {string} resizable - Textarea resize mode. Default: `"none"`.
  * @property {string} accept - File input accept filter.
@@ -109,15 +103,17 @@ export type {
  * @property {string | null} pattern - Native `pattern` validation regex.
  * @property {number | null} minlength - Native minimum string length.
  * @property {number | null} maxlength - Native maximum string length.
- * @property {string | null} list - ID of a `<datalist>` to associate.
+ * @property {string | null} list - ID of a light-DOM `<datalist>`; its options are mirrored into the shadow root (live).
  * @property {number | null} nativeSize - Native `size` attribute (character width).
  * @property {boolean} autofocus - Focuses the control on connect. Default: `false`.
  * @property {boolean} capture - Enables capture on file inputs. Default: `false`.
  * @property {string} ariaLabel - Accessible name when no visible label is present.
- * @property {string | null} ariaLabelledby - IDs of elements that label the control.
- * @property {string} id - Host id; also prefixes internal control ids when set.
+ * @property {string | null} ariaLabelledby - IDs of light-DOM elements that label the control (resolved in the host's tree; HTML attribute is `arialabelledby`).
+ * @property {string} id - Native host `id` (reflects); also prefixes internal control ids when set.
  * @property {boolean} validationActive - Shows validation affordances after interaction. Default: `false`.
  * @property {boolean} invalid - Reflects validation failure state. Default: `false`.
+ *
+ * @cssproperty --inp-radius - Field corner radius. Default: scales with `size` (8 / 10 / 12px at the default theme radius, via `--fc-radius`).
  *
  * @csspart field - Column stacking label, control row, hint, and error.
  * @csspart label - Label wired to the native control.
@@ -138,7 +134,7 @@ export type {
  * @csspart file-info - Selected file count and size readout.
  * @csspart file-label - Visible label for file inputs.
  *
- * @fires {CustomEvent<VuInputChangeDetail>} vu-change - When the value updates.
+ * @fires {CustomEvent<VuInputChangeDetail>} vu-change - When the value updates: on every key press while typing.
  * @fires {CustomEvent<VuInputClearDetail>} vu-clear - After the value is cleared.
  * @fires {CustomEvent<VuInputInvalidDetail>} vu-invalid - When validation messages are recomputed.
  * @fires {CustomEvent<VuInputFileDetail>} vu-file - After file selection changes.
@@ -147,11 +143,16 @@ export type {
  * @method clear - Clears the value and emits `vu-clear`.
  * @method focus - Focuses the native control.
  */
-@localized()
 @customElement("vu-input")
+@localized()
 @withComponentPresets
 export class VuInput extends FormControlBase {
+  /* Marks filled slots on the host so empty regions hide in every engine. */
+  private readonly slotPresence = new SlotPresenceController(this);
   static override styles = inputStyles;
+
+  /** `null` is an empty value here, also for `type="number"`. */
+  static nullableProps = ["value"];
 
   static override shadowRootOptions = {
     ...LitElement.shadowRootOptions,
@@ -160,21 +161,16 @@ export class VuInput extends FormControlBase {
 
   static dependencies: Record<string, CustomElementConstructor> = {
     "vu-icon": VuIcon,
+    "vu-spinner": VuSpinner,
   };
 
-  /** Field chrome recipe; mirrors `vu-counter`. */
-  @property({ type: String, reflect: true }) variant: VuInputVariant = "default";
-  /** Neutral surface weight for the field chrome. */
-  @property({ type: String, reflect: true }) tone: VuInputTone = "normal";
   /** Field scale; mirrors `vu-counter`. */
   @property({ type: String, reflect: true }) size: VuInputSize = "md";
-  /** Capsule field ends. */
-  @property({ type: String, reflect: true }) radius: VuInputRadius = "md";
   /** Stretches the field to the container width. */
   @property({ type: Boolean, reflect: true }) block = false;
 
   /** Current value; bind for controlled usage and listen on `vu-change`. */
-  @property({ attribute: false }) value: VuInputValue = "";
+  @property({ type: String }) value: VuInputValue = "";
   /** Placeholder for text modes; fallback label for file mode. */
   @property({ type: String }) placeholder = "";
   /** Plain-text label; slotted `label` wins when assigned. */
@@ -183,8 +179,6 @@ export class VuInput extends FormControlBase {
   @property({ type: String }) hint = "";
   /** Native input type, or `textarea` / `file`. */
   @property({ type: String, reflect: true }) type: VuInputType = "text";
-  /** Tighter label/hint/error spacing. */
-  @property({ type: Boolean, reflect: true }) compact = false;
   /** Shows a trailing spinner. */
   @property({ type: Boolean, reflect: true }) loading = false;
   /** Shows validation messages after interaction. */
@@ -194,7 +188,7 @@ export class VuInput extends FormControlBase {
   /** Shows increment/decrement buttons for number fields. */
   @property({ type: Boolean }) showNumberButtons = false;
   /** Shows a password visibility toggle. */
-  @property({ type: Boolean }) showPasswordToggle = true;
+  @property({ type: Boolean, converter: defaultTruePresenceConverter }) showPasswordToggle = true;
 
   /** Marks the field required for form validation. */
   @property({ type: Boolean, reflect: true }) override required = false;
@@ -210,8 +204,8 @@ export class VuInput extends FormControlBase {
   @property({ type: String }) autocomplete = "off";
   /** Native `spellcheck`. */
   @property({ type: Boolean }) override spellcheck = false;
-  /** Text direction. */
-  @property({ type: String }) override dir = "ltr";
+  /** Text direction of the inner control; empty inherits from the document. */
+  @property({ type: String }) override dir = "";
   /** Textarea row count. */
   @property({ type: Number }) rows = 6;
   /** Textarea resize mode. */
@@ -240,10 +234,8 @@ export class VuInput extends FormControlBase {
   @property({ type: Boolean }) capture = false;
   /** Accessible name when no visible label is present. */
   @property({ type: String }) override ariaLabel = "";
-  /** IDs of elements that label the control. */
+  /** IDs of light-DOM elements that label the control. */
   @property({ type: String }) ariaLabelledby: string | null = null;
-  /** Host id; also prefixes internal control ids when set. */
-  @property({ type: String }) override id = "";
   /** Shows validation affordances after interaction. */
   @property({ type: Boolean, reflect: true }) validationActive = false;
   /** Reflects validation failure state. */
@@ -259,6 +251,9 @@ export class VuInput extends FormControlBase {
   @query("input, textarea") private _nativeControl?: HTMLInputElement | HTMLTextAreaElement;
 
   readonly _validation = new FieldValidationController(this, "vu-inp");
+  /** Watches the consumer's `<datalist>` so the shadow mirror stays live. */
+  private _listObserver: MutationObserver | null = null;
+  private _listSource: HTMLDataListElement | null = null;
   private static _idCounter = 0;
   private _inputId = `vu-inp-${VuInput._idCounter++}`;
 
@@ -267,10 +262,32 @@ export class VuInput extends FormControlBase {
     unshadowFormControlFields(this);
   }
 
+  /** Host `aria-label` names the inner control (the `ariaLabel` prop maps to `arialabel`); native `id` prefixes inner ids. */
+  static override get observedAttributes(): string[] {
+    return [...super.observedAttributes, "aria-label", "id"];
+  }
+
+  override attributeChangedCallback(name: string, old: string | null, value: string | null): void {
+    if (name === "aria-label" || name === "id") {
+      if (old !== value) this.requestUpdate();
+      return;
+    }
+    super.attributeChangedCallback(name, old, value);
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
-    this.captureDefaultValue(String(this.value ?? ""));
-    if (this.id.trim()) this._inputId = `${this.id.trim()}-input`;
+    /* `<vu-input defaultvalue="…">` without a `value`: start from the default, like native. */
+    if (!this.hasUpdated && (this.value == null || this.value === "") && this.defaultValue) {
+      this.value = this.defaultValue;
+    }
+    /* A password must not land in the reflected `defaultvalue` attribute. */
+    this.captureDefaultValue(String(this.value ?? ""), this.type === "password");
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._observeList(null);
   }
 
   override firstUpdated(_changed: PropertyValues<this>): void {
@@ -281,9 +298,6 @@ export class VuInput extends FormControlBase {
 
   override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
-    if (changed.has("id") && this.id.trim()) {
-      this._inputId = `${this.id.trim()}-input`;
-    }
     if (changed.has("disabled")) {
       if (this.disabled) {
         this.setAttribute("aria-disabled", "true");
@@ -302,6 +316,8 @@ export class VuInput extends FormControlBase {
 
   override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
+    this._observeList(this._resolveDatalist());
+    this._applyLabelledByElements();
     const flags = changed as Map<PropertyKey, unknown>;
     if (
       flags.has("value") ||
@@ -320,7 +336,14 @@ export class VuInput extends FormControlBase {
       flags.has("validationErrors") ||
       flags.has("required") ||
       flags.has("disabled") ||
-      flags.has("readonly")
+      flags.has("readonly") ||
+      flags.has("type") ||
+      flags.has("pattern") ||
+      flags.has("minlength") ||
+      flags.has("maxlength") ||
+      flags.has("min") ||
+      flags.has("max") ||
+      flags.has("step")
     ) {
       this.syncValidity();
     }
@@ -339,6 +362,7 @@ export class VuInput extends FormControlBase {
     const previous = emittedInputValue(this.type, this.value);
     this._resetValueState();
     this._validation.activate();
+    this._writeNativeValue();
     this.validateInput();
     this.syncFormValue();
     this.syncValidity();
@@ -365,9 +389,9 @@ export class VuInput extends FormControlBase {
     return this.value == null ? "" : String(this.value);
   }
 
-  protected override setValueFromFormState(state: FormState): void {
-    if (typeof state === "string") {
-      this.value = state;
+  protected override setValueFromFormState(formState: FormState): void {
+    if (typeof formState === "string") {
+      this.value = formState;
       return;
     }
     this._resetFileState();
@@ -385,6 +409,45 @@ export class VuInput extends FormControlBase {
 
   protected override getCustomErrorMessage(): string {
     return this.validationErrors[0] ?? "";
+  }
+
+  /**
+   * Native constraints (`pattern`, `minlength`/`maxlength`, `min`/`max`/`step`,
+   * `type=email|url`) live on the shadow control, which no form owns — copy its
+   * verdict to the host so `form.checkValidity()` / submit honour them.
+   * `valueMissing` is left to the base `required` check.
+   */
+  protected override validateForForm(): string {
+    if (this.type === "file" || this.readonly) return "";
+    const native = this._nativeControl;
+    if (!native) return "";
+    let failed: boolean;
+    let nativeMessage = "";
+    try {
+      /* Some engines (jsdom's number/range checks) throw while computing validity —
+         treat that as "no native verdict" rather than crashing the update. */
+      const validity = native.validity;
+      if (!validity || validity.valid) return "";
+      failed =
+        validity.typeMismatch ||
+        validity.patternMismatch ||
+        validity.tooShort ||
+        validity.tooLong ||
+        validity.rangeUnderflow ||
+        validity.rangeOverflow ||
+        validity.stepMismatch ||
+        validity.badInput;
+      if (failed) nativeMessage = native.validationMessage;
+    } catch {
+      return "";
+    }
+    if (!failed) return "";
+    return (
+      nativeMessage ||
+      msg("Please enter a valid value.", {
+        desc: "Fallback validation message when a native input constraint fails.",
+      })
+    );
   }
 
   protected override getNativeControl(): HTMLElement | null {
@@ -406,14 +469,88 @@ export class VuInput extends FormControlBase {
   }
 
   protected override onFormReset(): void {
-    this.setValueFromFormState(this.defaultValue);
+    this.setValueFromFormState(this.type === "password" ? this.formResetValue : this.defaultValue);
     this._validation.clear();
     this._showPassword = false;
     if (this.type === "file") this._resetFileState();
   }
 
   private get _inputElementId(): string {
-    return this.id.trim() ? `${this.id.trim()}-input` : this._inputId;
+    /* SSR DOM shims leave the native `id` undefined. */
+    const id = (this.id ?? "").trim();
+    return id ? `${id}-input` : this._inputId;
+  }
+
+  /** Resolves an IDREF in the host's tree (the shadow control cannot see light-DOM ids). */
+  private _resolveIdRef(id: string): Element | null {
+    const root = this.getRootNode() as Document | ShadowRoot;
+    return typeof root.getElementById === "function" ? root.getElementById(id) : null;
+  }
+
+  private _resolveDatalist(): HTMLDataListElement | null {
+    const id = this.list?.trim();
+    if (!id || this.type === "textarea" || this.type === "file") return null;
+    const el = this._resolveIdRef(id);
+    return el instanceof HTMLDataListElement ? el : null;
+  }
+
+  private _observeList(source: HTMLDataListElement | null): void {
+    if (source === this._listSource) return;
+    this._listObserver?.disconnect();
+    this._listObserver = null;
+    this._listSource = source;
+    if (!source || typeof MutationObserver === "undefined") return;
+    this._listObserver = new MutationObserver(() => this.requestUpdate());
+    this._listObserver.observe(source, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      characterData: true,
+    });
+  }
+
+  private _listOptions(
+    source: HTMLDataListElement | null,
+  ): Array<{ value: string; label: string | null }> {
+    if (!source) return [];
+    return Array.from(source.options).map((o) => ({
+      value: o.value,
+      label: o.hasAttribute("label") || o.textContent?.trim() ? o.label : null,
+    }));
+  }
+
+  private _labelledByTargets(): Element[] {
+    const ids = (this.ariaLabelledby ?? "").split(/\s+/).filter(Boolean);
+    const out: Element[] = [];
+    for (const id of ids) {
+      const el = this._resolveIdRef(id);
+      if (el) out.push(el);
+    }
+    return out;
+  }
+
+  private static get _supportsAriaElementRefs(): boolean {
+    return typeof Element !== "undefined" && "ariaLabelledByElements" in Element.prototype;
+  }
+
+  /** `aria-labelledby` across the shadow boundary: element references where supported. */
+  private _applyLabelledByElements(): void {
+    if (!VuInput._supportsAriaElementRefs) return;
+    const native = this._nativeControl as
+      | ((HTMLInputElement | HTMLTextAreaElement) & { ariaLabelledByElements: Element[] | null })
+      | undefined;
+    if (!native) return;
+    const targets = this._labelledByTargets();
+    native.ariaLabelledByElements = targets.length ? targets : null;
+  }
+
+  /** Text fallback for `ariaLabelledby` when element references are unsupported. */
+  private get _labelledByText(): string {
+    if (VuInput._supportsAriaElementRefs) return "";
+    return this._labelledByTargets()
+      .map((el) => (el.textContent ?? "").replace(/\s+/g, " ").trim())
+      .filter(Boolean)
+      .join(" ");
   }
 
   private get _hasLabel(): boolean {
@@ -429,9 +566,25 @@ export class VuInput extends FormControlBase {
   }
 
   private get _inputAriaLabel(): string | typeof nothing {
+    /* Like native naming, `aria-labelledby` wins over everything else. */
+    const labelledBy = this._labelledByText;
+    if (labelledBy) return labelledBy;
     if (this._hasLabel) return nothing;
-    const label = this.ariaLabel.trim();
+    const label =
+      this.ariaLabel.trim() ||
+      this.getAttribute("aria-label")?.trim() ||
+      this.externalLabelText() ||
+      "";
     return label ? label : nothing;
+  }
+
+  /** External `<label for>`: focus the field (file inputs open the picker like a native label). */
+  protected override onLabelActivation(_event: MouseEvent): void {
+    if (this.type === "file" && !this.readonly) {
+      this._nativeControl?.click();
+      return;
+    }
+    this._nativeControl?.focus();
   }
 
   private get _ariaDescribedBy(): string | typeof nothing {
@@ -461,6 +614,7 @@ export class VuInput extends FormControlBase {
         () => this.isEmpty(),
         this.requiredMessage || "This field is required.",
       ),
+      customFieldValidator(() => this.validateForForm()),
     ];
   }
 
@@ -469,6 +623,14 @@ export class VuInput extends FormControlBase {
     this._selectedFiles = [];
     this._selectedFileCount = 0;
     this._totalFileSize = 0;
+    /* Clear the native selection too, or re-picking the same file fires no `change`. */
+    if (this.type === "file" && this._nativeControl) this._nativeControl.value = "";
+  }
+
+  /** Validation reads the native control, which gets a new `value` only on the next render. */
+  private _writeNativeValue(): void {
+    if (this.type === "file" || !this._nativeControl) return;
+    this._nativeControl.value = String(this.value ?? "");
   }
 
   private _resetValueState(): void {
@@ -493,8 +655,15 @@ export class VuInput extends FormControlBase {
     this.value = target.value;
     this.syncFormValue();
     this.validateInput();
-    this.reemitNativeEvent("input", event);
+    /* The native `input` event is composed and already reaches the host — no re-emit. */
     this._emitValueChange(previous);
+  };
+
+  /** Enter in a single-line field: implicit submission of the native owner form. */
+  private _onTextKeydown = (event: KeyboardEvent): void => {
+    if (event.key !== "Enter" || isComposingKey(event) || event.defaultPrevented) return;
+    if (this.disabled) return;
+    submitOnEnter(event, this, () => this.internals.form ?? this.closest("form"));
   };
 
   private _onFocus = (event: Event): void => {
@@ -545,6 +714,8 @@ export class VuInput extends FormControlBase {
   private _onClear = (event: Event): void => {
     event.stopPropagation();
     this.clear();
+    /* The clear button fades out once the value is empty (and leaves focus order) — keep focus in the field. */
+    this._nativeControl?.focus();
   };
 
   private _onTogglePassword = (event: Event): void => {
@@ -565,15 +736,10 @@ export class VuInput extends FormControlBase {
   private _stepNumber(direction: 1 | -1): void {
     if (this.disabled || this.readonly) return;
     const previous = emittedInputValue(this.type, this.value);
-    const next = stepInputNumber(
-      this.value,
-      this.step,
-      this.min,
-      this.max,
-      direction,
-    );
+    const next = stepInputNumber(this.value, this.step, this.min, this.max, direction);
     if (next == null) return;
     this.value = next;
+    this._writeNativeValue();
     this.validateInput();
     this.syncFormValue();
     this._emitValueChange(previous);
@@ -608,8 +774,14 @@ export class VuInput extends FormControlBase {
     }
   };
 
+  /** Slotted content that gets a key has the focus: a button there handles Enter and Space itself. */
+  private _isFromSlot(event: KeyboardEvent): boolean {
+    return (event.target as Node).getRootNode() !== this.shadowRoot;
+  }
+
   private _onContainerKeydown = (event: KeyboardEvent): void => {
     if (this.disabled || (event.key !== "Enter" && event.key !== " ")) return;
+    if (this._isFromSlot(event)) return;
     const target = event.target as HTMLElement;
     if (
       target === this._nativeControl ||
@@ -633,12 +805,13 @@ export class VuInput extends FormControlBase {
   };
 
   private _onAffixKeydown = (side: "start" | "end", event: KeyboardEvent): void => {
-    if (event.key !== "Enter" && event.key !== " ") return;
+    if ((event.key !== "Enter" && event.key !== " ") || this._isFromSlot(event)) return;
     event.preventDefault();
     this._onAffixActivate(side, event);
   };
 
   private get _renderHost(): InputRenderHost {
+    const datalist = this._resolveDatalist();
     return {
       type: this.type,
       value: this.value,
@@ -669,12 +842,12 @@ export class VuInput extends FormControlBase {
       pattern: this.pattern,
       minlength: this.minlength,
       maxlength: this.maxlength,
-      list: this.list,
+      listId: datalist ? `${this._inputElementId}-list` : null,
+      listOptions: this._listOptions(datalist),
       nativeSize: this.nativeSize,
       autofocus: this.autofocus,
       capture: this.capture,
       ariaLabel: this.ariaLabel,
-      ariaLabelledby: this.ariaLabelledby,
       selectedFileName: this._selectedFileName,
       totalFileSize: this._totalFileSize,
       selectedFileCount: this._selectedFileCount,
@@ -696,11 +869,13 @@ export class VuInput extends FormControlBase {
       isNumberInput: this.type === "number",
       isPickerType: this._opensNativePicker,
       showFileInfo: this.type === "file" && this._totalFileSize > 0,
+      clearAvailable: this.clearable && !this.disabled && !this.readonly,
       showClear: this._showClear,
       fileSizeLabel: formatInputFileSize(this._totalFileSize),
       onContainerClick: this._onContainerClick,
       onContainerKeydown: this._onContainerKeydown,
       onInput: this._commitInput,
+      onTextKeydown: this._onTextKeydown,
       onFocus: this._onFocus,
       onBlur: this._onBlur,
       onFileChange: this._onFileChange,

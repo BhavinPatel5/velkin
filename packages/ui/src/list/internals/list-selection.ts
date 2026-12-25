@@ -36,7 +36,25 @@ export function listFocusableItems(items: readonly VuListitem[]): VuListitem[] {
   return items.filter((item) => !item.disabled && !isListSubheader(item));
 }
 
-/** Toggles selection for one activation; returns the next `selectedValues`. */
+/**
+ * Proposed selection after one activation, computed without touching any item
+ * (controlled lists only emit it; the parent decides).
+ */
+export function listProposedSelection(
+  items: readonly VuListitem[],
+  selection: VuListSelectionMode,
+  activated: VuListitem,
+): { values: string[]; items: VuListitem[] } {
+  if (selection === "none") return { values: [], items: [] };
+  const rows = items.filter((item) => !isListSubheader(item));
+  const next =
+    selection === "single"
+      ? rows.filter((item) => item === activated)
+      : rows.filter((item) => (item === activated ? !item.selected : item.selected));
+  return { values: next.map((item) => item.value || ""), items: next };
+}
+
+/** Toggles selection for one activation (uncontrolled); returns the next `selectedValues`. */
 export function listSelectionAfterActivate(
   items: readonly VuListitem[],
   selection: VuListSelectionMode,

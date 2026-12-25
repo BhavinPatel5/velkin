@@ -38,23 +38,35 @@ export function mcpPackageRoot(): string {
   }
 }
 
-function requireFromHere() {
-  return createRequire(import.meta.url);
+/** `packageName` in the `node_modules` of `from` or a folder above it. */
+function findInstalledPackage(packageName: string, from: string): string | null {
+  for (let dir = resolve(from); ; dir = dirname(dir)) {
+    const root = join(dir, "node_modules", packageName);
+    if (existsSync(join(root, "package.json"))) return root;
+    if (dirname(dir) === dir) return null;
+  }
 }
 
 function readJson(path: string): unknown {
   return JSON.parse(readFileSync(path, "utf8"));
 }
 
-function resolvePackageRoot(packageName: string, envVar: string | undefined, monorepoFolder: string): string | null {
+function resolvePackageRoot(
+  packageName: string,
+  envVar: string | undefined,
+  monorepoFolder: string,
+): string | null {
   const envRoot = envVar?.trim();
   if (envRoot && existsSync(join(resolve(envRoot), "package.json"))) {
     return resolve(envRoot);
   }
+  /* The app's own version first: with `npx` this server runs from another folder. */
+  const installed =
+    findInstalledPackage(packageName, process.cwd()) ??
+    findInstalledPackage(packageName, dirname(fileURLToPath(import.meta.url)));
+  if (installed) return installed;
   try {
-    const req = requireFromHere();
-    const resolved = req.resolve(`${packageName}/package.json`);
-    return dirname(resolved);
+    return dirname(createRequire(import.meta.url).resolve(`${packageName}/package.json`));
   } catch {
     const mono = join(mcpPackageRoot(), "..", monorepoFolder);
     if (existsSync(join(mono, "package.json"))) return mono;
@@ -94,19 +106,70 @@ export function loadVelkinComponentsCached(): VelkinComponentEntry[] {
   return getCached("velkin-components", 60_000, () => loadSnapshot().components);
 }
 
+/** `vu-date-picker`, `VuDatePicker`, `DatePicker`, `Date Picker` and import paths → `date-picker`. */
 export function normalizeComponentKey(input: string): string {
   return input
     .trim()
+    .replace(/^@velkin\/[\w-]+\//i, "")
+    .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
     .toLowerCase()
-    .replace(/^@velkin\/(ui|react|vue)\//, "")
-    .replace(/^vu-/, "")
-    .replace(/[^a-z0-9-]/g, "");
+    .replace(/[\s_]+/g, "-")
+    .replace(/[^a-z0-9-]/g, "")
+    .replace(/^vu-/, "");
+}
+
+/** The component a tag, class name, display name or import path means. */
+export function findComponent<T extends { slug: string }>(components: T[], name: string): T | null {
+  /* Without dashes, because a folder or class can be split differently: `list-item`, `VuListitem`. */
+  const squash = (key: string) => key.replace(/-/g, "");
+  const key = squash(normalizeComponentKey(name));
+  return key ? (components.find((c) => squash(c.slug) === key) ?? null) : null;
+}
+
+/** Components with `text` in the name, tag or summary. */
+export function findByText<T extends { slug: string; name: string; tag: string; summary: string }>(
+  components: T[],
+  text: string,
+): T[] {
+  const q = text.trim().toLowerCase();
+  if (!q) return [];
+  const key = normalizeComponentKey(text);
+  return components.filter(
+    (c) =>
+      c.slug.includes(q) ||
+      (key !== "" && c.slug.includes(key)) ||
+      c.name.toLowerCase().includes(q) ||
+      c.tag.includes(q) ||
+      c.summary.toLowerCase().includes(q),
+  );
+}
+
+export function fitsTier(item: { tier: string }, tier?: string | null): boolean {
+  return !tier || tier === "all" || item.tier === tier;
+}
+
+/** What a list needs of a component. Its API is large and has a tool of its own. */
+export function toCatalogEntry(c: VelkinComponentEntry) {
+  return {
+    slug: c.slug,
+    tag: c.tag,
+    name: c.name,
+    category: c.category,
+    tier: c.tier,
+    status: c.status,
+    since: c.since,
+    summary: c.summary,
+    reactImport: c.reactImport,
+    vueImport: c.vueImport,
+    litImport: c.litImport,
+  };
 }
 
 export function resolveComponentEntry(query: string): ResolvedComponent | null {
   const key = normalizeComponentKey(query);
+  if (!key) return null;
   const components = loadVelkinComponentsCached();
-  const exact = components.find((c) => c.slug === key || c.tag === `vu-${key}` || c.tag === query);
+  const exact = findComponent(components, query);
   if (exact) return { entry: exact, match: "exact", requested: query };
   const fuzzy = components.find(
     (c) => c.slug.includes(key) || c.name.toLowerCase().includes(key) || c.tag.includes(key),
@@ -121,6 +184,9 @@ export function listComponentExportsFromPackage(packageRoot: string): string[] {
   return Object.keys(exports)
     .filter((k) => k.startsWith("./") && !k.includes("*") && k !== "./")
     .map((k) => k.slice(2))
-    .filter((k) => !["vite", "webpack", "rollup", "auto-import", "custom-elements.json", "all"].includes(k))
+    .filter(
+      (k) =>
+        !["vite", "webpack", "rollup", "auto-import", "custom-elements.json", "all"].includes(k),
+    )
     .sort();
 }

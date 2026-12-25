@@ -1,5 +1,5 @@
 import type { VuTabItem } from "../../tab-item/tab-item.js";
-import type { VuTabNormalizedItem } from "../tab.types.js";
+import type { VuTabNormalizedItem, VuTabOrientation } from "../tab.types.js";
 
 const SLOT_MEMBER_SELECTOR = "vu-tab-item";
 
@@ -25,11 +25,7 @@ export function resolveTabSlotMembers(host: Element, assigned: VuTabItem[]): VuT
 }
 
 /** True when slotted `<vu-tab-item>` children should drive the control. */
-export function tabUsesSlotItems(
-  host: Element,
-  assigned: VuTabItem[],
-  statesCount = 0,
-): boolean {
+export function tabUsesSlotItems(host: Element, assigned: VuTabItem[], statesCount = 0): boolean {
   if (resolveTabSlotMembers(host, assigned).length > 0) return true;
   /* Empty `states` stays in slot mode so SSR matches the client before light DOM is visible. */
   return statesCount === 0;
@@ -42,7 +38,6 @@ export function tabItemFromElement(el: VuTabItem): VuTabNormalizedItem {
     label: el.label,
     icon: el.icon,
     disabled: el.disabled,
-    color: el.color || undefined,
   };
 }
 
@@ -51,22 +46,38 @@ export function tabItemsFromSlot(members: VuTabItem[]): VuTabNormalizedItem[] {
   return members.filter((el) => el.value).map((el) => tabItemFromElement(el));
 }
 
-/** Syncs selection, disabled, and label collapse onto slotted segment children. */
+/** Syncs selection, tab stop, disabled, and label collapse onto slotted segment children. */
 export function syncTabSlotMembers(
   members: VuTabItem[],
   options: {
     selectedIndex: number;
+    stopIndex: number;
     hostDisabled: boolean;
     labelCollapsed: boolean;
+    iconOnly?: boolean;
+    orientation?: VuTabOrientation;
+    block?: boolean;
   },
 ): void {
-  const { selectedIndex, hostDisabled, labelCollapsed } = options;
+  const {
+    selectedIndex,
+    stopIndex,
+    hostDisabled,
+    labelCollapsed,
+    iconOnly = false,
+    orientation = "horizontal",
+    block = false,
+  } = options;
   for (let i = 0; i < members.length; i++) {
     const member = members[i];
     const selected = i === selectedIndex;
     member.selected = selected;
+    member.tabStop = i === stopIndex;
     member.segmentDisabled = hostDisabled;
     member.labelCollapsed = labelCollapsed && !selected;
+    member.iconOnly = iconOnly;
+    member.orientation = orientation;
+    member.block = block;
   }
 }
 

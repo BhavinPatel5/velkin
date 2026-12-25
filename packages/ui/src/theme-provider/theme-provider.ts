@@ -1,4 +1,5 @@
 import { html, LitElement } from "lit";
+import { defaultTruePresenceConverter } from "../internals/utils/boolean-attribute.js";
 import { customElement, property } from "lit/decorators.js";
 import { createContext, provide } from "@lit/context";
 import { isClient } from "../internals/utils/env.js";
@@ -17,6 +18,7 @@ import {
   detachHostThemeSheet,
   type ThemeHostSheetState,
 } from "./internals/theme-injection.js";
+import { hiddenHost } from "../internals/styles/hidden-host.css.js";
 import { themeProviderStyles } from "./theme-provider.style.js";
 import type {
   VuThemeProviderChangeDetail,
@@ -33,8 +35,9 @@ export type {
   ThemeConfig,
   ThemePreference,
   VuThemeConfig,
-  VuThemeSeeds,
-  VuThemeVars,
+  VuThemeDensity,
+  VuThemeRadius,
+  VuThemeTint,
 } from "./theme-provider.types.js";
 export { VU_THEME_EVENT } from "./internals/theme-core.js";
 
@@ -52,24 +55,24 @@ export const themeContext = createContext<ThemeContextValue>("vu/theme");
  *
  * @slot - App subtree that inherits theme tokens and locale.
  *
- * @property {VuThemeConfig} theme - Brand seeds (`primary`, intents, `radius`, `spacing`, `tint`, fonts) plus optional per-mode seeds and raw `vars`.
+ * @property {VuThemeConfig} theme - Theme inputs: `primary`, `neutral`, `tint`, `radius` (`sharp` | `default` | `round`), `density` (`compact` | `default` | `comfortable`) and font stacks. Everything else derives from them, so any combination stays consistent and accessible.
  * @property {VuThemeProviderScope} scope - Where CSS variables are applied. Default: `"root"`.
  * @property {ThemePreference} preference - Stored UI preference. Default: `"system"`.
  * @property {boolean} persist - Persists preference to localStorage when scope includes root. Default: `true`.
+ * @property {string} storageKey - localStorage key used when `persist` is on. Default: `"vu-theme-preference"`.
  * @property {boolean} broadcast - Emits global theme events when the active mode changes. Default: `true`.
  * @property {string} locale - BCP 47 locale for built-in `msg()` strings. Default: `"en"`.
  * @property {boolean} injectStyles - When false, skips injected token styles. Default: `true`.
- * @property {boolean} vibrantpalette - Higher-contrast soft intent foregrounds. Default: `false`.
  * @property {boolean} glass - App-wide glassmorphism for elevated surfaces and overlays. Does not paint a page background gradient — set your own. Default: `true`.
  *
  * @method setPreference - Sets preference, optionally persists, and emits theme events when broadcast is true.
  * @method togglePreference - Cycles preference light, dark, then system.
  *
- * @fires {CustomEvent<VuThemeProviderChangeDetail>} vu-theme - Bubbles when broadcast is true.
+ * @fires {CustomEvent<VuThemeProviderChangeDetail>} vu-theme - Dispatched on the provider (non-bubbling) when `broadcast` is true; a matching event is also dispatched on `window` for global listeners.
  */
 @customElement("vu-theme-provider")
 export class VuThemeProvider extends LitElement {
-  /** Brand seeds expanded into a full palette; `vars` overrides individual `--vu-*` tokens. */
+  /** Theme inputs expanded into the full light and dark token sheets. */
   @property({ type: Object, attribute: false })
   theme?: VuThemeConfig;
 
@@ -82,11 +85,15 @@ export class VuThemeProvider extends LitElement {
   preference: ThemePreference = "system";
 
   /** Persists preference to localStorage when scope includes root. */
-  @property({ type: Boolean })
+  @property({ type: Boolean, converter: defaultTruePresenceConverter })
   persist = true;
 
+  /** localStorage key used when `persist` is on. */
+  @property({ type: String })
+  storageKey = THEME_KEY;
+
   /** Emits global theme events when the active mode changes. */
-  @property({ type: Boolean })
+  @property({ type: Boolean, converter: defaultTruePresenceConverter })
   broadcast = true;
 
   /** BCP 47 locale for built-in `msg()` strings. */
@@ -94,15 +101,11 @@ export class VuThemeProvider extends LitElement {
   locale = "en";
 
   /** When false, skips injected token styles. */
-  @property({ type: Boolean, reflect: true })
+  @property({ type: Boolean, reflect: true, converter: defaultTruePresenceConverter })
   injectStyles = true;
 
-  /** Higher-contrast soft intent foregrounds. */
-  @property({ type: Boolean, reflect: true })
-  vibrantpalette = false;
-
   /** App-wide glassmorphism for elevated surfaces, overlays, chrome, and fields (no page gradient injection). */
-  @property({ type: Boolean, reflect: true })
+  @property({ type: Boolean, reflect: true, converter: defaultTruePresenceConverter })
   glass = true;
 
   @provide({ context: themeContext })
@@ -113,8 +116,13 @@ export class VuThemeProvider extends LitElement {
 
   private media: MediaQueryList | null = null;
   private hostSheet: ThemeHostSheetState = { hostSheet: null, hostStyleEl: null };
+  /** Mode last written to the DOM; a change (not the first paint) suppresses transitions. */
+  private _appliedMode: "light" | "dark" | null = null;
+  private _transitionSuppressRaf = 0;
+  /** Restores the durations zeroed by a theme switch (also run on disconnect). */
+  private _restoreDurations: (() => void) | null = null;
 
-  static override styles = themeProviderStyles;
+  static override styles = [themeProviderStyles, hiddenHost];
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -130,10 +138,15 @@ export class VuThemeProvider extends LitElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.media?.removeEventListener("change", this.onSystemChange);
+    // Never leave zeroed durations behind if removed mid theme switch.
+    this._restoreDurations?.();
     detachHostThemeSheet(this.hostSheet, this.scope, this.renderRoot);
   }
 
   protected override willUpdate(changed: Map<string, unknown>): void {
+    this.scope ??= "root";
+    this.preference ??= "system";
+    this.locale ??= "en";
     if (changed.has("locale")) {
       this._syncLocale();
     }
@@ -142,7 +155,6 @@ export class VuThemeProvider extends LitElement {
     const scopeChanged = changed.has("scope");
     const themeChanged = changed.has("theme");
     const injectChanged = changed.has("injectStyles");
-    const vibrantChanged = changed.has("vibrantpalette");
     const glassChanged = changed.has("glass");
 
     let modeChanged = false;
@@ -159,7 +171,7 @@ export class VuThemeProvider extends LitElement {
     const canApplyNow = this.scope === "host" || hydrated;
     if (
       canApplyNow &&
-      (modeChanged || scopeChanged || themeChanged || injectChanged || vibrantChanged || glassChanged)
+      (modeChanged || scopeChanged || themeChanged || injectChanged || glassChanged)
     ) {
       this.applyVariables();
     }
@@ -170,7 +182,6 @@ export class VuThemeProvider extends LitElement {
       themeChanged ||
       scopeChanged ||
       injectChanged ||
-      vibrantChanged ||
       glassChanged
     ) {
       this.pushContext();
@@ -187,17 +198,15 @@ export class VuThemeProvider extends LitElement {
   setPreference(pref: ThemePreference): void {
     try {
       if (this.persist && (this.scope === "root" || this.scope === "both")) {
-        localStorage.setItem(THEME_KEY, pref);
+        localStorage.setItem(this.storageKey || THEME_KEY, pref);
       }
-    } catch {
-
-    }
+    } catch {}
     this.preference = pref;
     this._emitThemeChangeGlobal();
   }
 
   togglePreference(): ThemePreference {
-    const current = this.preference ?? getThemePreference();
+    const current = this.preference ?? getThemePreference(this.storageKey);
     const next: ThemePreference =
       current === "light" ? "dark" : current === "dark" ? "system" : "light";
     this.setPreference(next);
@@ -207,7 +216,7 @@ export class VuThemeProvider extends LitElement {
   /** After hydrate — writing `preference` in firstUpdated would trigger Lit change-in-update. */
   private _queuePersistedPreferenceRestore(): void {
     if (!this.persist || !isClient() || this.preference !== "system") return;
-    const stored = getThemePreference();
+    const stored = getThemePreference(this.storageKey);
     if (stored === "system") return;
     queueMicrotask(() => {
       if (!this.isConnected || !this.persist || this.preference !== "system") return;
@@ -216,11 +225,12 @@ export class VuThemeProvider extends LitElement {
   }
 
   private onSystemChange = (): void => {
-    if ((this.preference ?? getThemePreference()) === "system") {
+    if ((this.preference ?? getThemePreference(this.storageKey)) === "system") {
       this.mode = resolveActualTheme("system");
       this.applyVariables();
       this.pushContext();
-      this._dispatchVuTheme(this._themeChangeDetail());
+      /* Same gate as every other emission: broadcast=false stays silent on OS flips. */
+      if (this.broadcast) this._dispatchVuTheme(this._themeChangeDetail());
     }
   };
 
@@ -231,7 +241,10 @@ export class VuThemeProvider extends LitElement {
   }
 
   private applyVariables(): void {
-    this.toggleAttribute("data-vibrant-palette", this.vibrantpalette);
+    if (this._appliedMode !== null && this._appliedMode !== this.mode) {
+      this._suppressTransitionsForThemeSwitch();
+    }
+    this._appliedMode = this.mode;
     this.toggleAttribute("data-glass", this.glass);
     applyThemeVariables({
       el: this,
@@ -240,11 +253,46 @@ export class VuThemeProvider extends LitElement {
       mode: this.mode,
       scope: this.scope,
       injectStyles: this.injectStyles,
-      theme: this.theme,
+      theme: this.theme ?? undefined,
       preference: this.preference,
       broadcast: this.broadcast,
-      vibrantPalette: this.vibrantpalette,
       glass: this.glass,
+    });
+  }
+
+  /**
+   * Light/dark switch: every colour transition would otherwise cross-fade the whole UI.
+   * Components time transitions with `--vu-duration-*`, and custom properties inherit through
+   * shadow roots, so zeroing them inline on the theme root for two frames suppresses every
+   * transition without per-component code. Consumer inline values are restored afterwards.
+   */
+  private _suppressTransitionsForThemeSwitch(): void {
+    if (!isClient() || typeof requestAnimationFrame !== "function") return;
+    const targets: HTMLElement[] = [this];
+    if (this.scope === "root" || this.scope === "both") targets.push(document.documentElement);
+    const tokens = ["fast", "normal", "slow", "exit"].map((t) => `--vu-duration-${t}`);
+    const saved = targets.map((el) =>
+      tokens.map((t) => [el.style.getPropertyValue(t), el.style.getPropertyPriority(t)] as const),
+    );
+    // A switch during a pending restore keeps the original saved values.
+    if (this._restoreDurations) {
+      cancelAnimationFrame(this._transitionSuppressRaf);
+    } else {
+      this._restoreDurations = () => {
+        cancelAnimationFrame(this._transitionSuppressRaf);
+        this._restoreDurations = null;
+        targets.forEach((el, i) =>
+          tokens.forEach((t, j) => {
+            const [value, priority] = saved[i]![j]!;
+            if (value) el.style.setProperty(t, value, priority);
+            else el.style.removeProperty(t);
+          }),
+        );
+      };
+    }
+    targets.forEach((el) => tokens.forEach((t) => el.style.setProperty(t, "0ms")));
+    this._transitionSuppressRaf = requestAnimationFrame(() => {
+      this._transitionSuppressRaf = requestAnimationFrame(() => this._restoreDurations?.());
     });
   }
 
@@ -271,14 +319,14 @@ export class VuThemeProvider extends LitElement {
   }
 
   private _syncLocale(): void {
-    void setLocale(this.locale);
+    void setLocale(this.locale ?? "en");
   }
 
   private pushContext(): void {
     this._ctx = {
       mode: this.mode,
       preference: this.preference,
-      theme: createTheme(this.theme, this),
+      theme: createTheme(this.theme ?? undefined, this),
       setPreference: (pref: ThemePreference) => this.setPreference(pref),
       togglePreference: () => this.togglePreference(),
     };

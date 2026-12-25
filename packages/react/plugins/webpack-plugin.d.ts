@@ -5,10 +5,8 @@ import { WebpackPluginInstance } from 'webpack';
  */
 
 interface VelkinReactPluginOptions {
-  treeShake?: boolean;
+    treeShake?: boolean;
 }
-declare function velkinReact(
-  options?: VelkinReactPluginOptions,
-): WebpackPluginInstance;
+declare function velkinReact(options?: VelkinReactPluginOptions): WebpackPluginInstance;
 
 export { type VelkinReactPluginOptions, velkinReact };

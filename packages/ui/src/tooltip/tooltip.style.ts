@@ -4,13 +4,21 @@ import {
   glassOverlayHost,
   glassReducedTransparency,
 } from "../internals/styles/glass-surface.css.js";
+import {
+  overlaySurface,
+  overlaySurfaceTokens,
+} from "../internals/styles/overlay-surface.css.js";
 
 export const tooltipStyles = css`
   ${overlaySurfaceGuard}
   ${glassOverlayHost}
   ${glassReducedTransparency}
+  ${overlaySurfaceTokens}
 
   :host {
+    /* Help tag: a small panel whose corner scales with its size (~6px at md), not the
+       large overlay radius, which turned a one-line tag into a capsule. */
+    --tooltip-radius: calc(var(--vu-radius) * 0.6);
     display: inline-block;
     position: relative;
     font-family: var(--vu-font-sans);
@@ -18,21 +26,36 @@ export const tooltipStyles = css`
 
     --tooltip-panel-bg: var(--vu-color-overlay);
     --tooltip-panel-fg: var(--vu-color-overlay-foreground);
-    --tooltip-border-color: var(--vu-color-border);
-    --tooltip-shadow: var(--vu-shadow-overlay);
-    --tooltip-drop-shadow: 0 var(--vu-space-1) var(--vu-space-3)
-      color-mix(in oklab, var(--vu-color-overlay-foreground) 16%, transparent);
-    --tooltip-radius: min(24px, var(--vu-radius-2xl));
+    /* Same hairline overlay edge as menus; the shadow carries separation. */
+    --tooltip-border-color: var(--vu-color-overlay-edge);
+    /* Help tags carry a subtle shadow, lighter than menus / popovers. */
+    --tooltip-shadow: var(--vu-shadow-2);
+    /* Arrow silhouette shadow: shadow palette only (rule 30 — never tint with the foreground). */
+    /* Same weight as the arrowless bubble's shadow (a 12px blur read as a halo around the tag). */
+    --tooltip-drop-shadow: 0 var(--vu-space-half) var(--vu-space-1-5) var(--vu-shadow-key);
     --tooltip-pad-block: var(--vu-space-1);
     --tooltip-pad-inline: var(--vu-space-2);
     --tooltip-font-size: var(--vu-font-size-xs);
-    --tooltip-max-width: 300px;
+    --tooltip-max-width: calc(var(--vu-spacing) * 75);
+    --tooltip-fill: var(--vu-overlay-fill);
     --tooltip-arrow-box: var(--vu-space-2);
     --tooltip-arrow-inset: var(--vu-border-width);
     --tooltip-arrow-edge-pad: var(--vu-space-4);
     --tooltip-left: 0px;
     --tooltip-top: 0px;
     --tooltip-width: max-content;
+
+    /* Role C′ overlay surface (shared module) for the bubble. */
+    --overlay-surface-bg: color-mix(
+      in oklab,
+      var(--tooltip-panel-bg) var(--tooltip-fill),
+      transparent
+    );
+    --overlay-surface-fg: var(--tooltip-panel-fg);
+    --overlay-surface-border: var(--vu-border-width) solid var(--tooltip-border-color);
+    --overlay-surface-shadow: var(--tooltip-shadow);
+    --overlay-surface-radius: var(--tooltip-radius);
+    --overlay-surface-pad: var(--tooltip-pad-block) var(--tooltip-pad-inline);
   }
 
   :host([block]) {
@@ -40,26 +63,12 @@ export const tooltipStyles = css`
     inline-size: 100%;
   }
 
-  :host([tone="subtle"]:not([variant="outline"])) {
-    --tooltip-panel-bg: var(--vu-color-surface-secondary);
-    --tooltip-panel-fg: var(--vu-color-surface-secondary-foreground);
-  }
-
-  :host([tone="normal"]:not([variant="outline"])) {
-    --tooltip-panel-bg: var(--vu-color-overlay);
-    --tooltip-panel-fg: var(--vu-color-overlay-foreground);
-  }
-
-  :host([tone="strong"]:not([variant="outline"])) {
-    --tooltip-panel-bg: var(--vu-color-surface-tertiary);
-    --tooltip-panel-fg: var(--vu-color-surface-tertiary-foreground);
-  }
-
   :host([size="sm"]) {
     --tooltip-pad-block: var(--vu-space-half);
     --tooltip-pad-inline: var(--vu-space-1-5);
-    --tooltip-font-size: var(--vu-font-size-2xs, var(--vu-font-size-xs));
+    --tooltip-font-size: var(--vu-font-size-2xs);
     --tooltip-arrow-box: var(--vu-space-1-5);
+    --tooltip-radius: var(--vu-radius-sm);
   }
 
   :host([size="lg"]) {
@@ -67,38 +76,7 @@ export const tooltipStyles = css`
     --tooltip-pad-inline: var(--vu-space-2-5);
     --tooltip-font-size: var(--vu-font-size-sm);
     --tooltip-arrow-box: var(--vu-space-2-5);
-  }
-
-  :host([radius="sm"]) {
-    --tooltip-radius: var(--vu-radius-lg);
-  }
-
-  :host([radius="md"]) {
-    --tooltip-radius: min(24px, var(--vu-radius-2xl));
-  }
-
-  :host([radius="lg"]) {
-    --tooltip-radius: min(28px, var(--vu-radius-2xl));
-  }
-
-  :host([variant="elevated"]) {
-    --tooltip-shadow: var(--vu-shadow-overlay);
-  }
-
-  :host([variant="soft"]) {
-    --tooltip-panel-bg: var(--vu-color-surface-secondary);
-    --tooltip-panel-fg: var(--vu-color-surface-secondary-foreground);
-    --tooltip-shadow: none;
-    --tooltip-drop-shadow: none;
-    --tooltip-border-color: transparent;
-  }
-
-  :host([variant="outline"]) {
-    --tooltip-shadow: none;
-    --tooltip-drop-shadow: none;
-    /* Outline uses border (not separator) so the stroke reads on the panel. */
-    --tooltip-border-color: var(--vu-color-border);
-    --tooltip-panel-bg: transparent;
+    --tooltip-radius: calc(var(--vu-radius) * 0.8);
   }
 
   [part="trigger"] {
@@ -122,39 +100,38 @@ export const tooltipStyles = css`
     pointer-events: none;
     left: var(--tooltip-left);
     top: var(--tooltip-top);
+    /* The UA popover style sets every inset to 0; with left + a max-content width an RTL
+       document drops left (over-constrained) and pins the panel to the right edge. */
+    right: auto;
+    bottom: auto;
     width: var(--tooltip-width);
     transition: none;
   }
 
-  :host([interactive]) [part="surface"]:popover-open {
+  /* WCAG 1.4.13 hoverable: the pointer can move onto an open bubble (to read or magnify it)
+     without dismissing it. "interactive" additionally keeps focus moves into the bubble open. */
+  [part="surface"]:popover-open {
     pointer-events: auto;
   }
 
+  ${overlaySurface('[part="content"]')}
+
   [part="content"] {
     position: relative;
-    box-sizing: border-box;
-    background: color-mix(
-      in oklab,
-      var(--tooltip-panel-bg) var(--vu-overlay-fill, 100%),
-      transparent
-    );
-    color: var(--tooltip-panel-fg);
-    border: var(--vu-border-width) solid var(--tooltip-border-color);
-    box-shadow: var(--tooltip-shadow);
-    backdrop-filter: var(--vu-overlay-backdrop-filter);
-    -webkit-backdrop-filter: var(--vu-overlay-backdrop-filter);
-    padding: var(--tooltip-pad-block) var(--tooltip-pad-inline);
-    border-radius: var(--tooltip-radius);
     font-size: var(--tooltip-font-size);
-    line-height: var(--vu-line-height-snug, 1.35);
+    /* Help-tag text is regular weight whatever the trigger's weight (it would inherit it). */
+    font-weight: var(--vu-font-weight-normal);
+    line-height: var(--vu-line-height-snug);
     inline-size: max-content;
     max-inline-size: var(--tooltip-max-width);
     word-wrap: break-word;
+    /* A help tag reads from the start edge; never inherit the trigger's centring. */
+    text-align: start;
     overflow: visible;
   }
 
   /* drop-shadow follows the bubble + rotated arrow as one silhouette */
-  :host([arrow][variant="elevated"]) [part="content"] {
+  :host([arrow]) [part="content"] {
     box-shadow: none;
     filter: drop-shadow(var(--tooltip-drop-shadow));
   }
@@ -165,11 +142,7 @@ export const tooltipStyles = css`
     box-sizing: border-box;
     inline-size: var(--tooltip-arrow-box);
     block-size: var(--tooltip-arrow-box);
-    background: color-mix(
-      in oklab,
-      var(--tooltip-panel-bg) var(--vu-overlay-fill, 100%),
-      transparent
-    );
+    background: var(--overlay-surface-bg);
     border: var(--vu-border-width) solid var(--tooltip-border-color);
     pointer-events: none;
     z-index: -1;
@@ -180,6 +153,8 @@ export const tooltipStyles = css`
   }
 
   [part="surface"][data-side="top"] [part="content"]::before {
+    /* Outer half only: the inner half would double the translucent fill inside the bubble. */
+    clip-path: polygon(100% -3px, 100% 100%, -3px 100%);
     bottom: calc((var(--tooltip-arrow-box) / -2) + var(--tooltip-arrow-inset));
     left: calc(var(--tooltip-arrow-offset) - (var(--tooltip-arrow-box) / 2));
     transform: rotate(45deg);
@@ -188,6 +163,8 @@ export const tooltipStyles = css`
   }
 
   [part="surface"][data-side="bottom"] [part="content"]::before {
+    /* Outer half only: the inner half would double the translucent fill inside the bubble. */
+    clip-path: polygon(0 0, calc(100% + 3px) 0, 0 calc(100% + 3px));
     top: calc((var(--tooltip-arrow-box) / -2) + var(--tooltip-arrow-inset));
     left: calc(var(--tooltip-arrow-offset) - (var(--tooltip-arrow-box) / 2));
     transform: rotate(45deg);
@@ -196,6 +173,8 @@ export const tooltipStyles = css`
   }
 
   [part="surface"][data-side="left"] [part="content"]::before {
+    /* Outer half only: the inner half would double the translucent fill inside the bubble. */
+    clip-path: polygon(-3px 0, 100% 0, 100% calc(100% + 3px));
     right: calc((var(--tooltip-arrow-box) / -2) + var(--tooltip-arrow-inset));
     top: calc(var(--tooltip-arrow-offset) - (var(--tooltip-arrow-box) / 2));
     transform: rotate(45deg);
@@ -204,6 +183,8 @@ export const tooltipStyles = css`
   }
 
   [part="surface"][data-side="right"] [part="content"]::before {
+    /* Outer half only: the inner half would double the translucent fill inside the bubble. */
+    clip-path: polygon(0 -3px, 0 100%, calc(100% + 3px) 100%);
     left: calc((var(--tooltip-arrow-box) / -2) + var(--tooltip-arrow-inset));
     top: calc(var(--tooltip-arrow-offset) - (var(--tooltip-arrow-box) / 2));
     transform: rotate(45deg);
@@ -214,7 +195,6 @@ export const tooltipStyles = css`
   @media (prefers-contrast: more) {
     [part="content"] {
       border-width: var(--vu-border-width-emphasis);
-      border-color: var(--vu-color-border);
     }
   }
 

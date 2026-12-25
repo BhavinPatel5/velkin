@@ -5,9 +5,11 @@ import {
   canAddOption,
   filterOptions,
   getOptionValue,
+  rowForQuery,
   type ComboboxOptionsHost,
 } from "./combobox-options.js";
 import { selectOption, toggleSelectAll, type ComboboxSelectionHost } from "./combobox-selection.js";
+import { isComposingKey } from "../../internals/utils/composition.js";
 
 export type ComboboxListVirtualizer = {
   scrollToIndex: (index: number, options?: { align?: "start" | "center" | "end" | "auto" }) => void;
@@ -73,18 +75,34 @@ export function scrollActiveItemIntoView(host: ComboboxKeyboardHost): void {
   active?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
 }
 
-/** Moves roving highlight on Arrow/Tab/Home/End from the input wrapper. */
+/**
+ * Tab / Shift+Tab while the popup is open: close it and let the browser move focus
+ * (APG combobox; never `preventDefault`, or keyboard users are trapped — WCAG 2.1.2).
+ * The highlighted option is not committed, so tabbing through the field never changes the value.
+ */
+function closeOnTab(host: { open: boolean; dropdownPopover: { closeForTab: () => void } }): void {
+  if (host.open) host.dropdownPopover.closeForTab();
+}
+
+/** Moves roving highlight on Arrow/Home/End from the input wrapper. */
 export function handleComboboxKeydown(
   host: ComboboxKeyboardHost & {
     dropdownPopover: {
       openPopover: () => void;
       closePopover: (reason?: CloseReason) => Promise<void>;
+      closeForTab: () => void;
     };
   },
   event: KeyboardEvent,
 ): void {
-  const { key, shiftKey } = event;
+  if (isComposingKey(event)) return;
+  /* Space acts like Enter: a select-only field has no text to type it into. */
+  const key = event.key === " " ? "Enter" : event.key;
 
+  if (key === "Tab") {
+    closeOnTab(host);
+    return;
+  }
   if (!host.open && (key === "ArrowDown" || key === "ArrowUp" || key === "Enter")) {
     host.dropdownPopover.openPopover();
     event.preventDefault();
@@ -94,7 +112,8 @@ export function handleComboboxKeydown(
 
   const minIndex = 0;
   const maxIndex = host.headerRows + Math.max(0, host.filteredOptions.length) - 1;
-  if (host.activeIndex < minIndex) host.activeIndex = minIndex;
+  /* Typing passes through here too, and must not highlight a row. */
+  if (key === "Enter" && host.activeIndex < minIndex) host.activeIndex = minIndex;
 
   if (key === "ArrowDown") {
     const was = host.activeIndex < minIndex ? minIndex : host.activeIndex;
@@ -110,32 +129,21 @@ export function handleComboboxKeydown(
     event.preventDefault();
     return;
   }
-  if (key === "Tab") {
-    const was = host.activeIndex < minIndex ? minIndex : host.activeIndex;
-    host.activeIndex = shiftKey
-      ? was <= minIndex
-        ? maxIndex
-        : was - 1
-      : was >= maxIndex
-        ? minIndex
-        : was + 1;
-    scrollActiveItemIntoView(host);
-    event.preventDefault();
-    return;
-  }
   if (key === "Enter") {
     event.preventDefault();
     event.stopPropagation();
     commitDropdownEnter(host);
     return;
   }
-  if (host.readonly) {
-    if (key === "Escape") {
-      host.open = false;
-      event.preventDefault();
-    }
+  if (key === "Escape") {
+    // Select-only mode: the popover controller's window Escape handler cannot see focus
+    // inside this shadow root, so close here regardless of `readonly`.
+    event.preventDefault();
+    event.stopPropagation();
+    void host.dropdownPopover.closePopover("escape");
     return;
   }
+  if (host.readonly) return;
   if (key === "Home") {
     host.activeIndex = minIndex;
     scrollActiveItemIntoView(host);
@@ -150,14 +158,29 @@ export function handleComboboxKeydown(
 }
 
 /** Field-input key handler (Enter + arrow handoff into the listbox). */
-export function handleSearchKeydown(host: ComboboxKeyboardHost, e: KeyboardEvent): void {
+export function handleSearchKeydown(
+  host: ComboboxKeyboardHost & {
+    dropdownPopover: {
+      openPopover: () => void;
+      closePopover: (reason?: CloseReason) => Promise<void>;
+      closeForTab: () => void;
+    };
+  },
+  e: KeyboardEvent,
+): void {
+  if (isComposingKey(e)) return;
   const { key } = e;
+  if (key === "Tab") {
+    closeOnTab(host);
+    return;
+  }
   if (key === "Enter") {
     e.preventDefault();
     e.stopPropagation();
-    if (host.addOption && canAddOption(host)) {
+    if (!getOptionByActiveIndex(host) && canAddOption(host)) {
       emitComboboxAdd(host, host.query.trim());
       host.query = "";
+      host.editing = false;
       host.emitQueryChanged();
       filterOptions(host);
       return;
@@ -165,14 +188,20 @@ export function handleSearchKeydown(host: ComboboxKeyboardHost, e: KeyboardEvent
     commitDropdownEnter(host);
     return;
   }
-  if (key === "ArrowDown" || key === "ArrowUp" || key === "Tab") {
+  if (key === "ArrowDown" || key === "ArrowUp") {
     e.preventDefault();
     e.stopPropagation();
+    if (!host.open) {
+      if (!host.readonly && !host.disabled) host.dropdownPopover.openPopover();
+      return;
+    }
     const minIndex = 0;
     const maxIndex = host.headerRows + Math.max(0, host.filteredOptions.length) - 1;
-    const dir = key === "ArrowUp" || (key === "Tab" && e.shiftKey) ? -1 : 1;
-    if (host.activeIndex < minIndex) host.activeIndex = minIndex;
-    else {
+    const dir = key === "ArrowUp" ? -1 : 1;
+    if (host.activeIndex < minIndex) {
+      /* Down starts at the first option, not at "Select All". */
+      host.activeIndex = dir < 0 ? maxIndex : Math.min(host.headerRows, maxIndex);
+    } else {
       host.activeIndex =
         host.activeIndex + dir < minIndex
           ? maxIndex
@@ -182,10 +211,10 @@ export function handleSearchKeydown(host: ComboboxKeyboardHost, e: KeyboardEvent
     }
     scrollActiveItemIntoView(host);
   }
-  if (key === "Escape") {
+  if (key === "Escape" && host.open) {
     e.preventDefault();
     e.stopPropagation();
-    host.dropdownPopover.closePopover("escape");
+    void host.dropdownPopover.closePopover("escape");
   }
 }
 
@@ -196,7 +225,8 @@ export function focusOnOpen(
   const search = host.searchInputEl;
   if (search) {
     if (document.activeElement !== search) requestAnimationFrame(() => search.focus());
-    host.activeIndex = host.headerRows > 0 ? 0 : host.headerRows;
+    // First option row (not "Select All"), so Enter after typing commits the first match.
+    host.activeIndex = rowForQuery(host);
     scrollActiveItemIntoView(host);
     return;
   }

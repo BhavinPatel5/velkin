@@ -9,7 +9,11 @@ export function getCached<T>(key: string, ttlMs: number, loader: () => T): T {
   return value;
 }
 
-export async function getCachedAsync<T>(key: string, ttlMs: number, loader: () => Promise<T>): Promise<T> {
+export async function getCachedAsync<T>(
+  key: string,
+  ttlMs: number,
+  loader: () => Promise<T>,
+): Promise<T> {
   const hit = cache.get(key);
   if (hit && hit.expires > Date.now()) return hit.value as T;
   const pending = inflight.get(key);

@@ -1,2 +1,2 @@
-/** Intent override when selected; empty string inherits the parent `<vu-tab color>`. */
-export type VuTabItemColor = "default" | "primary" | "success" | "warning" | "danger" | "";
+/** Public type aliases for `<vu-tab-item>` (none: segment colour follows the parent `<vu-tab>`). */
+export {};

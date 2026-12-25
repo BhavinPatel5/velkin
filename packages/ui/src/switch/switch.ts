@@ -1,4 +1,4 @@
-import { LitElement, html, nothing, type PropertyValues } from "lit";
+import { LitElement, html, nothing } from "lit";
 import { property, customElement, state } from "lit/decorators.js";
 import { when } from "lit/directives/when.js";
 import { classMap } from "lit/directives/class-map.js";
@@ -10,33 +10,26 @@ import {
   renderFieldHint,
 } from "../internals/form/field-validation-render.js";
 import { slotOrPropVisible } from "../internals/utils/slot.js";
-import { normalizeSurfaceTone } from "../internals/utils/surface-tone.js";
 import {
   handleSwitchChange,
   updateSwitchVisualState,
   type SwitchChangeHost,
 } from "./internals/switch-change.js";
 import { switchStyles } from "./switch.style.js";
-import type {
-  VuSwitchChangeDetail,
-  VuSwitchColor,
-  VuSwitchSize,
-  VuSwitchTone,
-  VuSwitchValueClearedDetail,
-  VuSwitchVariant,
-} from "./switch.types.js";
+import type { VuSwitchSize, VuSwitchValueClearedDetail } from "./switch.types.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
+import type { VuSwitchChangeDetail, VuSwitchValidationErrorDetail } from "./switch.types.js";
 export type {
   VuSwitchChangeDetail,
-  VuSwitchColor,
   VuSwitchSize,
-  VuSwitchTone,
   VuSwitchValidationErrorDetail,
   VuSwitchValueClearedDetail,
-  VuSwitchVariant,
-} from "./switch.types.js";
+};
 import { reflectString } from "../internals/utils/reflect-string.js";
+
+/** Validator signature for `validations` (inherited from the form control base). */
+export type { VuFormValidation } from "../internals/form/form-control-base.js";
 
 /**
  * @element vu-switch
@@ -52,25 +45,21 @@ import { reflectString } from "../internals/utils/reflect-string.js";
  *
  * @slot label - Rich label markup; takes precedence over string `label` when assigned.
  * @slot hint - Optional helper copy (HTML); overrides string `hint` when assigned.
- * @slot error - Replaces default validation message list when assigned.
+ * @slot error - Replaces the default messages while a validation fails.
  *
  * @property {string} name - Form field name for submit (`name` attr).
  * @property {string} defaultvalue - Value restored on `<form reset>` (`defaultvalue` attr).
- * @property {string} formid - External `<form>` id (`formid` attr).
+ * @property {string} formid - External `<form>` id (`formid` attr; mapped onto the native `form` attribute).
  * @property {boolean} disabled - Non-interactive; blocks toggle (`disabled` attr).
  * @property {boolean} readonly - Focusable but cannot change checked state (`readonly` attr).
  * @property {boolean} required - Blocks valid submit when unchecked (`required` attr).
  * @property {string} requiredmessage - Custom `valueMissing` message (`requiredmessage` attr).
  * @property {string} label - Plain-text label; slotted `label` wins when assigned.
  * @property {string} hint - Helper text; `hint` slot wins when assigned.
- * @property {string} id - Host id forwarded to the internal input.
+ * @property {string} id - Native host `id` (reflects); the internal input id becomes `<id>-input`.
  * @property {string} value - Form submit token when checked (`value` attr).
- * @property {VuSwitchColor} color - Intent palette token for the checked accent. Default: `"primary"`.
- * @property {VuSwitchTone} tone - Neutral idle-track weight (`subtle`/`normal`/`strong`). Default: `"normal"`.
  * @property {VuSwitchSize} size - Track, gap, and label scale. Default: `"md"`.
- * @property {VuSwitchVariant} variant - Track paint recipe. Default: `"default"`.
  * @property {string} arialabel - Accessible name when no visible label.
- * @property {boolean} compact - Tighter hint/error spacing (`compact` attr). Default: `false`.
  * @property {boolean} defaultchecked - Restored by `reset()` / form reset (`defaultchecked` attr). Default: `false`.
  * @property {boolean} showerrors - Shows validation after first blur when `required` (`showerrors` attr). Default: `false`.
  * @property {boolean} validationactive - Drives invalid styling after activation (`validationactive` attr). Default: `false`.
@@ -88,11 +77,8 @@ import { reflectString } from "../internals/utils/reflect-string.js";
  * @csspart error-line - One default validation string when `slot="error"` is empty.
  * @csspart text - String `label` text when the `label` slot is empty.
  *
- * @cssproperty --sw-strong - Filled checked track surface (pinned by `color`).
+ * @cssproperty --sw-strong - Filled checked track surface. Default: `var(--vu-color-success)` (system green).
  * @cssproperty --sw-strong-hover - Hover fill when checked.
- * @cssproperty --sw-soft - Intent-tinted idle fill for variant soft.
- * @cssproperty --sw-edge - Unchecked border / outline-variant edge.
- * @cssproperty --sw-idle-track-bg - Unchecked track fill (`tone` surface stack; intent-tint when `variant="soft"`).
  * @cssproperty --switch-track-w - Track inline size (size-scaled).
  *
  * @fires {CustomEvent<VuSwitchChangeDetail>} vu-change - User toggle; `detail.checked` boolean; `detail.value` submit token or boolean.
@@ -101,7 +87,7 @@ import { reflectString } from "../internals/utils/reflect-string.js";
  *
  * @method check - Sets checked to true.
  * @method uncheck - Sets checked to false.
- * @method toggle - Flips checked state.
+ * @method toggle - Flips checked state (programmatic: no `vu-change`, like `check()` / `uncheck()`).
  * @method validateInput - Runs `required` validation; `vu-form` calls this when aggregating field errors.
  * @method reset - Resets to `defaultChecked`, clears validation UI, and dispatches `vu-clear`.
  */
@@ -121,28 +107,14 @@ export class VuSwitch extends FormControlBase {
   @property({ type: String }) label = "";
   /** Optional helper text; use `hint` slot for markup. Hidden when empty and no slotted hint. */
   @property({ type: String }) hint = "";
-  /** Host id forwarded to the internal input for `for` / `aria-*` wiring. */
-  @property({ type: String }) override id = "";
   /** Form submit token when checked; empty string yields native `on` in FormData. */
   @property(reflectString) value = "";
-  /** Token intent for the checked accent; use `default` for a neutral mark. */
-  @property({ type: String, reflect: true })
-  color: VuSwitchColor = "primary";
-  /** Neutral idle-track weight; `variant="soft"` still tints idle from `color`. */
-  @property({ type: String, reflect: true })
-  tone: VuSwitchTone = "normal";
   /** Discrete scale for the track, gap, and label text. */
   @property({ type: String, reflect: true })
   size: VuSwitchSize = "md";
-  /** Visual treatment of the track and label chrome. */
-  @property({ type: String, reflect: true })
-  variant: VuSwitchVariant = "default";
   /** Inner input accessible name when no string or slotted label (icon-only). */
   @property({ type: String })
   override ariaLabel = "";
-  /** Tighter hint/error margins and row gap for dense UIs. */
-  @property({ type: Boolean, reflect: true })
-  compact = false;
   /** Target checked state for `reset()` and `<form>.reset()`; reflects as `defaultchecked`. */
   @property({ type: Boolean, reflect: true })
   defaultChecked = false;
@@ -159,13 +131,33 @@ export class VuSwitch extends FormControlBase {
 
   private readonly _validation = new FieldValidationController(this, "vu-sw");
   _inputElement?: HTMLInputElement;
-  private _inputId = `vu-sw-${VuSwitch._idCounter++}`;
+  private readonly _generatedInputId = `vu-sw-${VuSwitch._idCounter++}`;
 
-  override willUpdate(changed: PropertyValues<this>): void {
-    super.willUpdate(changed);
-    if (changed.has("tone")) {
-      this.tone = normalizeSurfaceTone(this.tone, this);
+  /** Inner input id: `<host id>-input` when the host has an id. */
+  private get _inputId(): string {
+    const id = (this.id ?? "").trim(); /* SSR shims leave native `id` undefined. */
+    return id ? `${id}-input` : this._generatedInputId;
+  }
+
+  /** Initial `checked` (HTML attribute / first binding) — the native reset default. */
+  private _initialChecked: boolean | null = null;
+
+  /** Host `aria-label` names the inner control (the `ariaLabel` prop maps to `arialabel`). */
+  static override get observedAttributes(): string[] {
+    return [...super.observedAttributes, "aria-label", "id"];
+  }
+
+  override attributeChangedCallback(name: string, old: string | null, value: string | null): void {
+    if (name === "aria-label" || name === "id") {
+      if (old !== value) this.requestUpdate();
+      return;
     }
+    super.attributeChangedCallback(name, old, value);
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this._initialChecked ??= this.checked;
   }
 
   /** Checked state. */
@@ -220,7 +212,8 @@ export class VuSwitch extends FormControlBase {
   }
 
   protected override onFormReset(): void {
-    this.checked = this.defaultChecked;
+    /* Like native: an HTML `checked` is the reset default unless `defaultchecked` says so. */
+    this.checked = this.defaultChecked || !!this._initialChecked;
     this._validation.clear();
   }
 
@@ -235,7 +228,8 @@ export class VuSwitch extends FormControlBase {
 
     if (this._inputElement) {
       this._inputElement.checked = this.checked;
-      this._inputElement.disabled = this.disabled || this.readonly;
+      /* `readonly` stays focusable (click is cancelled instead). */
+      this._inputElement.disabled = this.disabled;
     }
 
     updateSwitchVisualState(this);
@@ -280,22 +274,10 @@ export class VuSwitch extends FormControlBase {
     this.checked = false;
   }
 
-  /** Flips checked state. */
+  /** Flips checked state. Programmatic, like `check()` / `uncheck()`: no `vu-change`. */
   toggle(): void {
     if (this.disabled || this.readonly) return;
     this.checked = !this.checked;
-    this.validateInput();
-    const detail: VuSwitchChangeDetail = {
-      checked: this.checked,
-      value: this.value.trim() !== "" ? (this.checked ? this.value : undefined) : this.checked,
-    };
-    this.dispatchEvent(
-      new CustomEvent<VuSwitchChangeDetail>("vu-change", {
-        detail,
-        bubbles: true,
-        composed: true,
-      }),
-    );
   }
 
   /** Resets to `defaultChecked`, clears validation UI, and dispatches `vu-clear`. */
@@ -323,9 +305,24 @@ export class VuSwitch extends FormControlBase {
 
   private get _inputAriaLabel(): string | typeof nothing {
     if (this._hasTextContent) return nothing;
-    const a = this.ariaLabel.trim();
+    const a =
+      this.ariaLabel.trim() ||
+      this.getAttribute("aria-label")?.trim() ||
+      this.externalLabelText() ||
+      "";
     return a ? a : nothing;
   }
+
+  /** External `<label for>`: toggle like a native labelled switch. */
+  protected override onLabelActivation(_event: MouseEvent): void {
+    this._inputElement?.focus();
+    this._inputElement?.click();
+  }
+
+  /** `readonly`: cancel the activation so the checked state is restored (no `change`). */
+  private _onInputClick = (e: MouseEvent): void => {
+    if (this.readonly && !this.disabled) e.preventDefault();
+  };
 
   private get _ariaDescribedBy(): string | typeof nothing {
     const ids = this._validation.ariaDescribedBy();
@@ -343,7 +340,7 @@ export class VuSwitch extends FormControlBase {
     if (this.disabled || this.readonly) return;
     if (e.key === " " || e.key === "Enter") {
       e.preventDefault();
-      this._inputElement?.click();
+      if (!e.repeat) this._inputElement?.click();
     }
   };
 
@@ -375,7 +372,9 @@ export class VuSwitch extends FormControlBase {
             .checked="${this.checked}"
             @blur=${this.handleBlur}
             @keydown=${this._onKeyDown}
-            .disabled="${this.disabled || this.readonly}"
+            @click=${this._onInputClick}
+            .disabled="${this.disabled}"
+            aria-readonly=${this.readonly ? "true" : nothing}
             .value="${this.value}"
             ?required=${this.required}
             @change=${this.handleChange}

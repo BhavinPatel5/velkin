@@ -17,18 +17,26 @@ export type CarouselAutoplayState = {
   hovered: boolean;
   focused: boolean;
   offscreen: boolean;
+  /** Set by the rotation (pause/play) control; stays paused until the user restarts it. */
+  userPaused: boolean;
   reducedMotionQuery: MediaQueryList | null;
   intersectionObserver: IntersectionObserver | null;
+  /** Notified whenever the timer starts or stops (drives live-region politeness). */
+  onRunningChange: ((running: boolean) => void) | null;
 };
 
-export function createCarouselAutoplayState(): CarouselAutoplayState {
+export function createCarouselAutoplayState(
+  onRunningChange: ((running: boolean) => void) | null = null,
+): CarouselAutoplayState {
   return {
     timer: null,
     hovered: false,
     focused: false,
     offscreen: false,
+    userPaused: false,
     reducedMotionQuery: null,
     intersectionObserver: null,
+    onRunningChange,
   };
 }
 
@@ -36,6 +44,7 @@ export function stopCarouselAutoplay(state: CarouselAutoplayState): void {
   if (state.timer) {
     clearInterval(state.timer);
     state.timer = null;
+    state.onRunningChange?.(false);
   }
 }
 
@@ -43,20 +52,42 @@ export function reconcileCarouselAutoplay(
   state: CarouselAutoplayState,
   host: CarouselAutoplayHost,
 ): void {
-  stopCarouselAutoplay(state);
-  if (!host.autoplay) return;
+  const wasRunning = state.timer !== null;
+  if (state.timer) {
+    clearInterval(state.timer);
+    state.timer = null;
+  }
+  startIfAllowed(state, host);
+  const running = state.timer !== null;
+  if (running !== wasRunning) state.onRunningChange?.(running);
+}
+
+function startIfAllowed(state: CarouselAutoplayState, host: CarouselAutoplayHost): void {
+  if (!host.autoplay || state.userPaused) return;
   if (state.reducedMotionQuery?.matches) return;
   if (host.isStatic) return;
-  if (state.hovered || state.focused || state.offscreen) return;
+  if ((state.hovered && host.pauseOnHover) || state.focused || state.offscreen) return;
   if (canUseDocument() && document.hidden) return;
-  if (host.interval <= 0) return;
+  const interval = carouselEffectiveInterval(host.interval);
+  if (interval <= 0) return;
   state.timer = setInterval(() => {
     if (!host.loop && host.clampedIndex >= host.maxIndex) {
       stopCarouselAutoplay(state);
       return;
     }
     host.next();
-  }, host.interval);
+  }, interval);
+}
+
+/** Default autoplay delay (ms). */
+export const CAROUSEL_DEFAULT_INTERVAL = 5000;
+
+/**
+ * Autoplay delay actually used: a non-finite value (e.g. `interval="5s"` → NaN, which
+ * setInterval treats as ~0 ms) falls back to the default; `<= 0` keeps meaning "do not rotate".
+ */
+export function carouselEffectiveInterval(interval: number): number {
+  return Number.isFinite(interval) ? interval : CAROUSEL_DEFAULT_INTERVAL;
 }
 
 export function connectCarouselAutoplay(
@@ -93,6 +124,9 @@ export function disconnectCarouselAutoplay(
   }
   state.intersectionObserver?.disconnect();
   state.intersectionObserver = null;
+  /* A removed element gets no leave or blur event. */
+  state.hovered = false;
+  state.focused = false;
   stopCarouselAutoplay(state);
 }
 
@@ -100,18 +134,16 @@ export function onCarouselMouseEnter(
   state: CarouselAutoplayState,
   host: CarouselAutoplayHost,
 ): void {
-  if (!host.pauseOnHover) return;
   state.hovered = true;
-  reconcileCarouselAutoplay(state, host);
+  if (host.pauseOnHover) reconcileCarouselAutoplay(state, host);
 }
 
 export function onCarouselMouseLeave(
   state: CarouselAutoplayState,
   host: CarouselAutoplayHost,
 ): void {
-  if (!host.pauseOnHover) return;
   state.hovered = false;
-  reconcileCarouselAutoplay(state, host);
+  if (host.pauseOnHover) reconcileCarouselAutoplay(state, host);
 }
 
 export function onCarouselFocusIn(state: CarouselAutoplayState, host: CarouselAutoplayHost): void {

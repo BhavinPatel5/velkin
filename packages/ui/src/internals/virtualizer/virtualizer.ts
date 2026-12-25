@@ -7,12 +7,11 @@ import {
   elementScroll,
   findNearestBinarySearch,
   getClippingAncestors,
-  isIOSWebKit,
+  isTouchWebKit,
   isVirtualizerScrollMetrics,
   measureElement as defaultMeasureElement,
   observeElementOffset,
   observeElementRect,
-  observeWindowOffset,
   observeWindowRect,
   probeUniformLayout,
   readElementScrollOffset,
@@ -20,7 +19,6 @@ import {
   readWindowScrollOffset,
   readWindowViewportSize,
   resolveObserveElement,
-  sizesFromMeasurementCache,
   windowScroll,
 } from "./virtualizer-utils.js";
 import type { UniformLayout } from "./virtualizer-utils.js";
@@ -115,12 +113,13 @@ export class Virtualizer {
   private _laneCache = new Map<number, number>();
   private _totalSize = 0;
   private _viewportSize = 0;
-  private _scrollAdjustments = 0;
-  private _iosDeferredAdjustment = 0;
-  private _iosTouching = false;
-  private _iosJustTouchEnded = false;
-  private _iosTouchEndTimer: ReturnType<typeof setTimeout> | undefined;
+  private _touchDeferredAdjustment = 0;
+  private _touching = false;
+  private _justTouchEnded = false;
+  private _touchEndTimer: ReturnType<typeof setTimeout> | undefined;
   private _intendedScrollOffset: number | null = null;
+  /** A correction the browser cut off because the content was still too short. */
+  private _cutOff: { target: number; actual: number } | null = null;
   private _scrollState: ScrollState | null = null;
   private _pendingScrollAnchor: PendingScrollAnchor | null = null;
   private _pendingMin: number | null = null;
@@ -223,20 +222,16 @@ export class Virtualizer {
       const prevCount = prev.count;
       const nextCount = partial.count ?? prevCount;
       const measurements = this.getMeasurements();
-      const prevFirstKey =
-        prevCount > 0 ? (measurements[0]?.key ?? prev.getItemKey(0)) : null;
+      const prevFirstKey = prevCount > 0 ? (measurements[0]?.key ?? prev.getItemKey(0)) : null;
       const prevLastKey =
-        prevCount > 0
-          ? (measurements[prevCount - 1]?.key ?? prev.getItemKey(prevCount - 1))
-          : null;
+        prevCount > 0 ? (measurements[prevCount - 1]?.key ?? prev.getItemKey(prevCount - 1)) : null;
       const getItemKey = partial.getItemKey ?? prev.getItemKey;
       const didCountChange = nextCount !== prevCount;
       const didEdgeKeysChange =
         didCountChange ||
         (prevCount > 0 &&
           nextCount > 0 &&
-          (getItemKey(0) !== prevFirstKey ||
-            getItemKey(nextCount - 1) !== prevLastKey));
+          (getItemKey(0) !== prevFirstKey || getItemKey(nextCount - 1) !== prevLastKey));
 
       if (didEdgeKeysChange) {
         edgeKeysChanged = true;
@@ -396,10 +391,7 @@ export class Virtualizer {
 
     if (!this.range) {
       if (this.options.count <= 0) return [];
-      const fallbackEnd = Math.min(
-        this.options.count - 1,
-        Math.max(0, this.options.overscan),
-      );
+      const fallbackEnd = Math.min(this.options.count - 1, Math.max(0, this.options.overscan));
       this.range = { startIndex: 0, endIndex: fallbackEnd };
     }
 
@@ -429,7 +421,12 @@ export class Virtualizer {
     const count = this.options.count;
     if (count <= 0) return undefined;
     if (this._uniformLayout) {
-      const idx = findNearestBinarySearch(0, count - 1, (index) => this.getItemOffset(index), offset);
+      const idx = findNearestBinarySearch(
+        0,
+        count - 1,
+        (index) => this.getItemOffset(index),
+        offset,
+      );
       return this._itemAt(idx);
     }
     const measurements = this.getMeasurements();
@@ -520,11 +517,7 @@ export class Virtualizer {
     return this.getDistanceFromEnd() <= threshold;
   }
 
-  getOffsetForAlignment(
-    toOffset: number,
-    align: VirtualizerAlign = "start",
-    itemSize = 0,
-  ): number {
+  getOffsetForAlignment(toOffset: number, align: VirtualizerAlign = "start", itemSize = 0): number {
     const size = this.getSize();
     const scrollOffset = this.getScrollOffset();
 
@@ -640,7 +633,7 @@ export class Virtualizer {
       this._scrollState?.behavior !== "smooth" &&
       (this.shouldAdjustScrollPositionOnItemSizeChange !== undefined
         ? this.shouldAdjustScrollPositionOnItemSizeChange(item, delta, this)
-        : item.start < this.getScrollOffset() + this._scrollAdjustments &&
+        : item.start < this.getScrollOffset() + this._touchDeferredAdjustment &&
           this.scrollDirection !== "backward");
 
     if (this._pendingMin === null || index < this._pendingMin) {
@@ -713,7 +706,7 @@ export class Virtualizer {
     this._mounted = true;
     this._mountObservers();
     this._applyInitialOffset();
-    this._mountIosTouchHandlers();
+    this._mountTouchWebKitHandlers();
   }
 
   unmount(): void {
@@ -722,10 +715,11 @@ export class Virtualizer {
     this._unsubs = [];
     this._measureRo?.disconnect();
     this._measureRo = null;
-    this._unmountIosTouchHandlers();
+    this._unmountTouchWebKitHandlers();
     this.scrollElement = null;
     this.scrollRect = null;
     this._scrollState = null;
+    this._cutOff = null;
   }
 
   notify(): void {
@@ -871,7 +865,7 @@ export class Virtualizer {
     );
 
     this._unsubs.push(
-      this.options.      observeElementRect(this, (rect) => {
+      this.options.observeElementRect(this, (rect) => {
         this.scrollRect = rect;
         const next = this.options.horizontal ? rect.width : rect.height;
         if (next !== this._viewportSize) {
@@ -884,39 +878,33 @@ export class Virtualizer {
       }) ?? (() => {}),
     );
 
-    for (const ancestor of getClippingAncestors(observeEl, true)) {
-      this._unsubs.push(
-        observeElementOffset(
-          {
-            ...this,
-            scrollElement: ancestor,
-            options: { ...this.options, isRtl: false },
-          } as Virtualizer,
-          (offset, scrolling) => this._onScrollOffset(offset, scrolling),
-        ),
-      );
+    // An outer scroller only triggers a re-read: its own offset is never the list's offset.
+    const onAncestorScroll = () => this._onScrollOffset(this._readScrollOffset(), this.isScrolling);
+    for (const ancestor of getClippingAncestors(observeEl)) {
+      ancestor.addEventListener("scroll", onAncestorScroll, { passive: true });
+      this._unsubs.push(() => ancestor.removeEventListener("scroll", onAncestorScroll));
     }
   }
 
-  private _mountIosTouchHandlers(): void {
-    if (!isIOSWebKit() || typeof window === "undefined") return;
+  private _mountTouchWebKitHandlers(): void {
+    if (!isTouchWebKit() || typeof window === "undefined") return;
 
     const onTouchStart = () => {
-      this._iosTouching = true;
-      this._iosJustTouchEnded = false;
-      if (this._iosTouchEndTimer) clearTimeout(this._iosTouchEndTimer);
+      this._touching = true;
+      this._justTouchEnded = false;
+      if (this._touchEndTimer) clearTimeout(this._touchEndTimer);
     };
     const onTouchEnd = () => {
-      this._iosTouching = false;
-      this._iosJustTouchEnded = true;
-      this._iosTouchEndTimer = setTimeout(() => {
-        this._iosJustTouchEnded = false;
-        if (this._iosDeferredAdjustment !== 0) {
+      this._touching = false;
+      this._justTouchEnded = true;
+      this._touchEndTimer = setTimeout(() => {
+        this._justTouchEnded = false;
+        if (this._touchDeferredAdjustment !== 0) {
           this._scrollToOffset(this.getScrollOffset(), {
-            adjustments: (this._scrollAdjustments += this._iosDeferredAdjustment),
+            adjustments: this._touchDeferredAdjustment,
             behavior: "auto",
           });
-          this._iosDeferredAdjustment = 0;
+          this._touchDeferredAdjustment = 0;
         }
       }, 250);
     };
@@ -926,14 +914,14 @@ export class Virtualizer {
     this._unsubs.push(() => {
       window.removeEventListener("touchstart", onTouchStart);
       window.removeEventListener("touchend", onTouchEnd);
-      if (this._iosTouchEndTimer) clearTimeout(this._iosTouchEndTimer);
+      if (this._touchEndTimer) clearTimeout(this._touchEndTimer);
     });
   }
 
-  private _unmountIosTouchHandlers(): void {
-    this._iosTouching = false;
-    this._iosJustTouchEnded = false;
-    this._iosDeferredAdjustment = 0;
+  private _unmountTouchWebKitHandlers(): void {
+    this._touching = false;
+    this._justTouchEnded = false;
+    this._touchDeferredAdjustment = 0;
   }
 
   private _applyInitialOffset(): void {
@@ -953,7 +941,24 @@ export class Virtualizer {
     if (offset) this._scrollToOffset(offset, { adjustments: undefined, behavior: "auto" });
   }
 
+  /** Finishes a cut-off correction. Call it after the new total size is in the DOM. */
+  settleScroll(): void {
+    const cut = this._cutOff;
+    if (!cut) return;
+    this._cutOff = null;
+    this.options.scrollToFn(cut.target, { adjustments: undefined, behavior: "auto" }, this);
+    const offset = this._readScrollOffset();
+    this._intendedScrollOffset = offset;
+    this.scrollOffset = offset;
+    this._notify(false);
+  }
+
   private _onScrollOffset(offset: number, isScrolling: boolean): void {
+    if (this._cutOff) {
+      // The event of the cut-off correction itself; any other one is the user scrolling.
+      if (approxEqual(offset, this._cutOff.actual, 1.5)) return;
+      this._cutOff = null;
+    }
     const prev = this.scrollOffset;
 
     if (
@@ -987,15 +992,13 @@ export class Virtualizer {
     if (delta === 0) return;
     if (this.options.debug) console.info("correction", delta);
 
-    if (isIOSWebKit() && (this.isScrolling || this._iosTouching || this._iosJustTouchEnded)) {
-      this._iosDeferredAdjustment += delta;
+    if (isTouchWebKit() && (this.isScrolling || this._touching || this._justTouchEnded)) {
+      this._touchDeferredAdjustment += delta;
       return;
     }
 
-    this._scrollToOffset(this.getScrollOffset(), {
-      adjustments: (this._scrollAdjustments += delta),
-      behavior,
-    });
+    // The offset already holds every earlier correction, so only the new delta is added.
+    this._scrollToOffset(this.getScrollOffset(), { adjustments: delta, behavior });
   }
 
   private _scrollToOffset(
@@ -1003,9 +1006,15 @@ export class Virtualizer {
     options: { adjustments?: number; behavior?: VirtualizerScrollBehavior },
   ): void {
     const behavior = options.behavior ?? "auto";
-    this._intendedScrollOffset = offset;
+    const target = offset + (options.adjustments ?? 0);
+    this._intendedScrollOffset = target;
     this.options.scrollToFn(offset, options, this);
-    this.scrollOffset = offset + (options.adjustments ?? 0);
+    this.scrollOffset = target;
+    this._cutOff = null;
+    if (options.adjustments !== undefined && behavior !== "smooth") {
+      const actual = this._readScrollOffset();
+      if (target - actual > 1.5) this._cutOff = { target, actual };
+    }
     this._notify(behavior === "smooth");
 
     if (behavior !== "smooth") {
@@ -1129,7 +1138,9 @@ export class Virtualizer {
       }
     }
 
-    const startIndex = this._lanesSettling ? 0 : (this._pendingMin ?? 0);
+    // A uniform layout keeps no measurements, so there is no earlier item to continue from.
+    const startIndex =
+      this._lanesSettling || this.measurementsCache.length === 0 ? 0 : (this._pendingMin ?? 0);
     this._pendingMin = null;
 
     if (this.measurementsCache.length === 0 || startIndex === 0) {

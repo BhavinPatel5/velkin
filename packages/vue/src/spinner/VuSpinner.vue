@@ -1,26 +1,28 @@
 <script lang="ts">
-export type { VuSpinnerColor, VuSpinnerVariant } from "@velkin/ui/spinner";
+export type { VuSpinnerSize } from "@velkin/ui/spinner";
 </script>
 <script setup lang="ts">
 import { h, useSlots, reactive, useAttrs } from "vue";
 import { assignSlotNodes, Slots } from "@lit-labs/vue-utils/wrapper-utils.js";
 import "@velkin/ui/spinner";
-import { VuSpinnerColor, VuSpinnerVariant } from "@velkin/ui/spinner";
+import { VuSpinnerSize } from "@velkin/ui/spinner";
 
 export interface Props {
-  variant?: VuSpinnerVariant;
-  size?: string;
-  color?: VuSpinnerColor;
+  size?: VuSpinnerSize;
   label?: string;
   overlay?: boolean;
   fullscreen?: boolean;
   backdropBlur?: boolean;
-  speed?: number;
   paused?: boolean;
 }
 defineOptions({ name: "Spinner" });
 
-const vueProps = defineProps<Props>();
+const vueProps = withDefaults(defineProps<Props>(), {
+  overlay: undefined,
+  fullscreen: undefined,
+  backdropBlur: undefined,
+  paused: undefined,
+});
 
 const attrs = useAttrs();
 const defaults = reactive({} as Props);
@@ -32,7 +34,8 @@ const vDefaults = {
   },
 };
 
-let hasRendered = false;
+/** Props that the app has passed at least once. */
+const passed = new Set<string>();
 
 const slots = useSlots() as Slots;
 
@@ -42,12 +45,11 @@ const render = () => {
 
   for (const p in vueProps) {
     const v = vueProps[p as keyof Props];
-    if (v !== undefined || hasRendered) {
+    if (v !== undefined) passed.add(p);
+    if (passed.has(p)) {
       (props[p as keyof Props] as unknown) = v ?? defaults[p as keyof Props];
     }
   }
-
-  hasRendered = true;
 
   return h("vu-spinner", { ...attrs, ...props }, assignSlotNodes(slots));
 };

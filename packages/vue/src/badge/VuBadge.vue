@@ -1,11 +1,11 @@
 <script lang="ts">
-export type { VuBadgeColor, VuBadgePlacement, VuBadgeSize } from "@velkin/ui/badge";
+export type { VuBadgeColor, VuBadgeOverlap, VuBadgePosition, VuBadgeSize } from "@velkin/ui/badge";
 </script>
 <script setup lang="ts">
 import { h, useSlots, reactive, useAttrs } from "vue";
 import { assignSlotNodes, Slots } from "@lit-labs/vue-utils/wrapper-utils.js";
 import "@velkin/ui/badge";
-import { VuBadgeColor, VuBadgePlacement, VuBadgeSize } from "@velkin/ui/badge";
+import { VuBadgeColor, VuBadgeOverlap, VuBadgePosition, VuBadgeSize } from "@velkin/ui/badge";
 
 export interface Props {
   value?: string;
@@ -13,18 +13,25 @@ export interface Props {
   dot?: boolean;
   size?: VuBadgeSize;
   color?: VuBadgeColor;
-  placement?: VuBadgePlacement;
-  offset?: string;
-  bordered?: boolean;
+  position?: VuBadgePosition;
+  overlap?: VuBadgeOverlap;
   show?: boolean;
   hideOnZero?: boolean;
   processing?: boolean;
   disabled?: boolean;
   label?: string;
+  live?: boolean;
 }
 defineOptions({ name: "Badge" });
 
-const vueProps = defineProps<Props>();
+const vueProps = withDefaults(defineProps<Props>(), {
+  dot: undefined,
+  show: undefined,
+  hideOnZero: undefined,
+  processing: undefined,
+  disabled: undefined,
+  live: undefined,
+});
 
 const attrs = useAttrs();
 const defaults = reactive({} as Props);
@@ -36,7 +43,8 @@ const vDefaults = {
   },
 };
 
-let hasRendered = false;
+/** Props that the app has passed at least once. */
+const passed = new Set<string>();
 
 const slots = useSlots() as Slots;
 
@@ -46,12 +54,11 @@ const render = () => {
 
   for (const p in vueProps) {
     const v = vueProps[p as keyof Props];
-    if (v !== undefined || hasRendered) {
+    if (v !== undefined) passed.add(p);
+    if (passed.has(p)) {
       (props[p as keyof Props] as unknown) = v ?? defaults[p as keyof Props];
     }
   }
-
-  hasRendered = true;
 
   return h("vu-badge", { ...attrs, ...props }, assignSlotNodes(slots));
 };

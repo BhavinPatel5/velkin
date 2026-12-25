@@ -13,5 +13,4 @@ export type {
   VuNotificationContentContext,
   VuNotificationContentFn,
   VuNotificationPosition,
-  VuNotificationVariant,
 } from "./notification.types.js";

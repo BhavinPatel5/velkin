@@ -12,8 +12,12 @@ export type SliderInputHost = SliderBoundsHost & {
 
 /** Live `input` on the thumb. */
 export function handleSliderInput(host: SliderInputHost, event: Event): void {
-  if (host.disabled || host.readonly) return;
   const input = event.target as HTMLInputElement;
+  if (host.disabled || host.readonly) {
+    // Readonly stays focusable (not `disabled`); put the native thumb back.
+    input.value = String(host.displayValue);
+    return;
+  }
   const clamped = clampSliderValue(host, Number(input.value));
 
   if (host.commitOnly) {
@@ -33,8 +37,11 @@ export function handleSliderInput(host: SliderInputHost, event: Event): void {
 
 /** Committed `change` on the thumb. */
 export function handleSliderChange(host: SliderInputHost, event: Event): void {
-  if (host.disabled || host.readonly) return;
   const input = event.target as HTMLInputElement;
+  if (host.disabled || host.readonly) {
+    input.value = String(host.displayValue);
+    return;
+  }
   const snapped = snapSliderValue(host, clampSliderValue(host, Number(input.value)));
 
   host.value = snapped;

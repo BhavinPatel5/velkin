@@ -38,7 +38,10 @@ export function isNotificationSwipeControlTarget(path: EventTarget[]): boolean {
   });
 }
 
-/** Tracks pointer swipes that dismiss a toast toward the viewport edge. */
+/**
+ * Tracks pointer swipes that dismiss a toast toward the viewport edge. The swipe moves the toast with
+ * `translate`: its `transform` holds the place in an open pile.
+ */
 export class NotificationSwipeDismiss {
   private _active: SwipeActive | null = null;
 
@@ -71,7 +74,7 @@ export class NotificationSwipeDismiss {
     const { x, y } = this._swipeOffset(dx, dy);
     const progress = Math.min(1, Math.hypot(x, y) / 120);
     this._active.el.style.transition = "none";
-    this._active.el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    this._active.el.style.translate = `${x}px ${y}px`;
     this._active.el.style.opacity = String(Math.max(0.35, 1 - progress * 0.65));
   }
 
@@ -130,7 +133,7 @@ export class NotificationSwipeDismiss {
     const ms = this._motionMs();
     const transition = notificationMotionTransition(host, ms, "enter");
     el.style.transition = transition;
-    el.style.transform = "";
+    el.style.translate = "";
     el.style.opacity = "1";
   }
 
@@ -140,7 +143,8 @@ export class NotificationSwipeDismiss {
     const exit = notificationExitOffset(this.getPosition());
     const transition = notificationMotionTransition(host, ms, "exit");
     el.style.transition = transition;
-    el.style.transform = `translate3d(${exit.x}px, ${exit.y}px, 0) scale(0.96)`;
+    el.style.translate = `${exit.x}px ${exit.y}px`;
+    el.style.transform = `${el.style.transform} scale(0.96)`.trim();
     el.style.opacity = "0";
     window.setTimeout(() => this.onDismiss(id), ms);
   }

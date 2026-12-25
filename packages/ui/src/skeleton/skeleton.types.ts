@@ -1,10 +1,5 @@
-import type { VuSurfaceTone } from "../internals/utils/surface-tone.js";
-
-/** Placeholder shape hint — dimensions still come from `width` / `height` / `radius`. */
+/** Placeholder shape — decides the default size and corner radius. */
 export type VuSkeletonVariant = "text" | "circular" | "rectangular";
 
-/** Shimmer treatment on the placeholder block. */
-export type VuSkeletonAnimation = "wave" | "pulse" | "none";
-
-/** Neutral surface weight behind the shimmer. */
-export type VuSkeletonTone = Extract<VuSurfaceTone, "subtle" | "normal">;
+/** Loading treatment: a calm opacity `pulse` (default) or a static block (`none`). */
+export type VuSkeletonAnimation = "pulse" | "none";

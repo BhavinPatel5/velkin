@@ -1,9 +1,6 @@
 import { LitElement, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import {
-  canUseRaf,
-  canUseResizeObserver,
-} from "../internals/utils/env.js";
+import { canUseRaf } from "../internals/utils/env.js";
 import { VuCheckbox } from "../checkbox/checkbox.js";
 import { VuDivider } from "../divider/divider.js";
 import { VuIcon } from "../icon/icon.js";
@@ -14,11 +11,14 @@ import {
   collectNavPanelGroupKeys,
   flattenNavPanelItems,
   isNavPanelCheckable,
+  isNavPanelRailVisible,
   isNavPanelStatic,
   navPanelRowHint,
   navPanelRowValue,
   mergeNavPanelCollapsedGroups,
+  moveNavPanelHeadingKey,
 } from "./internals/nav-panel-groups.js";
+import { isBrowserLinkEvent } from "../internals/utils/link-event.js";
 import { stepRovingIndex } from "./internals/nav-panel-keyboard.js";
 import { renderNavPanel, type NavPanelRenderHost } from "./internals/nav-panel.render.js";
 import { navPanelStyles } from "./nav-panel.style.js";
@@ -26,7 +26,6 @@ import type {
   VuNavPanelChangeDetail,
   VuNavPanelCollapseChangeDetail,
   VuNavPanelCollapsedHints,
-  VuNavPanelColor,
   VuNavPanelHintPlacement,
   VuNavPanelItem,
   VuNavPanelSize,
@@ -37,7 +36,6 @@ export type {
   VuNavPanelChangeDetail,
   VuNavPanelCollapseChangeDetail,
   VuNavPanelCollapsedHints,
-  VuNavPanelColor,
   VuNavPanelHintPlacement,
   VuNavPanelItem,
   VuNavPanelItemIconPosition,
@@ -45,6 +43,7 @@ export type {
   VuNavPanelSize,
 } from "./nav-panel.types.js";
 import { reflectString } from "../internals/utils/reflect-string.js";
+import { SlotPresenceController } from "../internals/controllers/slot-presence.js";
 
 /**
  * @element vu-nav-panel
@@ -95,7 +94,6 @@ import { reflectString } from "../internals/utils/reflect-string.js";
  * @dependency vu-divider
  * @property {string} label - Accessible name for the listbox.
  * @property {VuNavPanelSize} size - Row density (`sm`, `md`, `lg`); relayed to rail tooltips.
- * @property {VuNavPanelColor} color - Active-row accent color.
  * @property {VuNavPanelCollapsedHints} collapsedHints - Icon-rail label reveal: per-row `vu-tooltip`, native `title`, or `none`.
  * @property {VuNavPanelHintPlacement} collapsedHintPlacement - Hint side for rail rows when `collapsedHints="tooltip"`.
  *
@@ -113,6 +111,8 @@ import { reflectString } from "../internals/utils/reflect-string.js";
 @customElement("vu-nav-panel")
 @withComponentPresets
 export class VuNavPanel extends LitElement {
+  /* Marks filled slots on the host so empty regions hide in every engine. */
+  private readonly slotPresence = new SlotPresenceController(this);
   static override styles = navPanelStyles;
 
   static dependencies: Record<string, CustomElementConstructor> = {
@@ -135,18 +135,17 @@ export class VuNavPanel extends LitElement {
   @property({ type: String }) label = "Navigation";
   /** Row density (`sm`, `md`, `lg`). */
   @property({ type: String, reflect: true }) size: VuNavPanelSize = "md";
-  /** Active-row accent color. */
-  @property({ type: String, reflect: true }) color: VuNavPanelColor = "default";
   /** Icon-rail label reveal: per-row `vu-tooltip`, native `title`, or `none`. */
   @property({ type: String, reflect: true }) collapsedHints: VuNavPanelCollapsedHints = "tooltip";
   /** Hint side for rail rows when `collapsedHints="tooltip"`. */
   @property({ type: String }) collapsedHintPlacement: VuNavPanelHintPlacement = "right";
 
-  @state() private _groupHeights: Record<string, number> = {};
+  /** @internal Emits `vu-change` for the current row too; set by menus, where every tap counts. */
+  emitCurrent = false;
+
   @state() private _rovingKey = "";
 
   private _ready = false;
-  private _resizeObs?: ResizeObserver;
 
   private get _renderHost(): NavPanelRenderHost {
     return this as unknown as NavPanelRenderHost;
@@ -212,26 +211,67 @@ export class VuNavPanel extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
+    let headingKey = "";
     if (changed.has("items")) {
-      const next = mergeNavPanelCollapsedGroups(this.items, this.collapsedGroups);
+      headingKey = moveNavPanelHeadingKey(this._rovingKey, changed.get("items"), this.items);
+      const next = mergeNavPanelCollapsedGroups(
+        this.items,
+        this.collapsedGroups,
+        /* A map that came with the new items has their keys already. */
+        changed.has("collapsedGroups") ? undefined : changed.get("items"),
+      );
       if (!this._recordsEqual(next, this.collapsedGroups)) {
         this.collapsedGroups = next;
       }
     }
     if (changed.has("value") || changed.has("items")) {
       this._syncRovingToValue();
+      /* A heading that is still there stays the tab stop; it can have the focus. */
+      if (headingKey && !changed.has("value")) this._rovingKey = headingKey;
+    }
+    if (
+      changed.has("value") ||
+      changed.has("items") ||
+      changed.has("collapsed") ||
+      changed.has("collapsedGroups")
+    ) {
+      this._ensureRovingRendered();
     }
   }
 
-  override connectedCallback(): void {
-    super.connectedCallback();
-    if (this._ready) this._observeGroups();
-  }
+  /**
+   * Keeps the roving tab stop on a rendered, reachable element: a row inside a
+   * collapsed group hands it to that group's heading, and in icon-rail mode
+   * (headings and icon-less rows hidden) it falls back to the first rail row.
+   */
+  private _ensureRovingRendered(): void {
+    const groups = buildNavPanelGroups(this.items);
+    const flat = flattenNavPanelItems(this.items, groups);
+    const key = this._rovingKey;
+    const isHeading = key.startsWith("heading:");
+    const rowIndex = isHeading
+      ? -1
+      : flat.findIndex(
+          (item, index) => !isNavPanelStatic(item) && this._itemValue(item, index) === key,
+        );
 
-  override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    this._resizeObs?.disconnect();
-    this._resizeObs = undefined;
+    if (this._isRail) {
+      const row = flat[rowIndex];
+      if (row && isNavPanelRailVisible(row)) return;
+      const first = flat.findIndex((item) => isNavPanelRailVisible(item));
+      this._rovingKey = first >= 0 ? this._itemValue(flat[first]!, first) : "";
+      return;
+    }
+
+    if (!groups || rowIndex < 0) return;
+    let offset = 0;
+    for (const group of groups) {
+      if (rowIndex < offset + group.items.length) {
+        if (this.collapsedGroups[group.key]) this._rovingKey = `heading:${group.key}`;
+        return;
+      }
+      offset += group.items.length;
+    }
   }
 
   override firstUpdated(): void {
@@ -239,8 +279,6 @@ export class VuNavPanel extends LitElement {
       if (!this.isConnected) return;
       this._ready = true;
       this.toggleAttribute("data-ready", true);
-      this._observeGroups();
-      this._measureAllGroups();
     };
     if (!canUseRaf()) {
       markReady();
@@ -252,15 +290,6 @@ export class VuNavPanel extends LitElement {
   override updated(changed: PropertyValues<this>): void {
     if (this._ready && changed.has("collapsed")) {
       this._emitCollapseChange({ collapsed: this.collapsed });
-    }
-    if (changed.has("items") || changed.has("collapsed") || changed.has("collapsedGroups")) {
-      if (!canUseRaf()) {
-        if (this.isConnected) this._measureAllGroups();
-        return;
-      }
-      requestAnimationFrame(() => {
-        if (this.isConnected) this._measureAllGroups();
-      });
     }
   }
 
@@ -274,44 +303,11 @@ export class VuNavPanel extends LitElement {
     return keysA.every((key) => a[key] === b[key]);
   }
 
-  private _observeGroups(): void {
-    if (this._resizeObs || !canUseResizeObserver()) return;
-    this._resizeObs = new ResizeObserver(() => {
-      if (!canUseRaf()) {
-        if (this.isConnected) this._measureAllGroups();
-        return;
-      }
-      requestAnimationFrame(() => {
-        if (this.isConnected) this._measureAllGroups();
-      });
-    });
-    this._resizeObs.observe(this);
-  }
-
   private _queryRoot(): ParentNode | null {
     const root = this.shadowRoot ?? this.renderRoot;
     if (!root || typeof root.querySelectorAll !== "function") return null;
     return root;
   }
-
-  private _measureAllGroups = (): void => {
-    if (this._isRail) return;
-    const root = this._queryRoot();
-    if (!root) return;
-    const groups = root.querySelectorAll<HTMLElement>('[part="group"]');
-    const next: Record<string, number> = { ...this._groupHeights };
-
-    for (const group of groups) {
-      const key = group.dataset.key;
-      const content = group.querySelector<HTMLElement>('[part="group-content"]');
-      if (!key || !content) continue;
-      next[key] = content.scrollHeight;
-    }
-
-    if (!this._recordsEqual(next, this._groupHeights)) {
-      this._groupHeights = next;
-    }
-  };
 
   private _emitChange(detail: VuNavPanelChangeDetail): void {
     this.dispatchEvent(
@@ -360,10 +356,11 @@ export class VuNavPanel extends LitElement {
       event.preventDefault();
       return;
     }
+    if (isBrowserLinkEvent(event as MouseEvent, event.currentTarget)) return;
     const next = this._itemValue(item, index);
     const checkable = isNavPanelCheckable(item);
     // Checkable rows must re-emit so menubar can toggle even when value is already set.
-    if (!checkable && this.value === next) {
+    if (!checkable && this.value === next && !this.emitCurrent) {
       event.preventDefault();
       return;
     }
@@ -390,19 +387,16 @@ export class VuNavPanel extends LitElement {
   }
 
   private _syncRovingToValue(): void {
-    if (this.value) {
+    /* A page that is not in the menu has no row: Tab would skip the whole panel. */
+    if (this.value && this._itemByValue(this.value)) {
       this._rovingKey = this.value;
       return;
     }
     const groups = buildNavPanelGroups(this.items);
     const flat = flattenNavPanelItems(this.items, groups);
-    for (let index = 0; index < flat.length; index++) {
-      const item = flat[index];
-      if (!item || isNavPanelStatic(item)) continue;
-      this._rovingKey = this._itemValue(item, index);
-      return;
-    }
-    this._rovingKey = "";
+    const enabled = flat.findIndex((item) => !isNavPanelStatic(item) && !item.disabled);
+    const index = enabled >= 0 ? enabled : flat.findIndex((item) => !isNavPanelStatic(item));
+    this._rovingKey = index >= 0 ? this._itemValue(flat[index]!, index) : "";
   }
 
   private _rovingKeyFromElement(el: HTMLElement): string {
@@ -427,7 +421,8 @@ export class VuNavPanel extends LitElement {
     const focusables = this._getFocusableItems();
     if (focusables.length === 0) return;
 
-    const shadowActive = (this.renderRoot as ShadowRoot | null)?.activeElement as HTMLElement | null;
+    const shadowActive = (this.renderRoot as ShadowRoot | null)
+      ?.activeElement as HTMLElement | null;
     const headingEl = shadowActive?.closest<HTMLElement>('[part="heading"]');
     const activeEl = headingEl ?? shadowActive;
     if (!activeEl) return;
@@ -494,12 +489,10 @@ export class VuNavPanel extends LitElement {
         const item = this._itemByValue(itemValue);
         if (!item || isNavPanelStatic(item) || item.disabled) return;
 
+        // Enter on a link is left to the browser: its own click follows the link and keeps modifiers.
+        if (event.key === "Enter" && row.hasAttribute("href")) return;
         event.preventDefault();
-        const checkable = isNavPanelCheckable(item);
-        if (checkable || this.value !== itemValue) {
-          this.value = itemValue;
-          this._emitChange({ value: itemValue, item });
-        }
+        row.click();
         break;
       }
     }

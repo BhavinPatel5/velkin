@@ -16,13 +16,13 @@ export {
   pinnedColumnRangeExtractor,
   elementScroll,
   findNearestBinarySearch,
-  isIOSWebKit,
+  isTouchWebKit,
   measureElement,
   observeElementOffset,
   observeElementRect,
   observeWindowOffset,
   observeWindowRect,
-  resetIOSDetectionForTests,
+  resetTouchWebKitDetectionForTests,
   windowScroll,
 } from "./virtualizer-utils.js";
 export type { VirtualizerHostElement } from "./directive-host.js";

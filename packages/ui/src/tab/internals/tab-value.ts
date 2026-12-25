@@ -13,18 +13,23 @@ export function tabSelectedValue(host: TabValueHost): string {
   return host.controlled ? (host.value ?? "") : host.internalValue;
 }
 
+/** First enabled segment value (or the first value when every segment is disabled). */
+function firstSelectableValue(items: VuTabNormalizedItem[]): string {
+  return (items.find((item) => !item.disabled) ?? items[0])?.value ?? "";
+}
+
 /** Seeds internal selection from `defaultValue` and available segments. */
 export function seedTabInternalValue(items: VuTabNormalizedItem[], defaultValue: string): string {
   const values = items.map((item) => item.value);
   if (!values.length) return "";
   if (defaultValue && values.includes(defaultValue)) return defaultValue;
-  return values[0];
+  return firstSelectableValue(items);
 }
 
 /** Clamps selection to the first item when empty or invalid. */
 export function ensureTabValue(items: VuTabNormalizedItem[], value: string): string {
   const values = items.map((item) => item.value);
   if (!values.length) return "";
-  if (!values.includes(value)) return values[0];
+  if (!values.includes(value)) return firstSelectableValue(items);
   return value;
 }

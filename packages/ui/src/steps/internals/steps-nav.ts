@@ -5,7 +5,7 @@ export function normalizeStepItems(
   steps:
     | {
         label: string;
-        subtitle?: string;
+        hint?: string;
         disabled?: boolean;
         optional?: boolean;
         icon?: string;
@@ -16,7 +16,7 @@ export function normalizeStepItems(
 ): VuStepNormalizedItem[] {
   return (steps ?? []).map((entry) => ({
     label: entry.label,
-    subtitle: entry.subtitle,
+    hint: entry.hint,
     disabled: Boolean(entry.disabled),
     optional: Boolean(entry.optional),
     icon: entry.icon,
@@ -81,12 +81,13 @@ export function stepCanJump(
   const adjacent = Math.abs(toIndex1 - currentStep) === 1;
   if (!adjacent) return false;
 
-  const last = stepsEffectiveLastCompleted(lastCompletedStep, currentStep, null);
-  if (toIndex1 > currentStep && last > 0 && toIndex1 > last + 1) {
+  /*
+   * Only an explicit `lastCompletedStep` caps forward moves. When it is derived
+   * (`0` → `currentStep - 1`) the cap would always equal `currentStep`, so a
+   * linear wizard could never get past step 2.
+   */
+  if (toIndex1 > currentStep && lastCompletedStep > 0 && toIndex1 > lastCompletedStep + 1) {
     return false;
-  }
-  if (toIndex1 > currentStep && last === 0 && !allowStepJump) {
-    return toIndex1 === currentStep + 1;
   }
   return adjacent;
 }
@@ -116,10 +117,10 @@ export function stepNextIndex(
   lastCompletedStep: number,
 ): number | null {
   const want = currentStep + 1;
-  const last = stepsEffectiveLastCompleted(lastCompletedStep, currentStep, null);
 
   if (!allowStepJump) {
-    if (want > last + 1 && last > 0) return null;
+    /* Explicit `lastCompletedStep` only — see stepCanJump. */
+    if (lastCompletedStep > 0 && want > lastCompletedStep + 1) return null;
     if (want <= items.length && !items[want - 1]?.disabled) return want;
     return null;
   }

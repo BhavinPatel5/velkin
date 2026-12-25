@@ -7,6 +7,10 @@ export type CounterValueHost = {
   min: number;
   max?: number;
   step: number;
+  /** Step actually applied by keys / buttons (`step` when valid, else 1). */
+  stepSize: number;
+  /** `max` when usable (ignored when unset, NaN, or below `min`). */
+  effectiveMax?: number;
   disabled: boolean;
   readonly: boolean;
   allowTyping: boolean;
@@ -14,6 +18,8 @@ export type CounterValueHost = {
   commitOnly: boolean;
   defaultNumber: number;
   _lastCommitted: number;
+  /** Raw text typed into the input while editing (kept so partial input such as `1.` is not overwritten). */
+  _rawInput: string | null;
   _validation: FieldValidationController;
   normalizeNumber(n: number): number;
   clamp(n: number): number;
@@ -33,7 +39,8 @@ export function commitCounterValue(
   emit: boolean,
 ): void {
   const previous = Number.isFinite(host.value) ? host.value : host._lastCommitted;
-  if (Object.is(previous, next) && !emit) {
+  if (Object.is(previous, next)) {
+    // No-op commits (e.g. ArrowUp at max, hold at a bound) must not emit `vu-change`.
     host.value = next;
     return;
   }
@@ -61,7 +68,8 @@ export function emitCounterChange(
       composed: true,
     }),
   );
-  host._lastCommitted = Number.isFinite(host.value) ? host.value : previous;
+  /* An empty field is a committed value too: the next change must be compared with it. */
+  host._lastCommitted = host.value;
 }
 
 /** Applies a signed step delta, validates, and syncs form state. */
@@ -71,6 +79,7 @@ export function applyCounterStep(
   reason: "increment" | "decrement",
 ): void {
   if (host.disabled || host.readonly) return;
+  host._rawInput = null;
   const base = Number.isFinite(host.value) ? host.value : host.min;
   const next = host.stepWrapped(base, delta);
   host._validation.activate();
@@ -85,19 +94,21 @@ export function onCounterInputChange(host: CounterValueHost, e: Event): void {
   if (host.disabled || host.readonly || !host.allowTyping) return;
 
   const raw = (e.target as HTMLInputElement).value;
+  host._rawInput = raw;
 
-  if (raw.trim() === "") {
-    host.value = host.allowEmpty ? Number.NaN : host.min;
-  } else {
-    const parsed = Number(raw);
-    host.value = Number.isFinite(parsed) ? parsed : Number.NaN;
-  }
+  // Parse only while typing: clamping / step snapping happen on blur or Enter so partial
+  // input (e.g. "5" on the way to "50" with min=10) is never rewritten mid-edit.
+  const parsed = raw.trim() === "" ? Number.NaN : Number(raw);
+  const next = Number.isFinite(parsed) ? parsed : Number.NaN;
 
   host._validation.activate();
-  if (!host.commitOnly) {
-    const next = Number.isFinite(host.value) ? host.normalizeNumber(host.value) : host.value;
-    commitCounterValue(host, next, "input", true);
+  if (!host.commitOnly && (Number.isFinite(next) || host.allowEmpty)) {
+    const previous = host._lastCommitted;
+    host.value = next;
+    if (!Object.is(previous, next)) emitCounterChange(host, "input", previous);
     host.validateInput();
+  } else {
+    host.value = next;
   }
 
   host.syncFormValue();
@@ -106,6 +117,7 @@ export function onCounterInputChange(host: CounterValueHost, e: Event): void {
 
 /** Normalizes on blur and emits `vu-change` when the committed value changed. */
 export function onCounterInputBlur(host: CounterValueHost): void {
+  host._rawInput = null;
   host._validation.activate();
   const previous = host._lastCommitted;
   if (!Number.isFinite(host.value)) {
@@ -113,9 +125,7 @@ export function onCounterInputBlur(host: CounterValueHost): void {
   } else {
     host.value = host.normalizeNumber(host.value);
   }
-  const changed =
-    !(Number.isNaN(previous) && Number.isNaN(host.value)) && !Object.is(previous, host.value);
-  if (changed) emitCounterChange(host, "input", previous);
+  if (!Object.is(previous, host.value)) emitCounterChange(host, "input", previous);
   host.validateInput();
   host.syncFormValue();
   host.syncValidity();
@@ -124,15 +134,15 @@ export function onCounterInputBlur(host: CounterValueHost): void {
 /** Arrow / Page / Home / End keyboard stepping for the spinbutton input. */
 export function onCounterKeyDown(host: CounterValueHost, e: KeyboardEvent): void {
   if (host.disabled || host.readonly) return;
-  const pageDelta = host.step * 10;
+  const pageDelta = host.stepSize * 10;
   switch (e.key) {
     case "ArrowUp":
       e.preventDefault();
-      applyCounterStep(host, host.step, "increment");
+      applyCounterStep(host, host.stepSize, "increment");
       break;
     case "ArrowDown":
       e.preventDefault();
-      applyCounterStep(host, -host.step, "decrement");
+      applyCounterStep(host, -host.stepSize, "decrement");
       break;
     case "PageUp":
       e.preventDefault();
@@ -148,7 +158,10 @@ export function onCounterKeyDown(host: CounterValueHost, e: KeyboardEvent): void
       break;
     case "End":
       e.preventDefault();
-      if (host.max !== undefined) host.setValue(host.max);
+      if (host.effectiveMax !== undefined) host.setValue(host.effectiveMax);
+      break;
+    case "Enter":
+      if (host.allowTyping && host._rawInput !== null) onCounterInputBlur(host);
       break;
     default:
       break;

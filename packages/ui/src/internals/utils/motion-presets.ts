@@ -2,13 +2,18 @@ import {
   bindAnimationFinish,
   MOTION_SPRING,
   motionDurationMs,
+  readMotionDurationMs,
   readMotionEasing,
   prefersReducedMotion,
 } from "./motion.js";
 
 /** Options shared by enter/exit overlay presets. */
 export interface MotionEnterExitOptions {
-  durationMs: number;
+  /**
+   * Duration in ms (zeroed under reduced motion). Default: theme token, `--vu-duration-slow`
+   * for enter and `--vu-duration-exit` for exit. Prefer the default over raw `*_MS` constants.
+   */
+  durationMs?: number;
   onFinish?: () => void;
   scope?: Element | null;
   fromScale?: number;
@@ -63,8 +68,8 @@ export function animateEnterFadeScale(
   options: MotionEnterExitOptions,
 ): Animation | null {
   const from = options.fromScale ?? 0.95;
-  const easing =
-    options.easing ?? readMotionEasing(options.scope ?? element, "enter");
+  const scope = options.scope ?? element;
+  const easing = options.easing ?? readMotionEasing(scope, "enter");
   const origin = options.transformOrigin ?? "center center";
   return runWaapi(
     element,
@@ -84,7 +89,7 @@ export function animateEnterFadeScale(
         origin,
       ),
     ],
-    options.durationMs,
+    options.durationMs ?? readMotionDurationMs(scope, "slow"),
     easing,
     options.onFinish,
   );
@@ -108,8 +113,8 @@ export function animateExitFadeScale(
   options: MotionEnterExitOptions,
 ): Animation | null {
   const to = options.toScale ?? 0.95;
-  const easing =
-    options.easing ?? readMotionEasing(options.scope ?? element, "exit");
+  const scope = options.scope ?? element;
+  const easing = options.easing ?? readMotionEasing(scope, "exit");
   const origin = options.transformOrigin ?? "center center";
   return runWaapi(
     element,
@@ -129,7 +134,7 @@ export function animateExitFadeScale(
         origin,
       ),
     ],
-    options.durationMs,
+    options.durationMs ?? readMotionDurationMs(scope, "exit"),
     easing,
     options.onFinish,
   );
@@ -152,6 +157,6 @@ export function animateHighlightPulse(
       { transform: scaleTransform(prefix, scale) },
       { transform: scaleTransform(prefix, 1) },
     ],
-    { duration: motionDurationMs(300), easing },
+    { duration: motionDurationMs(readMotionDurationMs(options.scope ?? element, "slow")), easing },
   );
 }

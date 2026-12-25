@@ -1,5 +1,6 @@
 import type { VuCarouselOrientation } from "../carousel.types.js";
-import { carouselDragDirection } from "./carousel-slides.js";
+import { resolveIsRtl } from "../../internals/utils/dir.js";
+import { CAROUSEL_CLICK_SLOP, carouselDragDirection } from "./carousel-slides.js";
 
 export type CarouselDragHost = {
   orientation: VuCarouselOrientation;
@@ -10,6 +11,8 @@ export type CarouselDragHost = {
   _dragPointerId: number | null;
   _dragStartX: number;
   _dragStartY: number;
+  /** The press moved far enough to be a drag; the click that follows must not reach the slide. */
+  _dragMoved: boolean;
   prev(): void;
   next(): void;
   requestUpdate(): void;
@@ -20,6 +23,7 @@ export function onCarouselPointerDown(
   event: PointerEvent,
   isControlTarget: (path: EventTarget[]) => boolean,
 ): void {
+  host._dragMoved = false;
   if (event.button !== 0) return;
   if (isControlTarget(event.composedPath())) return;
   if (host.isStatic) return;
@@ -29,7 +33,6 @@ export function onCarouselPointerDown(
   host._dragStartY = event.clientY;
   host._dragOffset = 0;
   host._isDragging = true;
-  host._viewport?.setPointerCapture?.(event.pointerId);
   host.requestUpdate();
 }
 
@@ -39,6 +42,11 @@ export function onCarouselPointerMove(host: CarouselDragHost, event: PointerEven
     host.orientation === "horizontal"
       ? event.clientX - host._dragStartX
       : event.clientY - host._dragStartY;
+  if (!host._dragMoved && Math.abs(host._dragOffset) >= CAROUSEL_CLICK_SLOP) {
+    host._dragMoved = true;
+    /* Capturing on press would send a plain tap's click to the viewport instead of the link. */
+    host._viewport?.setPointerCapture?.(event.pointerId);
+  }
   host.requestUpdate();
 }
 
@@ -48,9 +56,10 @@ export function onCarouselPointerUp(host: CarouselDragHost, event: PointerEvent)
   host._isDragging = false;
   host._dragOffset = 0;
   host._dragPointerId = null;
-  host._viewport?.releasePointerCapture?.(event.pointerId);
+  if (host._dragMoved) host._viewport?.releasePointerCapture?.(event.pointerId);
 
-  const nav = carouselDragDirection(delta);
+  const rtl = host.orientation === "horizontal" && resolveIsRtl(host._viewport);
+  const nav = carouselDragDirection(delta, rtl);
   if (nav === "prev") host.prev();
   else if (nav === "next") host.next();
   host.requestUpdate();
@@ -64,12 +73,22 @@ export function onCarouselPointerCancel(host: CarouselDragHost, event: PointerEv
   host.requestUpdate();
 }
 
+/** Cancels the click a drag ends with; keyboard and scripted clicks (`detail` 0) pass through. */
+export function onCarouselClickCapture(host: CarouselDragHost, event: MouseEvent): void {
+  if (!host._dragMoved) return;
+  host._dragMoved = false;
+  if (event.detail === 0) return;
+  event.preventDefault();
+  event.stopPropagation();
+}
+
 export function syncCarouselDragTransform(host: CarouselDragHost, track: HTMLElement | null): void {
   if (host._isDragging) {
     const axis = host.orientation === "horizontal" ? "X" : "Y";
     track?.style.setProperty(
       "transform",
-      `translate${axis}(calc(-1 * var(--carousel-index) * (var(--carousel-slide-basis) + var(--carousel-gap)) + ${host._dragOffset}px))`,
+      /* Same --vu-dir sign as the stylesheet; the pointer offset is physical in both directions. */
+      `translate${axis}(calc(-1 * var(--vu-dir, 1) * var(--carousel-index) * (var(--carousel-slide-basis) + var(--carousel-gap)) + ${host._dragOffset}px))`,
     );
   } else {
     track?.style.removeProperty("transform");

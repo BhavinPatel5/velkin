@@ -1,32 +1,24 @@
-import { LitElement, html } from "lit";
+import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
-import { resolveColor } from "../internals/utils/color-resolver.js";
 import { isClient } from "../internals/utils/env.js";
 import ionLocalSetData from "./ion-local.json";
 import { iconStyles } from "./icon.style.js";
 import {
+  getIconRemoteBaseUrl,
+  getIconRemoteFetch,
   peekLocalIconSvg,
   registerLocalIcon,
   registerLocalSet,
   resolveIconSvg,
+  sanitizeIconSvg,
+  setIconRemoteBaseUrl,
+  setIconRemoteFetch,
 } from "./internals/icon-data.js";
-import type {
-  IconifyIcon,
-  IconifySetData,
-  VuIconFlip,
-  VuIconRotateValue,
-  VuIconSizeValue,
-} from "./icon.types.js";
+import type { IconifyIcon, IconifySetData, VuIconFlip, VuIconRotateValue } from "./icon.types.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
-export type {
-  IconifyIcon,
-  IconifySetData,
-  VuIconFlip,
-  VuIconRotateValue,
-  VuIconSizeValue,
-} from "./icon.types.js";
+export type { IconifyIcon, IconifySetData, VuIconFlip, VuIconRotateValue } from "./icon.types.js";
 
 /**
  * @element vu-icon
@@ -41,18 +33,28 @@ export type {
  * @slot - Fallback `<svg>` when remote/local icon data is unavailable.
  *
  * @property {string} icon - Icon name in `prefix:icon-name` format.
- * @property {VuIconSizeValue} width - Icon width. Default: `1em` when height is also unset.
- * @property {VuIconSizeValue} height - Icon height. Default: `1em` when width is also unset.
- * @property {string} color - Icon color. Default: `"currentColor"`.
  * @property {boolean} inline - Inline alignment tweak for text contexts. Default: `false`.
  * @property {VuIconFlip} flip - Flip transform descriptor.
- * @property {boolean} hFlip - Horizontal flip shortcut. Default: `false`.
- * @property {boolean} vFlip - Vertical flip shortcut. Default: `false`.
  * @property {VuIconRotateValue} rotate - Rotation descriptor (quarter turns or `deg`).
  * @property {boolean} lazy - Defers loading until visible. Default: `false`.
+ * @property {string} label - Accessible name; when set the icon is exposed as `role="img"`. Default: `""` (decorative).
  *
  * @method registerLocalSet - Registers a local Iconify set for offline/custom usage.
  * @method registerLocalIcon - Registers a single local icon override.
+ *
+ * Global config: `VuIcon.remoteFetch = false` disables runtime fetches from the
+ * Iconify API (strict CSP / air-gapped apps); `VuIcon.remoteBaseUrl` points them at
+ * a self-hosted mirror. Every icon the library itself renders (the `ICONS` registry
+ * and built-in chrome) ships in a bundled offline subset, so library chrome never
+ * needs the network. Icon markup is parsed as SVG and sanitized before painting.
+ *
+ * Directional glyphs mirror in RTL by themselves, as directional symbol sets do:
+ * names with a `back` or `forward` part (`chevron-forward`, `arrow-back`, `return-down-back`)
+ * plus `arrow-undo` / `arrow-redo`. Physical names (`chevron-right`, `arrow-left`) and media
+ * transport (`play-back`, `play-skip-forward`) never mirror. Set CSS `scale` on the icon to override.
+ *
+ * Sizing and colour come from CSS: the glyph box is `1em` square (set `font-size` on the icon
+ * or its parent) and paints with `currentColor` (set CSS `color`).
  *
  * @csspart icon - Icon container wrapping the SVG or slot.
  */
@@ -71,21 +73,30 @@ export class VuIcon extends LitElement {
     registerLocalIcon(fullName, icon);
   }
 
+  /**
+   * Whether icon names missing from local sets are fetched from the Iconify API at
+   * runtime. Default `true`. Set `false` for strict CSP / offline deployments.
+   */
+  static get remoteFetch(): boolean {
+    return getIconRemoteFetch();
+  }
+
+  static set remoteFetch(enabled: boolean) {
+    setIconRemoteFetch(enabled);
+  }
+
+  /** Base URL used for remote icon fetches. Default `https://api.iconify.design`. */
+  static get remoteBaseUrl(): string {
+    return getIconRemoteBaseUrl();
+  }
+
+  static set remoteBaseUrl(url: string) {
+    setIconRemoteBaseUrl(url);
+  }
+
   /** Icon name in `prefix:icon-name` format. */
   @property({ type: String })
   icon = "";
-
-  /** Icon width — CSS length or unitless px. */
-  @property({ type: String })
-  width: VuIconSizeValue = "";
-
-  /** Icon height — CSS length or unitless px. */
-  @property({ type: String })
-  height: VuIconSizeValue = "";
-
-  /** Icon color. */
-  @property({ type: String })
-  color = "currentColor";
 
   /** Inline alignment tweak for text contexts. */
   @property({ type: Boolean })
@@ -95,14 +106,6 @@ export class VuIcon extends LitElement {
   @property({ type: String })
   flip: VuIconFlip = "";
 
-  /** Horizontal flip shortcut. */
-  @property({ type: Boolean })
-  hFlip = false;
-
-  /** Vertical flip shortcut. */
-  @property({ type: Boolean })
-  vFlip = false;
-
   /** Rotation — quarter turns (number), `deg` string, or numeric string. */
   @property({ type: String })
   rotate: VuIconRotateValue = "0";
@@ -111,8 +114,18 @@ export class VuIcon extends LitElement {
   @property({ type: Boolean })
   lazy = false;
 
+  /** Accessible name; when set the icon is exposed as `role="img"`, otherwise it is decorative. */
+  @property({ type: String })
+  label = "";
+
   @state()
   private _svgContent: string | null = null;
+
+  /** Icon name `_svgContent` was resolved for — stale results are never painted. */
+  private _svgContentFor = "";
+
+  /** Markup currently painted into `.iconify` (pre-sanitization source). */
+  private _paintedSvg = "";
 
   @state()
   private _hasSlottedSvg = false;
@@ -139,6 +152,9 @@ export class VuIcon extends LitElement {
   }
 
   override updated(changed: Map<string, unknown>): void {
+    if (changed.has("icon")) {
+      this.toggleAttribute("data-rtl-mirror", isDirectionalIconName(this.icon));
+    }
     if (changed.has("lazy")) {
       if (this.lazy) {
         this._startObserver();
@@ -202,15 +218,22 @@ export class VuIcon extends LitElement {
     const span = this.renderRoot.querySelector(".iconify");
     if (!(span instanceof HTMLElement)) return;
     const name = this.icon.trim();
-    const svg = this._hasSlottedSvg ? null : (this._svgContent ?? peekLocalIconSvg(name));
+    const resolved = this._svgContentFor === name ? this._svgContent : null;
+    const svg = this._hasSlottedSvg ? null : (resolved ?? peekLocalIconSvg(name));
     const next = svg ?? "";
-    if (span.innerHTML !== next) span.innerHTML = next;
+    if (this._paintedSvg === next) return;
+    this._paintedSvg = next;
+    const clean = next ? sanitizedIconFor(next) : null;
+    if (clean) span.replaceChildren(span.ownerDocument.importNode(clean, true));
+    else span.replaceChildren();
   }
 
-  private _setSvgContent(svg: string | null): void {
-    if (this._svgContent === svg) return;
+  private _setSvgContent(svg: string | null, forName = this.icon.trim()): void {
+    if (this._svgContent === svg && this._svgContentFor === forName) return;
     queueMicrotask(() => {
+      this._svgContentFor = forName;
       this._svgContent = svg;
+      this.requestUpdate();
     });
   }
 
@@ -223,16 +246,13 @@ export class VuIcon extends LitElement {
 
     try {
       const svg = await resolveIconSvg(name);
-      this._setSvgContent(svg);
+      /* Drop out-of-order results: `icon` may have changed while awaiting. */
+      if (this.icon.trim() !== name) return;
+      this._setSvgContent(svg, name);
     } catch {
-      this._setSvgContent(null);
+      if (this.icon.trim() !== name) return;
+      this._setSvgContent(null, name);
     }
-  }
-
-  private _normalize(v: string | number): string {
-    if (typeof v === "number") return `${v}px`;
-    if (/^\d+$/.test(v)) return `${v}px`;
-    return v;
   }
 
   private _rotationDeg(): number {
@@ -255,8 +275,8 @@ export class VuIcon extends LitElement {
 
   private _transform(): string {
     const deg = this._rotationDeg();
-    const h = this.hFlip || this._flipHas("horizontal");
-    const v = this.vFlip || this._flipHas("vertical");
+    const h = this._flipHas("horizontal");
+    const v = this._flipHas("vertical");
     const parts: string[] = [];
     if (deg) parts.push(`rotate(${deg}deg)`);
     if (h || v) parts.push(`scale(${h ? -1 : 1}, ${v ? -1 : 1})`);
@@ -264,13 +284,7 @@ export class VuIcon extends LitElement {
   }
 
   private _baseStyle(): Record<string, string> {
-    const style: Record<string, string> = { color: resolveColor(this.color) };
-    if (this.width) style.width = this._normalize(this.width);
-    if (this.height) style.height = this._normalize(this.height);
-    if (!this.width && !this.height) {
-      style.width = "1em";
-      style.height = "1em";
-    }
+    const style: Record<string, string> = {};
     if (this.inline) style.verticalAlign = "-0.125em";
     return style;
   }
@@ -282,9 +296,15 @@ export class VuIcon extends LitElement {
 
     const name = this.icon.trim();
     const showIconify = !this._hasSlottedSvg && !!name;
+    const label = this.label.trim();
 
     return html`
-      <div part="icon" style=${styleMap(style)}>
+      <div
+        part="icon"
+        style=${styleMap(style)}
+        role=${label ? "img" : nothing}
+        aria-label=${label || nothing}
+      >
         <span class="iconify" aria-hidden="true" ?hidden=${!showIconify}></span>
         <slot @slotchange=${this._onSlotChange} ?hidden=${showIconify}></slot>
       </div>
@@ -298,7 +318,35 @@ declare global {
   }
 }
 
+/**
+ * Auto-mirroring: `back` / `forward` glyphs and undo / redo point along the reading
+ * direction; physical left / right names and media transport controls do not.
+ */
+export function isDirectionalIconName(name: string): boolean {
+  const base = name.trim().toLowerCase().split(":").pop() ?? "";
+  if (/(^|-)play(-|$)/.test(base)) return false;
+  return /(^|-)(back|forward)(-|$)/.test(base) || /(^|-)arrow-(undo|redo)(-|$)/.test(base);
+}
+
 const defaultSet = ionLocalSetData as IconifySetData;
+
+/**
+ * Parsed + sanitized SVG per markup string, shared across instances (callers clone via
+ * `importNode`, so cached trees are never inserted). Bounded: oldest entry evicted first.
+ */
+const SANITIZED_SVG_CACHE = new Map<string, SVGElement | null>();
+const SANITIZED_SVG_CACHE_MAX = 512;
+
+function sanitizedIconFor(markup: string): SVGElement | null {
+  if (SANITIZED_SVG_CACHE.has(markup)) return SANITIZED_SVG_CACHE.get(markup) ?? null;
+  const clean = sanitizeIconSvg(markup);
+  if (SANITIZED_SVG_CACHE.size >= SANITIZED_SVG_CACHE_MAX) {
+    const oldest = SANITIZED_SVG_CACHE.keys().next().value;
+    if (oldest !== undefined) SANITIZED_SVG_CACHE.delete(oldest);
+  }
+  SANITIZED_SVG_CACHE.set(markup, clean);
+  return clean;
+}
 if (defaultSet?.icons) {
   registerLocalSet("ion", defaultSet);
 }

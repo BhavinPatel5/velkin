@@ -2,13 +2,7 @@ import { html, type TemplateResult } from "lit";
 import { msg, str } from "../../internals/utils/localize.js";
 import type { VuTabChangeDetail, VuTabStateItem } from "../../tab/tab.types.js";
 import type { ThemePreference } from "../../theme-provider/internals/theme-core.js";
-import type {
-  VuThemeSwitcherColor,
-  VuThemeSwitcherRadius,
-  VuThemeSwitcherSize,
-  VuThemeSwitcherType,
-  VuThemeSwitcherVariant,
-} from "../theme-switcher.types.js";
+import type { VuThemeSwitcherSize, VuThemeSwitcherType } from "../theme-switcher.types.js";
 import {
   applyThemePreference,
   iconForPreference,
@@ -19,10 +13,7 @@ import {
 /** Host surface for render helpers. */
 export type ThemeSwitcherRenderHost = ThemeSwitcherActionHost & {
   type: VuThemeSwitcherType;
-  variant: VuThemeSwitcherVariant;
-  color: VuThemeSwitcherColor;
   size: VuThemeSwitcherSize;
-  radius: VuThemeSwitcherRadius;
   disabled: boolean;
   iconOnly: boolean;
   lightIcon: string;
@@ -39,10 +30,7 @@ function onButtonClick(host: ThemeSwitcherRenderHost): void {
   applyThemePreference(host, nextThemePreference(preference(host)));
 }
 
-function onTabChange(
-  host: ThemeSwitcherRenderHost,
-  e: CustomEvent<VuTabChangeDetail>,
-): void {
+function onTabChange(host: ThemeSwitcherRenderHost, e: CustomEvent<VuTabChangeDetail>): void {
   /* Internal tab vu-change must not escape; the public event is vu-theme. */
   e.stopPropagation();
   const next = e.detail.value;
@@ -55,9 +43,25 @@ function switchStates(
   labels: { light: string; auto: string; dark: string },
 ): VuTabStateItem[] {
   return [
-    { value: "light", icon: host.lightIcon, label: host.iconOnly ? undefined : labels.light },
-    { value: "system", icon: host.systemIcon, label: host.iconOnly ? undefined : labels.auto },
-    { value: "dark", icon: host.darkIcon, label: host.iconOnly ? undefined : labels.dark },
+    /* Appearance order: Light · Dark · Auto. Icon-only segments still get a name. */
+    {
+      value: "light",
+      icon: host.lightIcon,
+      label: host.iconOnly ? undefined : labels.light,
+      ariaLabel: labels.light,
+    },
+    {
+      value: "dark",
+      icon: host.darkIcon,
+      label: host.iconOnly ? undefined : labels.dark,
+      ariaLabel: labels.dark,
+    },
+    {
+      value: "system",
+      icon: host.systemIcon,
+      label: host.iconOnly ? undefined : labels.auto,
+      ariaLabel: labels.auto,
+    },
   ];
 }
 
@@ -83,8 +87,6 @@ export function renderThemeSwitcher(host: ThemeSwitcherRenderHost): TemplateResu
           part="switch"
           .label=${groupLabel}
           .size=${host.size}
-          .color=${host.color}
-          .radius=${host.radius}
           .value=${pref}
           .states=${switchStates(host, { light: lightText, auto: autoText, dark: darkText })}
           ?iconOnly=${host.iconOnly}
@@ -96,8 +98,10 @@ export function renderThemeSwitcher(host: ThemeSwitcherRenderHost): TemplateResu
   }
 
   const icon = iconForPreference(pref, icons);
+  /* Localized option name, not the raw preference token. */
+  const prefText = pref === "light" ? lightText : pref === "dark" ? darkText : autoText;
   const buttonLabel = String(
-    msg(str`Theme: ${pref}. Click to change.`, {
+    msg(str`Theme: ${prefText}. Click to change.`, {
       desc: "Accessible name for the cycling theme button.",
     }),
   );
@@ -106,10 +110,9 @@ export function renderThemeSwitcher(host: ThemeSwitcherRenderHost): TemplateResu
     <div part="container">
       <vu-button
         part="button"
-        .variant=${host.variant}
-        .color=${host.color}
+        .variant=${"ghost"}
+        .radius=${"md"}
         .size=${host.size}
-        .radius=${host.radius}
         .label=${buttonLabel}
         ?iconOnly=${true}
         ?disabled=${host.disabled}

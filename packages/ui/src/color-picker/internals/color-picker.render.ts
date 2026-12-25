@@ -1,5 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { msg, str } from "../../internals/utils/localize.js";
+import { ICONS } from "../../internals/icon.js";
 import { repeat } from "lit/directives/repeat.js";
 import {
   hsvToHsl,
@@ -18,11 +19,10 @@ import {
   sliderRenderable,
   swatchRenderable,
   dropdownRenderable,
-  syncChunkFlagsFromRegistry,
   type ColorPickerChunkHost,
 } from "./color-picker-chunks.js";
 import type { ColorPickerHandlers } from "./color-picker-handlers.js";
-import { type ColorPickerStateHost } from "./color-picker-state.js";
+import { isEmptyColor, type ColorPickerStateHost } from "./color-picker-state.js";
 
 /** Plane channel props forwarded to `<vu-color-area>`. */
 export type ColorPickerPlaneAreaProps = {
@@ -92,9 +92,10 @@ export function planeAreaProps(host: {
 
 /** True when a preset swatch matches current HSV+A (alpha compared when `showAlpha`). */
 export function matchesSwatch(
-  host: Pick<ColorPickerStateHost, "_h" | "_s" | "_v" | "_a" | "showAlpha">,
+  host: Pick<ColorPickerStateHost, "_h" | "_s" | "_v" | "_a" | "showAlpha" | "value">,
   swatch: string,
 ): boolean {
+  if (isEmptyColor(host)) return false;
   const parsed = parseCssColor(swatch);
   if (!parsed) return false;
   const rgb = hsvToRgb(host._h, host._s, host._v);
@@ -104,14 +105,20 @@ export function matchesSwatch(
   return Math.round(parsed.alpha * 100) === Math.round(host._a * 100);
 }
 
+/** Events of the inner controls carry the picker's own event names; they must not leave it. */
+const stopEvent = (event: Event): void => event.stopPropagation();
+
 /** Render area + sliders + input row + preset swatches. */
 export function renderColorPickerBody(
   host: Omit<ColorPickerRenderHost, "handlers">,
   handlers: ColorPickerHandlers,
 ): TemplateResult {
-  syncChunkFlagsFromRegistry(host);
+  /* Chunk flags are synced in the host willUpdate: render() must not write @state. */
   const pickerLabel = resolvedLabel(host);
   const sliderValue = rgbToCss(hsvToRgb(host._h, host._s, host._v), host._a);
+  /* Hue slider gets the exact picker hue in an hsl() string so it survives gray / black / white. */
+  const hueHsl = hsvToHsl(host._h, host._s, host._v);
+  const hueSliderValue = `hsl(${host._h} ${hueHsl.s}% ${hueHsl.l}% / ${host._a})`;
   const plane = planeAreaProps(host);
   const showSliderChrome = host.showHueSlider || host.showAlpha;
   const showInputRow = host.showPreview || host.showInput || host.showFormat;
@@ -121,7 +128,7 @@ export function renderColorPickerBody(
   const dropdownReady = dropdownRenderable(host);
 
   return html`
-    <div part="base" aria-label=${pickerLabel} role="group">
+    <div part="base" aria-label=${pickerLabel} role="group" @vu-invalid=${stopEvent}>
       ${
         areaReady
           ? html`
@@ -156,7 +163,7 @@ export function renderColorPickerBody(
                           channel="hue"
                           .colorSpace=${"hsb"}
                           .orientation=${host.sliderOrientation}
-                          .value=${sliderValue}
+                          .value=${hueSliderValue}
                           ?disabled=${host.disabled}
                           ?readonly=${host.readonly}
                           label=${String(msg("Hue", { desc: "Accessible name for the hue slider." }))}
@@ -198,6 +205,7 @@ export function renderColorPickerBody(
                         <input
                           part="input"
                           type="text"
+                          dir="ltr"
                           spellcheck="false"
                           autocomplete="off"
                           aria-label=${msg(str`${pickerLabel} value`, {
@@ -223,6 +231,9 @@ export function renderColorPickerBody(
                           align="end"
                           .value=${host.format as VuColorPickerFormat}
                           @vu-select=${handlers.onFormatChange}
+                          @vu-open=${stopEvent}
+                          @vu-close=${stopEvent}
+                          @vu-open-change=${stopEvent}
                         >
                           <button
                             slot="trigger"
@@ -237,6 +248,7 @@ export function renderColorPickerBody(
                             ?disabled=${host.disabled || host.readonly}
                           >
                             ${host.format.toUpperCase()}
+                            <vu-icon icon=${ICONS.selectChevron} aria-hidden="true"></vu-icon>
                           </button>
                           <vu-dropdown-item value="hex" label="HEX"></vu-dropdown-item>
                           <vu-dropdown-item value="rgb" label="RGB"></vu-dropdown-item>
@@ -254,7 +266,7 @@ export function renderColorPickerBody(
           ? html`
               <div
                 part="swatches"
-                role="listbox"
+                role="group"
                 aria-label=${
                   host.swatchesLabel.trim() ||
                   msg("Preset colors", { desc: "Accessible name for the preset color list." })
@@ -266,6 +278,7 @@ export function renderColorPickerBody(
                   (c) => html`
                     <vu-color-swatch
                       .color=${c}
+                      size="sm"
                       selectable
                       ?selected=${matchesSwatch(host, c)}
                       ?disabled=${host.disabled}

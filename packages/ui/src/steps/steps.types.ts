@@ -1,5 +1,5 @@
-/** Layout direction for the step navigator. */
-export type VuStepsLayout = "horizontal" | "vertical";
+/** Orientation of the step navigator. */
+export type VuStepsOrientation = "horizontal" | "vertical";
 
 /** Visual state for a step indicator. */
 export type VuStepStatus = "wait" | "process" | "finish" | "error";
@@ -13,10 +13,13 @@ export type VuStepsSize = "sm" | "md" | "lg";
 /** Navigator chrome variant. */
 export type VuStepsVariant = "default" | "dots" | "progress";
 
+/** Direction of the horizontal panel slide when the current step changes. */
+export type VuStepsPanelDirection = "fwd" | "back";
+
 /** One step when using the `steps` prop instead of slotted `<vu-step-item>`. */
 export type VuStepStateItem = {
   label: string;
-  subtitle?: string;
+  hint?: string;
   disabled?: boolean;
   optional?: boolean;
   icon?: string;
@@ -27,7 +30,7 @@ export type VuStepStateItem = {
 /** Normalized step used internally by the coordinator. */
 export type VuStepNormalizedItem = {
   label: string;
-  subtitle?: string;
+  hint?: string;
   disabled: boolean;
   optional: boolean;
   icon?: string;

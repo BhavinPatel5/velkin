@@ -1,5 +1,7 @@
 export * from "./icon.js";
 export * from "./iconify-offline.js";
+export * from "./ai/index.js";
+export * from "./audio/index.js";
 export * from "./controllers/index.js";
 export * from "./form/index.js";
 export * from "./styles/index.js";

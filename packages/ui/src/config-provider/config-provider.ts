@@ -6,6 +6,7 @@ import {
   mergePresetsConfig,
   type ComponentPresetsConfig,
 } from "../internals/utils/component-presets.js";
+import { hiddenHost } from "../internals/styles/hidden-host.css.js";
 import { configProviderStyles } from "./config-provider.style.js";
 
 export type {
@@ -14,10 +15,7 @@ export type {
   ComponentPropBag,
 } from "./config-provider.types.js";
 
-export {
-  configContext,
-  markUserSetProp,
-} from "../internals/utils/component-presets.js";
+export { configContext, markUserSetProp } from "../internals/utils/component-presets.js";
 
 /**
  * @element vu-config-provider
@@ -39,7 +37,7 @@ export {
  */
 @customElement("vu-config-provider")
 export class VuConfigProvider extends LitElement {
-  static override styles = configProviderStyles;
+  static override styles = [configProviderStyles, hiddenHost];
 
   @state()
   private _parent: ComponentPresetsConfig | null = null;

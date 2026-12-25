@@ -94,9 +94,7 @@ export function virtualRangeKey(
 }
 
 /** Compact fingerprint of a 2D visible cell set — skip Lit updates when unchanged. */
-export function virtualCellRangeKey(
-  cells: readonly { row: number; column: number }[],
-): string {
+export function virtualCellRangeKey(cells: readonly { row: number; column: number }[]): string {
   if (!cells.length) return "0";
   const first = cells[0]!;
   const last = cells[cells.length - 1]!;
@@ -134,7 +132,15 @@ export function virtualStickyLeftSliceStyle(options: {
   rowSticky?: boolean;
   isRtl?: boolean;
 }): string {
-  const { colOffset, startY, width, height, scrollMargin = 0, rowSticky = false, isRtl = false } = options;
+  const {
+    colOffset,
+    startY,
+    width,
+    height,
+    scrollMargin = 0,
+    rowSticky = false,
+    isRtl = false,
+  } = options;
   const pinY = rowSticky
     ? `calc(${startY}px + var(--vg-scroll-y, 0px))`
     : `${startY - scrollMargin}px`;
@@ -161,7 +167,15 @@ export function virtualStickyRightSliceStyle(options: {
   rowSticky?: boolean;
   isRtl?: boolean;
 }): string {
-  const { trailingWidth, startY, width, height, scrollMargin = 0, rowSticky = false, isRtl = false } = options;
+  const {
+    trailingWidth,
+    startY,
+    width,
+    height,
+    scrollMargin = 0,
+    rowSticky = false,
+    isRtl = false,
+  } = options;
   const pinY = rowSticky
     ? `calc(${startY}px + var(--vg-scroll-y, 0px))`
     : `${startY - scrollMargin}px`;
@@ -256,12 +270,9 @@ export function laneSliceStyle(options: {
   scrollMargin?: number;
   isRtl?: boolean;
 }): string {
-  const { item, laneCount, crossSize, horizontal, scrollMargin = 0, isRtl = false } =
-    options;
+  const { item, laneCount, crossSize, horizontal, scrollMargin = 0, isRtl = false } = options;
   const laneSize = crossSize / Math.max(1, laneCount);
-  const crossStart = isRtl
-    ? crossSize - (item.lane + 1) * laneSize
-    : item.lane * laneSize;
+  const crossStart = isRtl ? crossSize - (item.lane + 1) * laneSize : item.lane * laneSize;
 
   const fillCross = laneCount === 1;
   if (horizontal) {

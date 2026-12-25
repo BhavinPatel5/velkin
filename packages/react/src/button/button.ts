@@ -1,6 +1,6 @@
 import * as React from "react";
 import { createComponent, EventName } from "@lit/react";
-import { VuButton as VuButtonElement } from "@velkin/ui/button";
+import { VuButton as VuButtonElement, VuButtonHoldDetail } from "@velkin/ui/button";
 
 export const VuButton = createComponent({
   displayName: "Button",
@@ -9,6 +9,7 @@ export const VuButton = createComponent({
   elementClass: VuButtonElement,
   events: {
     onClick: "click" as EventName<MouseEvent>,
+    onVuHold: "vu-hold" as EventName<CustomEvent<VuButtonHoldDetail>>,
   },
 });
 export type * from "@velkin/ui/button";

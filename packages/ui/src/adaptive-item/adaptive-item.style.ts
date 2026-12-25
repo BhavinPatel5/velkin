@@ -1,4 +1,5 @@
 import { css } from "lit";
+import { forcedColorsFocusRing } from "../internals/styles/forced-colors.css.js";
 import { controlSizeMetricsTokens } from "../internals/styles/control-size-metrics.css.js";
 
 export const adaptiveItemStyles = css`
@@ -12,18 +13,19 @@ export const adaptiveItemStyles = css`
     font-family: var(--vu-font-sans);
     line-height: var(--vu-line-height-snug);
 
-    /* Shell is a measure wrapper — slotted content owns its own hit padding. */
+    /* Shell is a measure wrapper — slotted content owns its own hit padding, hover and press. */
     --adaptive-item-gap: var(--vu-csm-action-gap);
     --adaptive-item-py: 0px;
     --adaptive-item-px: 0px;
     --adaptive-item-font-size: var(--vu-csm-action-font-size);
     --adaptive-item-min-block-size: var(--vu-csm-action-min-block-size);
-    --adaptive-item-radius: var(--vu-radius-md);
+    --adaptive-item-radius: var(--vu-control-radius-sm);
   }
 
+  /* The container is inert while disabled (no pointer / keyboard); the host keeps hit testing
+     so the disabled cursor shows (rule 20: never pointer-events on the host). */
   :host([disabled]) {
     opacity: var(--vu-opacity-disabled-control);
-    pointer-events: none;
     cursor: var(--vu-cursor-disabled);
   }
 
@@ -47,6 +49,20 @@ export const adaptiveItemStyles = css`
     inline-size: 100%;
   }
 
+  /* In the overflow menu the focused control gets the library's inset ring (as dropdown rows do)
+     instead of the browser's outline; it fills the row so the ring frames the whole row. */
+  :host([inoverflow]) ::slotted(*) {
+    inline-size: 100%;
+    box-sizing: border-box;
+  }
+  :host([inoverflow]) ::slotted(:focus-visible) {
+    outline: none;
+    box-shadow: var(--vu-focus-ring-inset);
+    border-radius: var(--menu-item-radius, var(--vu-radius-sm));
+  }
+
+  ${forcedColorsFocusRing(":host([inoverflow]) ::slotted(:focus-visible)", "calc(-1 * var(--vu-border-width-emphasis))")}
+
   :host([inoverflow]) .item-container {
     inline-size: 100%;
     justify-content: flex-start;
@@ -57,14 +73,15 @@ export const adaptiveItemStyles = css`
     border-radius: var(--menu-item-radius, var(--vu-radius-sm));
   }
 
-  /* :host(:hover) — slotted light-DOM content never matches .item-container:hover alone. */
+  /* Only overflow-menu rows paint a row hover / press. In the bar the slotted control owns its
+     own hover, so the shell stays transparent (no second, differently sized hover shape). */
   @media (hover: hover) {
-    :host(:not([disabled]):hover) .item-container {
+    :host([inoverflow]:not([disabled]):hover) .item-container {
       background-color: var(--vu-color-hover-tint);
     }
   }
 
-  :host(:not([disabled]):active) .item-container {
+  :host([inoverflow]:not([disabled]):active) .item-container {
     background-color: var(--vu-color-active-tint);
   }
 
@@ -78,35 +95,27 @@ export const adaptiveItemStyles = css`
     flex-shrink: 0;
   }
 
-  :host([dir="rtl"]) .item-container {
-    flex-direction: row-reverse;
-  }
-
   @media (prefers-reduced-motion: reduce) {
     .item-container {
       transition-duration: var(--vu-duration-instant);
     }
   }
 
-  @media (prefers-reduced-transparency: reduce) {
-    :host([disabled]) {
-      opacity: 1;
-    }
-  }
-
   @media (prefers-contrast: more) {
-    :host(:not([inoverflow]):not([disabled]):hover) .item-container {
-      background-color: var(--surface-tone-hover, var(--vu-color-surface-hover));
-    }
     :host([inoverflow]:not([disabled]):hover) .item-container {
       background-color: var(--vu-color-overlay-hover);
     }
   }
 
   @media (forced-colors: active) {
-    :host(:not([disabled]):hover) .item-container {
+    :host([inoverflow]:not([disabled]):hover) .item-container {
+      forced-color-adjust: none;
       background-color: Highlight;
       color: HighlightText;
+    }
+
+    :host([disabled]) {
+      color: GrayText;
     }
   }
 `;

@@ -1,9 +1,10 @@
 import { localized } from "@lit/localize";
 import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { msg } from "../internals/utils/localize.js";
+import { msg, str } from "../internals/utils/localize.js";
 import { when } from "lit/directives/when.js";
 import { ifDefined } from "lit/directives/if-defined.js";
+import { live } from "lit/directives/live.js";
 import { FormControlBase, type FormState } from "../internals/form/form-control-base.js";
 import { FieldValidationController } from "../internals/form/field-validation-controller.js";
 import {
@@ -16,16 +17,20 @@ import {
 } from "../internals/form/field-validation-render.js";
 import { ICONS } from "../internals/icon.js";
 import { slotOrPropVisible } from "../internals/utils/slot.js";
+import { devWarnOnceForHost, devTag } from "../internals/utils/dev-warn.js";
 import {
   canDecrease as stepperCanDecrease,
   canIncrease as stepperCanIncrease,
   clampNumber,
+  effectiveStep,
   normalizeStepperNumber,
   roundPrecision,
   snapToStep,
   stepWrapped,
   type NumericStepperBounds,
 } from "../internals/utils/numeric-stepper.js";
+import { defaultTruePresenceConverter } from "../internals/utils/boolean-attribute.js";
+import { isComposingKey } from "../internals/utils/composition.js";
 import { VuIcon } from "../icon/icon.js";
 import {
   startCounterHold,
@@ -41,27 +46,25 @@ import {
   type CounterValueHost,
 } from "./internals/counter-value.js";
 import { counterStyles } from "./counter.style.js";
-import type {
-  VuCounterChangeDetail,
-  VuCounterClearDetail,
-  VuCounterInvalidDetail,
-  VuCounterSize,
-  VuCounterTone,
-  VuCounterVariant,
-  VuCounterRadius
-} from "./counter.types.js";
+import type { VuCounterClearDetail, VuCounterSize } from "./counter.types.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
+import type {
+  VuCounterChangeDetail,
+  VuCounterChangeReason,
+  VuCounterInvalidDetail,
+} from "./counter.types.js";
+import { SlotPresenceController } from "../internals/controllers/slot-presence.js";
 export type {
   VuCounterChangeDetail,
   VuCounterChangeReason,
   VuCounterClearDetail,
   VuCounterInvalidDetail,
   VuCounterSize,
-  VuCounterTone,
-  VuCounterVariant,
-  VuCounterRadius
-} from "./counter.types.js";
+};
+
+/** Validator signature for `validations` (inherited from the form control base). */
+export type { VuFormValidation } from "../internals/form/form-control-base.js";
 
 /**
  * @element vu-counter
@@ -78,7 +81,7 @@ export type {
  *
  * @slot label - Rich label markup; takes precedence over string `label` when assigned.
  * @slot hint - Optional helper copy (HTML); overrides string `hint` when assigned.
- * @slot error - Replaces default validation message list when assigned.
+ * @slot error - Replaces the default messages while a validation fails.
  * @slot start - Leading unit or symbol inside the field container.
  * @slot end - Trailing unit or symbol inside the field container.
  *
@@ -93,12 +96,8 @@ export type {
  * @property {string} hint - Helper text; `hint` slot wins when assigned.
  * @property {string} id - Host id forwarded to the internal input.
  * @property {number} value - Current value; `NaN` when empty with `allowempty`. Default: `0`.
- * @property {VuCounterVariant} variant - Field chrome recipe. Default: `"default"`.
- * @property {VuCounterTone} tone - Neutral surface weight. Default: `"normal"`.
  * @property {VuCounterSize} size - Control scale. Default: `"md"`.
- * @property {VuCounterRadius} radius - Corner preset (`none`/`sm`/`md`/`lg`/`full`). Default: `md`.
  * @property {boolean} block - Stretches the stepper to the container width. Default: `false`.
- * @property {boolean} compact - Tighter label/hint/error spacing. Default: `false`.
  * @property {number} min - Minimum allowed value. Default: `0`.
  * @property {number} max - Optional maximum allowed value.
  * @property {number} step - Increment/decrement step size. Default: `1`.
@@ -120,6 +119,8 @@ export type {
  * @property {number} holddelay - ms before press-and-hold repeat starts. Default: `400`.
  * @property {number} holdinterval - ms between repeats while held. Default: `80`.
  * @property {boolean} holdaccelerate - Halves repeat interval after sustained hold. Default: `true`.
+ *
+ * @cssproperty --ctr-radius - Field corner radius. Default: scales with `size` (8 / 10 / 12px at the default theme radius, via `--fc-radius`).
  *
  * @csspart field - Column stacking label, control row, hint, and error.
  * @csspart label - Label element wired to the input.
@@ -147,10 +148,12 @@ export type {
  * @fires {CustomEvent<VuCounterClearDetail>} vu-clear - After `reset()` syncs the default value.
  * @fires {CustomEvent<VuCounterInvalidDetail>} vu-invalid - When validation messages are recomputed.
  */
-@localized()
 @customElement("vu-counter")
+@localized()
 @withComponentPresets
 export class VuCounter extends FormControlBase {
+  /* Marks filled slots on the host so empty regions hide in every engine. */
+  private readonly slotPresence = new SlotPresenceController(this);
   static override shadowRootOptions = {
     ...LitElement.shadowRootOptions,
     delegatesFocus: true,
@@ -162,18 +165,10 @@ export class VuCounter extends FormControlBase {
     "vu-icon": VuIcon,
   };
 
-  /** Field chrome recipe. Default: `"default"`. */
-  @property({ type: String, reflect: true }) variant: VuCounterVariant = "default";
-  /** Neutral surface weight. Default: `"normal"`. */
-  @property({ type: String, reflect: true }) tone: VuCounterTone = "normal";
   /** Control scale. Default: `"md"`. */
   @property({ type: String, reflect: true }) size: VuCounterSize = "md";
-  /** Corner preset (`none`/`sm`/`md`/`lg`/`full`). */
-  @property({ type: String, reflect: true }) radius: VuCounterRadius = "md";
   /** Stretches the stepper to the container width. */
   @property({ type: Boolean, reflect: true }) block = false;
-  /** Tighter label/hint/error spacing. */
-  @property({ type: Boolean, reflect: true }) compact = false;
 
   /** Current value; `NaN` when empty with `allowempty`. */
   @property({ type: Number, reflect: true }) value = 0;
@@ -219,10 +214,8 @@ export class VuCounter extends FormControlBase {
   /** ms between repeats while held. */
   @property({ type: Number }) holdInterval = 80;
   /** Halves repeat interval after sustained hold. */
-  @property({ type: Boolean }) holdAccelerate = true;
+  @property({ type: Boolean, converter: defaultTruePresenceConverter }) holdAccelerate = true;
 
-  /** Host id forwarded to the internal input. */
-  @property({ type: String }) override id = "";
   /** True when the last validation run found errors. */
   @property({ type: Boolean, reflect: true }) invalid = false;
   /** Drives invalid styling after activation. */
@@ -234,6 +227,7 @@ export class VuCounter extends FormControlBase {
   private static _idCounter = 0;
   private _inputId = `vu-ctr-${VuCounter._idCounter++}`;
   _lastCommitted = 0;
+  _rawInput: string | null = null;
   holdTimer: number | null = null;
   holdIntervalId: number | null = null;
   holdTicks = 0;
@@ -241,9 +235,44 @@ export class VuCounter extends FormControlBase {
   override connectedCallback(): void {
     super.connectedCallback();
     this.captureDefaultValue(String(this.defaultNumber));
-    if (this.id.trim()) {
-      this._inputId = `${this.id.trim()}-input`;
+  }
+
+  /**
+   * `id` stays the native accessor (so `el.id = …` sets the attribute and `getElementById`,
+   * `#id` CSS and `<label for>` keep working); observe it to re-derive the input id.
+   */
+  static override get observedAttributes(): string[] {
+    return [...super.observedAttributes, "id", "aria-label"];
+  }
+
+  override attributeChangedCallback(name: string, old: string | null, value: string | null): void {
+    super.attributeChangedCallback(name, old, value);
+    if ((name === "id" || name === "aria-label") && old !== value) this.requestUpdate();
+  }
+
+  /** Step used by buttons / keys: a non-positive or NaN `step` (e.g. `step="any"`) steps by 1. */
+  get stepSize(): number {
+    return effectiveStep(this.step);
+  }
+
+  /** Usable upper bound: unset, NaN, or an invalid `max < min` means "no maximum". */
+  get effectiveMax(): number | undefined {
+    const max = this.max;
+    if (max === undefined || max === null || Number.isNaN(max)) return undefined;
+    if (max < this.min) {
+      devWarnOnceForHost(
+        this,
+        `counter-max-below-min:${max}:${this.min}`,
+        `${devTag(this)} has max (${max}) < min (${this.min}); max is ignored.`,
+      );
+      return undefined;
     }
+    return max;
+  }
+
+  override disconnectedCallback(): void {
+    stopCounterHold(this._holdState);
+    super.disconnectedCallback();
   }
 
   onChromeSlotChange = (): void => {
@@ -251,7 +280,7 @@ export class VuCounter extends FormControlBase {
   };
 
   private get _inputElementId(): string {
-    return this.id.trim() ? `${this.id.trim()}-input` : this._inputId;
+    return (this.id ?? "").trim() ? `${(this.id ?? "").trim()}-input` : this._inputId;
   }
 
   private get _hasLabel(): boolean {
@@ -260,8 +289,15 @@ export class VuCounter extends FormControlBase {
 
   private get _inputAriaLabel(): string | typeof nothing {
     if (this._hasLabel) return nothing;
-    const a = this.ariaLabel.trim();
-    return a ? a : nothing;
+    const a =
+      this.ariaLabel.trim() ||
+      this.getAttribute("aria-label")?.trim() ||
+      this.externalLabelText() ||
+      msg("Value", {
+        id: "nu.counter.value",
+        desc: "Accessible name for a counter field that has no label.",
+      });
+    return a;
   }
 
   private get _ariaDescribedBy(): string | typeof nothing {
@@ -294,11 +330,16 @@ export class VuCounter extends FormControlBase {
     return String(this.value);
   }
 
-  protected override setValueFromFormState(state: FormState): void {
-    if (typeof state === "string") {
-      const t = state.trim();
+  protected override setValueFromFormState(formState: FormState): void {
+    if (typeof formState === "string") {
+      const t = formState.trim();
       if (t === "") {
-        commitCounterValue(this._valueHost, this.allowEmpty ? Number.NaN : this.clamp(this.defaultNumber), "programmatic", false);
+        commitCounterValue(
+          this._valueHost,
+          this.allowEmpty ? Number.NaN : this.clamp(this.defaultNumber),
+          "programmatic",
+          false,
+        );
         return;
       }
       const parsed = Number(t);
@@ -311,8 +352,8 @@ export class VuCounter extends FormControlBase {
       return;
     }
 
-    if (typeof state === "number") {
-      commitCounterValue(this._valueHost, this.normalizeNumber(state), "programmatic", false);
+    if (typeof formState === "number") {
+      commitCounterValue(this._valueHost, this.normalizeNumber(formState), "programmatic", false);
       return;
     }
 
@@ -333,15 +374,21 @@ export class VuCounter extends FormControlBase {
 
   protected override validateForForm(): string {
     if (!Number.isFinite(this.value)) return "";
-    if (this.value < this.min) return `Value must be ≥ ${this.min}.`;
-    if (this.max !== undefined && this.value > this.max) {
-      return `Value must be ≤ ${this.max}.`;
+    if (this.value < this.min) {
+      return msg(str`Value must be ≥ ${this.min}.`, { desc: "Counter validation message." });
     }
-    if (!(this.step > 0)) return "Step must be a positive number.";
+    const max = this.effectiveMax;
+    if (max !== undefined && this.value > max) {
+      return msg(str`Value must be ≤ ${max}.`, { desc: "Counter validation message." });
+    }
+    // Non-positive / NaN step (e.g. `step="any"`): no step-alignment constraint.
+    if (!(this.step > 0) || !Number.isFinite(this.step)) return "";
     const base = Number.isFinite(this.min) ? this.min : 0;
     const k = (this.value - base) / this.step;
     if (Math.abs(k - Math.round(k)) >= 1e-9) {
-      return `Value must align with step ${this.step}.`;
+      return msg(str`Value must align with step ${this.step}.`, {
+        desc: "Counter validation message.",
+      });
     }
     return "";
   }
@@ -357,7 +404,7 @@ export class VuCounter extends FormControlBase {
   private _stepperBounds(): NumericStepperBounds {
     return {
       min: this.min,
-      max: this.max,
+      max: this.effectiveMax,
       step: this.step,
       precision: this.precision,
       wrap: this.wrap,
@@ -377,7 +424,7 @@ export class VuCounter extends FormControlBase {
   }
 
   clamp(n: number): number {
-    return clampNumber(n, this.min, this.max);
+    return clampNumber(n, this.min, this.effectiveMax);
   }
 
   stepWrapped(current: number, delta: number): number {
@@ -392,6 +439,47 @@ export class VuCounter extends FormControlBase {
     return stepperCanIncrease(this.value, this._stepperBounds());
   }
 
+  /** `value` is what the text being typed says; it may not have been emitted yet. */
+  private get _isTypedValue(): boolean {
+    const raw = this._rawInput;
+    if (raw === null) return false;
+    return raw.trim() === "" ? !Number.isFinite(this.value) : Object.is(Number(raw), this.value);
+  }
+
+  /** `value` can stay as it is: an empty one is filled in on blur unless `allowEmpty`. */
+  private get _isSettled(): boolean {
+    return Number.isFinite(this.value) || this.allowEmpty;
+  }
+
+  /** Mouse, pen or touch press on a stepper button; the secondary button does nothing. */
+  private _onStepPress(event: PointerEvent, direction: 1 | -1): void {
+    if (event.button > 0) return;
+    /* A finger may be about to scroll the page: the browser then cancels the press. */
+    const wait = event.pointerType === "touch";
+    startCounterHold(this._holdState, () => this._stepBy(direction), wait);
+  }
+
+  /** The end of a press; a short tap takes its step only now. */
+  private _onStepRelease(event: PointerEvent, direction: 1 | -1): void {
+    const tapped = event.pointerType === "touch" && this._holdState.holdTimer !== null;
+    this.stopHold();
+    if (!tapped) return;
+    /* A touch stays with the button it started on, also when the finger has left it. */
+    const { left, right, top, bottom } = (event.currentTarget as Element).getBoundingClientRect();
+    const { clientX: x, clientY: y } = event;
+    if (x >= left && x <= right && y >= top && y <= bottom) this._stepBy(direction);
+  }
+
+  /** Clicks without a pointer: `click()`, voice control, screen readers. */
+  private _onStepClick(event: MouseEvent, direction: 1 | -1): void {
+    if (event.detail === 0) this._stepBy(direction);
+  }
+
+  private _stepBy(direction: 1 | -1): void {
+    if (direction > 0) this.increment();
+    else this.decrement();
+  }
+
   /** Recomputes validation messages; returns true when valid. */
   validateInput(): boolean {
     return this._validation.validate(this._fieldValidators(), {
@@ -400,16 +488,13 @@ export class VuCounter extends FormControlBase {
   }
 
   override firstUpdated(): void {
-    this._lastCommitted = Number.isFinite(this.value) ? this.value : this.defaultNumber;
+    if (!this._isSettled) this._lastCommitted = this.defaultNumber;
     this.syncFormValue();
     this.syncValidity();
   }
 
   override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
-    if (changed.has("id") && this.id.trim()) {
-      this._inputId = `${this.id.trim()}-input`;
-    }
     if (changed.has("disabled")) {
       if (this.disabled) {
         this.setAttribute("aria-disabled", "true");
@@ -417,10 +502,19 @@ export class VuCounter extends FormControlBase {
         this.removeAttribute("aria-disabled");
       }
     }
-    if (changed.has("min") || changed.has("max") || changed.has("step") || changed.has("precision")) {
+    if (
+      changed.has("min") ||
+      changed.has("max") ||
+      changed.has("step") ||
+      changed.has("precision")
+    ) {
       if (Number.isFinite(this.value)) {
         this.value = this.normalizeNumber(this.value);
       }
+    }
+    /* A user change was emitted before this update, so any other value came from the app. */
+    if (changed.has("value") && !this._isTypedValue && this._isSettled) {
+      this._lastCommitted = this.value;
     }
     if (
       changed.has("value") ||
@@ -441,11 +535,11 @@ export class VuCounter extends FormControlBase {
   };
 
   increment(): void {
-    applyCounterStep(this._valueHost, this.step, "increment");
+    applyCounterStep(this._valueHost, this.stepSize, "increment");
   }
 
   decrement(): void {
-    applyCounterStep(this._valueHost, -this.step, "decrement");
+    applyCounterStep(this._valueHost, -this.stepSize, "decrement");
   }
 
   setValue(nextValue: number): void {
@@ -465,6 +559,7 @@ export class VuCounter extends FormControlBase {
   };
 
   private onKeyDown = (e: KeyboardEvent): void => {
+    if (isComposingKey(e)) return;
     onCounterKeyDown(this._valueHost, e);
   };
 
@@ -484,7 +579,9 @@ export class VuCounter extends FormControlBase {
   override render() {
     const decDisabled = this.disabled || this.readonly || !this.canDecrease();
     const incDisabled = this.disabled || this.readonly || !this.canIncrease();
-    const displayValue = Number.isFinite(this.value) ? String(this.value) : "";
+    const formatted = Number.isFinite(this.value) ? String(this.value) : "";
+    // Keep the user's in-progress text (e.g. "1." or "") while it still parses to `value`.
+    const displayValue = this._isTypedValue ? this._rawInput! : formatted;
 
     return html`
       <div class="counter-field" part="field">
@@ -505,14 +602,15 @@ export class VuCounter extends FormControlBase {
 
             <button
               part="button button--decrease"
-              aria-label=${this.decreaseLabel.trim() ||
-              msg("Decrease", {
-                desc: "Accessible name for the counter decrease control.",
-              })}
-              @pointerdown=${() =>
-                startCounterHold(this._holdState, () =>
-                  applyCounterStep(this._valueHost, -this.step, "decrement"))}
-              @pointerup=${this.stopHold}
+              aria-label=${
+                this.decreaseLabel.trim() ||
+                msg("Decrease", {
+                  desc: "Accessible name for the counter decrease control.",
+                })
+              }
+              @pointerdown=${(e: PointerEvent) => this._onStepPress(e, -1)}
+              @click=${(e: MouseEvent) => this._onStepClick(e, -1)}
+              @pointerup=${(e: PointerEvent) => this._onStepRelease(e, -1)}
               @pointerleave=${this.stopHold}
               @pointercancel=${this.stopHold}
               ?disabled=${decDisabled}
@@ -526,25 +624,26 @@ export class VuCounter extends FormControlBase {
               part="input"
               id=${this._inputElementId}
               type="number"
-              .value=${displayValue}
+              .value=${live(displayValue)}
               placeholder=${this.placeholder || nothing}
               ?disabled=${this.disabled}
               ?readonly=${!this.allowTyping || this.disabled || this.readonly}
               min=${this.min}
-              max=${ifDefined(this.max)}
-              step=${this.step}
+              max=${ifDefined(this.effectiveMax)}
+              step=${this.step > 0 && Number.isFinite(this.step) ? this.step : "any"}
               inputmode="decimal"
               @input=${this.onInputChange}
               @blur=${this.onInputBlur}
               @keydown=${this.onKeyDown}
               role="spinbutton"
               aria-valuemin=${this.min}
-              aria-valuemax=${ifDefined(this.max)}
+              aria-valuemax=${ifDefined(this.effectiveMax)}
               aria-valuenow=${ifDefined(Number.isFinite(this.value) ? this.value : undefined)}
               aria-valuetext=${ifDefined(
                 Number.isFinite(this.value) ? String(this.value) : undefined,
               )}
               aria-readonly=${this.readonly ? "true" : nothing}
+              aria-required=${this.required ? "true" : nothing}
               aria-invalid=${this._validation.showError ? "true" : "false"}
               aria-describedby=${this._ariaDescribedBy}
               aria-label=${this._inputAriaLabel}
@@ -552,14 +651,15 @@ export class VuCounter extends FormControlBase {
 
             <button
               part="button button--increase"
-              aria-label=${this.increaseLabel.trim() ||
-              msg("Increase", {
-                desc: "Accessible name for the counter increase control.",
-              })}
-              @pointerdown=${() =>
-                startCounterHold(this._holdState, () =>
-                  applyCounterStep(this._valueHost, this.step, "increment"))}
-              @pointerup=${this.stopHold}
+              aria-label=${
+                this.increaseLabel.trim() ||
+                msg("Increase", {
+                  desc: "Accessible name for the counter increase control.",
+                })
+              }
+              @pointerdown=${(e: PointerEvent) => this._onStepPress(e, 1)}
+              @click=${(e: MouseEvent) => this._onStepClick(e, 1)}
+              @pointerup=${(e: PointerEvent) => this._onStepRelease(e, 1)}
               @pointerleave=${this.stopHold}
               @pointercancel=${this.stopHold}
               ?disabled=${incDisabled}
@@ -581,7 +681,6 @@ export class VuCounter extends FormControlBase {
             hintText: this.hint,
           }),
         )}
-
         ${when(this._validation.showError, () =>
           renderFieldErrors({
             errorId: this._validation.errorId,

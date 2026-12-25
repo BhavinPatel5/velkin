@@ -7,8 +7,9 @@
     <script>
       (function () {
         try {
-          var k = "theme",
+          var k = "vu-theme-preference", // Also change it here if your provider sets storageKey.
             p = localStorage.getItem(k);
+          if (p === null) p = localStorage.getItem("theme"); // Key of older versions.
           if (p !== "light" && p !== "dark" && p !== "system") p = "system";
           var m = p;
           if (p === "system")

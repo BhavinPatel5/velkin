@@ -1,64 +1,62 @@
 import { useState } from "react";
+import { VuAlert } from "@velkin/react/alert";
 import { VuAppbar } from "@velkin/react/appbar";
-import { VuNavPanel } from "@velkin/react/nav-panel";
-import { VuThemeSwitcher } from "@velkin/react/theme-switcher";
+import { VuButton } from "@velkin/react/button";
+import { VuCheckbox } from "@velkin/react/checkbox";
+import { VuDialog } from "@velkin/react/dialog";
 import { VuForm } from "@velkin/react/form";
 import { VuInput } from "@velkin/react/input";
-import { VuCheckbox } from "@velkin/react/checkbox";
-import { VuButton } from "@velkin/react/button";
-import { VuAlert } from "@velkin/react/alert";
-import { VuDialog } from "@velkin/react/dialog";
-
-const navItems = [
-  { key: "home", label: "Home", icon: "ion:home-outline" },
-  { key: "settings", label: "Settings", icon: "ion:settings-outline" },
-];
+import { VuThemeSwitcher } from "@velkin/react/theme-switcher";
 
 export function App() {
-  const [page, setPage] = useState("home");
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
 
   return (
     <>
       <VuAppbar>
         <span slot="start">Velkin starter</span>
-        <VuThemeSwitcher slot="end" type="button" variant="ghost" size="sm" />
+        <VuThemeSwitcher slot="end" type="button" size="sm" />
       </VuAppbar>
-      <div className="vu-dashboard">
-        <VuNavPanel
-          items={navItems}
-          value={page}
-          onVuChange={(e) => setPage(String(e.detail.value))}
-        />
-        <main className="vu-dashboard__main">
-          <VuForm
-            onVuSubmit={(e) => {
-              e.preventDefault();
-              setError(null);
-              setOpen(true);
-            }}
-          >
-            {error ? (
-              <VuAlert color="danger" variant="soft" heading="Sign in failed" message={error} />
-            ) : null}
-            <VuInput label="Email" type="email" name="email" required />
-            <VuInput label="Password" type="password" name="password" required />
-            <VuCheckbox name="remember">Remember me</VuCheckbox>
-            <VuButton type="submit" color="primary">
-              Sign in
-            </VuButton>
-          </VuForm>
-          <VuButton variant="ghost" onClick={() => setError("Invalid credentials")}>
-            Simulate error
+      <main className="sign-in">
+        <h1>Sign in</h1>
+        {failed ? (
+          <VuAlert
+            color="danger"
+            heading="Wrong password"
+            message="Check the password and try again."
+          />
+        ) : null}
+        <VuForm
+          onVuSubmit={(e) => {
+            const wrong = e.detail.values.password === "wrong";
+            setFailed(wrong);
+            setOpen(!wrong);
+          }}
+        >
+          <VuInput label="Email" type="email" name="email" autocomplete="email" required block />
+          <VuInput
+            label="Password"
+            type="password"
+            name="password"
+            autocomplete="current-password"
+            hint="This is a demo: “wrong” shows the error, anything else signs you in."
+            required
+            block
+          />
+          <VuCheckbox name="remember" label="Remember me" />
+          <VuButton type="submit" color="primary" block>
+            Sign In
           </VuButton>
-        </main>
-      </div>
+        </VuForm>
+      </main>
       <VuDialog open={open} onVuClose={() => setOpen(false)}>
-        <div slot="header">Welcome</div>
-        <div slot="body">You are signed in (demo).</div>
+        <div slot="header">You are signed in</div>
+        <div slot="body">Nothing was sent. Replace this page with your own.</div>
         <div slot="footer">
-          <VuButton onClick={() => setOpen(false)}>OK</VuButton>
+          <VuButton color="primary" onClick={() => setOpen(false)}>
+            Close
+          </VuButton>
         </div>
       </VuDialog>
     </>

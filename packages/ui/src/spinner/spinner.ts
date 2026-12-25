@@ -1,40 +1,22 @@
 import { html, LitElement, type PropertyValues } from "lit";
 import { localized } from "@lit/localize";
 import { customElement, property } from "lit/decorators.js";
-import { when } from "lit/directives/when.js";
-import { devTag, devWarnOnceForHost } from "../internals/utils/dev-warn.js";
+import { devWarnInvalidPropValue } from "../internals/utils/dev-warn.js";
 import { msg } from "../internals/utils/localize.js";
-import {
-  isSpinnerSizePreset,
-  resolveSpinnerSize,
-  spinnerSpeedPeriod,
-} from "./internals/spinner-size.js";
+import { isSpinnerSize, SPINNER_SIZES } from "./internals/spinner-size.js";
 import { spinnerStyles } from "./spinner.style.js";
-import type { VuSpinnerColor, VuSpinnerSizePreset, VuSpinnerVariant } from "./spinner.types.js";
+import type { VuSpinnerSize } from "./spinner.types.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
+export type { VuSpinnerSize } from "./spinner.types.js";
 
-export type { VuSpinnerColor, VuSpinnerSizePreset, VuSpinnerVariant } from "./spinner.types.js";
-
-const VARIANTS = [
-  "solid",
-  "track",
-  "dashed",
-  "segment",
-  "gradient",
-  "dual",
-  "material",
-  "pulse",
-  "dots",
-  "bars",
-] as const;
-
-const VARIANT_SET = new Set<string>(VARIANTS);
+/** activity indicator: eight spokes. */
+const TICKS = [0, 1, 2, 3, 4, 5, 6, 7] as const;
 
 /**
  * @element vu-spinner
  *
- * @summary A spinner component with multiple visual variants and overlay modes.
+ * @summary The activity indicator (eight-spoke spinner) with optional overlay modes.
  *
  * @status stable
  * @since 0.1.0
@@ -42,38 +24,27 @@ const VARIANT_SET = new Set<string>(VARIANTS);
  * @documentation https://velkinui.com/docs/components/spinner
  *
  * @csspart spinner - Root flex container; becomes the overlay surface when `overlay` / `fullscreen`.
- * @csspart circle - Ring-style variants (`solid`, `track`, `gradient`, …).
- * @csspart dots - Three-dot variant container.
- * @csspart dot - Individual dot in the `dots` variant.
- * @csspart bars - Four-bar variant container.
- * @csspart bar - Individual bar in the `bars` variant.
+ * @csspart ticks - Spoke container (activity indicator).
+ * @csspart tick - Individual spoke.
  *
- * @cssproperty --spinner-speed - Animation period derived from `speed`.
- * @cssproperty --spinner-size - Glyph block size; preset via `size` or custom CSS length.
- * @cssproperty --spinner-thickness - Ring stroke width.
+ * @cssproperty --spinner-speed - One full rotation period. Default: `var(--vu-duration-spin)`.
+ * @cssproperty --spinner-size - Glyph block size; set it for a size outside the `sm`/`md`/`lg` presets. Default: `var(--vu-indicator-size-md)`.
  *
- * @property {VuSpinnerVariant} variant - Spinner visual style.
- * @property {VuSpinnerSizePreset | string} size - Size preset or CSS length.
- * @property {VuSpinnerColor} color - Foreground intent token (`currentColor`).
+ * @property {VuSpinnerSize} size - Size preset (`sm`/`md`/`lg`) on the shared indicator scale. Default: `"md"`.
  * @property {string} label - Accessible name; defaults to a localized loading label.
  * @property {boolean} overlay - Covers the parent element as an overlay.
  * @property {boolean} fullscreen - Covers the viewport as a fullscreen overlay.
  * @property {boolean} backdropBlur - Blurs content behind overlay modes.
- * @property {number} speed - Animation speed multiplier (`1` = default rate).
  * @property {boolean} paused - Pauses animation without removing the element.
  */
-@localized()
 @customElement("vu-spinner")
+@localized()
 @withComponentPresets
 export class VuSpinner extends LitElement {
   static override styles = spinnerStyles;
 
-  /** Spinner visual style. */
-  @property({ type: String, reflect: true }) variant: VuSpinnerVariant = "solid";
-  /** Size preset or CSS length. */
-  @property({ type: String, reflect: true }) size: VuSpinnerSizePreset | string = "md";
-  /** Foreground intent token (`currentColor`). */
-  @property({ type: String, reflect: true }) color: VuSpinnerColor = "primary";
+  /** Size preset on the shared indicator scale; set `--spinner-size` for anything else. */
+  @property({ type: String, reflect: true }) size: VuSpinnerSize = "md";
   /** Accessible name; defaults to a localized loading label. */
   @property({ type: String }) label = "";
   /** Covers the parent element as an overlay. */
@@ -82,10 +53,11 @@ export class VuSpinner extends LitElement {
   @property({ type: Boolean, reflect: true }) fullscreen = false;
   /** Blurs content behind overlay modes. */
   @property({ type: Boolean, reflect: true }) backdropBlur = false;
-  /** Animation speed multiplier (`1` = default rate). */
-  @property({ type: Number }) speed = 1;
   /** Pauses animation without removing the element. */
   @property({ type: Boolean, reflect: true }) paused = false;
+
+  /** Pending first announcement (the live region must exist before its text changes). */
+  private _announceTimer: ReturnType<typeof setTimeout> | undefined;
 
   private _ariaLabel(): string {
     const explicit = this.label.trim();
@@ -94,72 +66,60 @@ export class VuSpinner extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this._syncHostVars();
+    if (this.hasUpdated) this._announce(true);
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    if (this._announceTimer !== undefined) clearTimeout(this._announceTimer);
+    this._announceTimer = undefined;
+    const live = this._liveText;
+    if (live) live.textContent = "";
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("speed") && (!this.speed || this.speed <= 0)) {
-      this.speed = 1;
+    if (changed.has("size") && !isSpinnerSize(this.size)) {
+      devWarnInvalidPropValue(this, "size", this.size, SPINNER_SIZES, "md");
+      this.size = "md";
     }
+  }
+
+  protected override firstUpdated(): void {
+    this._announce(true);
   }
 
   override updated(changed: PropertyValues<this>): void {
-    if (changed.has("variant") && !VARIANT_SET.has(this.variant)) {
-      devWarnOnceForHost(
-        this,
-        `invalid-variant:${this.variant}`,
-        `${devTag(this)} received invalid \`variant="${this.variant}"\`. Allowed: ${VARIANTS.join(", ")}.`,
-      );
-    }
-
-    if (changed.has("size") || changed.has("speed")) {
-      this._syncHostVars();
-    }
+    /* Later label changes update the live text in place. */
+    if (changed.has("label") && changed.get("label") !== undefined) this._announce(false);
   }
 
-  private _syncHostVars(): void {
-    const sizeValue = resolveSpinnerSize(this.size);
-    if (!isSpinnerSizePreset(this.size)) {
-      this.style.setProperty("--spinner-size", sizeValue);
-    } else {
-      this.style.removeProperty("--spinner-size");
-    }
+  private get _liveText(): HTMLElement | null {
+    return this.renderRoot?.querySelector<HTMLElement>(".live-text") ?? null;
+  }
 
-    this.style.setProperty("--spinner-speed", spinnerSpeedPeriod(this.speed));
+  /**
+   * Writes the loading text into the persistent live region. Live regions announce
+   * content *changes*, so the first text lands one task after the region is rendered;
+   * later label changes update it in place. The text node is not Lit-bound.
+   */
+  private _announce(deferred: boolean): void {
+    const write = () => {
+      this._announceTimer = undefined;
+      const live = this._liveText;
+      if (live && this.isConnected) live.textContent = this._ariaLabel();
+    };
+    if (this._announceTimer !== undefined) clearTimeout(this._announceTimer);
+    if (deferred) this._announceTimer = setTimeout(write, 0);
+    else write();
   }
 
   override render() {
     return html`
-      <div
-        part="spinner"
-        role="status"
-        aria-live="polite"
-        aria-busy="true"
-        aria-label=${this._ariaLabel()}
-      >
-        ${when(
-          this.variant === "dots",
-          () => html`
-            <div part="dots">
-              <div part="dot"></div>
-              <div part="dot"></div>
-              <div part="dot"></div>
-            </div>
-          `,
-          () =>
-            when(
-              this.variant === "bars",
-              () => html`
-                <div part="bars">
-                  <div part="bar"></div>
-                  <div part="bar"></div>
-                  <div part="bar"></div>
-                  <div part="bar"></div>
-                </div>
-              `,
-              () => html`<div part="circle"></div>`,
-            ),
-        )}
+      <div part="spinner" role="status" aria-live="polite" aria-label=${this._ariaLabel()}>
+        <span class="live-text"></span>
+        <div part="ticks">
+          ${TICKS.map((i) => html`<span part="tick" style=${`--tick-i:${i}`}></span>`)}
+        </div>
       </div>
     `;
   }

@@ -1,45 +1,39 @@
 <script lang="ts">
-export type {
-  VuDialogCloseDetail,
-  VuDialogRadius,
-  VuDialogSize,
-  VuDialogVariant,
-  VuSurfaceTone,
-} from "@velkin/ui/dialog";
+export type { VuDialogCloseDetail, VuDialogSize } from "@velkin/ui/dialog";
 </script>
 <script setup lang="ts">
 import { h, useSlots, reactive, useAttrs } from "vue";
 import { assignSlotNodes, Slots } from "@lit-labs/vue-utils/wrapper-utils.js";
 import "@velkin/ui/dialog";
-import {
-  VuDialogCloseDetail,
-  VuDialogRadius,
-  VuDialogSize,
-  VuDialogVariant,
-  VuSurfaceTone,
-} from "@velkin/ui/dialog";
+import { VuDialogCloseDetail, VuDialogSize } from "@velkin/ui/dialog";
 
 export interface Props {
   open?: boolean;
   closable?: boolean;
   closeLabel?: string;
   ariaLabel?: string;
-  variant?: VuDialogVariant;
-  tone?: VuSurfaceTone;
   size?: VuDialogSize;
-  radius?: VuDialogRadius;
   divider?: boolean;
+  alert?: boolean;
   persistent?: boolean;
-  closeOnEsc?: boolean;
-  maxWidth?: string;
-  maxHeight?: string;
+  closeOnEscape?: boolean;
 }
 defineOptions({ name: "Dialog" });
 
-const vueProps = defineProps<Props>();
+const vueProps = withDefaults(defineProps<Props>(), {
+  open: undefined,
+  closable: undefined,
+  divider: undefined,
+  alert: undefined,
+  persistent: undefined,
+  closeOnEscape: undefined,
+});
 
 const attrs = useAttrs();
-const __velkinM0 = defineModel<Props["open"] | undefined>("open", { required: false });
+const __velkinM0 = defineModel<Props["open"] | undefined>("open", {
+  required: false,
+  default: undefined,
+});
 const defaults = reactive({} as Props);
 const vDefaults = {
   created(el: any) {
@@ -49,7 +43,8 @@ const vDefaults = {
   },
 };
 
-let hasRendered = false;
+/** Props that the app has passed at least once. */
+const passed = new Set<string>();
 
 const emit = defineEmits<{
   (e: "vu-close", payload: CustomEvent<VuDialogCloseDetail>): void;
@@ -63,8 +58,10 @@ const slots = useSlots() as Slots;
 const render = () => {
   const eventProps = {
     onVuClose: (event: CustomEvent<VuDialogCloseDetail>) => {
-      __velkinM0.value = false as Props["open"];
       emit("vu-close", event as CustomEvent<VuDialogCloseDetail>);
+      if (event.target === event.currentTarget && !event.defaultPrevented) {
+        __velkinM0.value = false as Props["open"];
+      }
     },
     onVuOpen: (event: CustomEvent<void>) => emit("vu-open", event as CustomEvent<void>),
     onVuAfteropen: (event: CustomEvent<void>) => emit("vu-afteropen", event as CustomEvent<void>),
@@ -74,14 +71,14 @@ const render = () => {
 
   for (const p in vueProps) {
     const v = vueProps[p as keyof Props];
-    if (v !== undefined || hasRendered) {
+    if (v !== undefined) passed.add(p);
+    if (passed.has(p)) {
       (props[p as keyof Props] as unknown) = v ?? defaults[p as keyof Props];
     }
   }
 
-  hasRendered = true;
-
-  (props as unknown as Record<string, unknown>)["open"] = __velkinM0.value;
+  if (__velkinM0.value !== undefined)
+    (props as unknown as Record<string, unknown>)["open"] = __velkinM0.value;
 
   return h("vu-dialog", { ...attrs, ...props }, assignSlotNodes(slots));
 };

@@ -2,35 +2,35 @@ import { localized } from "@lit/localize";
 import { LitElement, type PropertyValues } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
 import { PopoverController } from "../internals/controllers/popover-controller.js";
-import {
-  registerDismissible,
-  unregisterDismissible,
-  isTopDismissible,
-} from "../internals/utils/dismissible-stack.js";
-import {
-  canUseDocument,
-  canUseRaf,
-} from "../internals/utils/env.js";
+import { getDeepActiveElement, isElementWithin } from "../internals/utils/focus.js";
+import { canUseDocument, canUseRaf } from "../internals/utils/env.js";
 import { ICONS } from "../internals/icon.js";
 import { msg } from "../internals/utils/localize.js";
 import {
   motionDurationMs,
+  prefersReducedMotion,
   readMotionDurationMs,
 } from "../internals/utils/motion.js";
+import { flipChildren } from "../internals/utils/flip-layout.js";
+import { staggerDelays } from "../internals/utils/stagger.js";
+import { defaultTruePresenceConverter } from "../internals/utils/boolean-attribute.js";
 import { VuButton } from "../button/button.js";
 import { VuIcon } from "../icon/icon.js";
 import { VuSpinner } from "../spinner/spinner.js";
 import { syncNotificationAnchor } from "./internals/notification-anchor.js";
-import { toPopoverAlign, toPopoverPlacement, normalizeNotificationPosition } from "./internals/notification-placement.js";
+import {
+  toPopoverAlign,
+  toPopoverPlacement,
+  normalizeNotificationPosition,
+} from "./internals/notification-placement.js";
 import {
   clearNotificationCallbacks,
-  clearAllNotificationCallbacks,
   getNotificationCallbacks,
   setNotificationCallbacks,
 } from "./internals/notification-callbacks.js";
 import {
   clearNotificationContent,
-  clearAllNotificationContent,
+  getNotificationContent,
   setNotificationContent,
 } from "./internals/notification-content.js";
 import {
@@ -40,14 +40,13 @@ import {
 import {
   clearNotificationTimeouts,
   createNotificationItem,
-  NOTIFICATION_CLEAR_STAGGER_MS,
-  NOTIFICATION_REMOVAL_MS,
   notificationMatchesDuplicate,
 } from "./internals/notification-store.js";
 import { NotificationSwipeDismiss } from "./internals/notification-swipe.js";
 import { NotificationDurationController } from "./internals/notification-duration.js";
 import { queryNotificationItem } from "./internals/notification-dom.js";
 import { NotificationListMotion } from "./internals/notification-list-motion.js";
+import { NotificationModalHost } from "./internals/notification-modal-host.js";
 import {
   animateNotificationExit,
   readNotificationMotionMs,
@@ -64,7 +63,6 @@ import type {
   VuNotificationPosition,
   VuNotificationRemoveDetail,
   VuNotificationUpdateInput,
-  VuNotificationVariant,
 } from "./notification.types.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
@@ -82,10 +80,19 @@ export type {
   VuNotificationState,
   VuNotificationTextAlign,
   VuNotificationUpdateInput,
-  VuNotificationVariant,
   VuNotificationContentContext,
   VuNotificationContentFn,
 } from "./notification.types.js";
+
+/**
+ * Toast ids are unique across every `vu-notification` instance: the callback /
+ * content registries and `notify.close(id)` / `notify.update(id)` are keyed by id,
+ * so per-instance counters made two providers' toasts collide.
+ */
+let nextNotificationId = 0;
+
+/** Frames between a dismissal and the start of its exit transition (rAF + rAF), plus margin. */
+const EXIT_START_FRAMES_MS = 40;
 
 const DEFAULT_INTENT_ICON: Record<VuNotificationColor, string | null> = {
   default: null,
@@ -94,6 +101,9 @@ const DEFAULT_INTENT_ICON: Record<VuNotificationColor, string | null> = {
   warning: ICONS.intentWarning,
   danger: ICONS.intentDanger,
 };
+
+/** How long an announced toast stays in the live region: enough to be read, then no stale text. */
+const ANNOUNCEMENT_MS = 7000;
 
 type NotificationItemInternal = VuNotificationItem & {
   _timeout?: number;
@@ -134,8 +144,8 @@ type NotificationItemInternal = VuNotificationItem & {
  * @csspart overflow - Hidden-toast count badge in stack layout.
  *
  * @cssproperty --nt-item-width - Toast inline size.
- * @cssproperty --nt-viewport-offset - Fixed inset from the viewport edge.
- * @cssproperty --nt-list-gap - Gap between toasts in list layout.
+ * @cssproperty --nt-viewport-offset - Fixed inset from the viewport edge (inherited; set on this element, the provider or an ancestor). Default: `var(--vu-space-2-5)`.
+ * @cssproperty --nt-list-gap - Gap between toasts in list layout (inherited). Default: `var(--vu-space-2)`.
  * @cssproperty --nt-close-size - Dismiss control hit box (defaults smaller than Role D dismiss).
  * @cssproperty --nt-close-icon-size - Dismiss glyph size inside the hit box.
  * @cssproperty --nt-stack-hover-gap - Expanded stack gap between items.
@@ -147,23 +157,20 @@ type NotificationItemInternal = VuNotificationItem & {
  *
  * @property {VuNotificationPosition} position - Screen corner or center for the toast region. Default: `"bottom-end"`.
  * @property {VuNotificationLayout} layout - List or stack presentation. Default: `"list"`.
- * @property {VuNotificationVariant} variant - Status surface recipe (`flat`|`soft`|`solid`|`bordered`). Default: `"flat"`.
  * @property {VuNotificationItem[]} notifications - Current toast items. Default: `[]`.
  * @property {number} defaultDuration - Auto-dismiss ms when item duration is omitted; `0` disables. Default: `4000`.
  * @property {number} visibleToasts - Collapsed stack layers shown before overflow. Default: `3`.
  * @property {number} maxVisible - Max simultaneous toasts before oldest are dropped. Default: `5`.
- * @property {boolean} removable - Shows per-toast dismiss controls. Default: `true`.
+ * @property {boolean} closable - Shows per-toast dismiss controls. Default: `true`.
  * @property {boolean} mergeDuplicates - Merges duplicate toasts and increments count. Default: `false`.
  * @property {string} closeLabel - Accessible name for dismiss; empty uses locale catalog. Default: `""`.
- * @property {string} offset - Viewport inset override (CSS length). Default: `""`.
- * @property {string} gap - List gap override (CSS length). Default: `""`.
- * @property {boolean} withProgress - Shows auto-dismiss countdown bar on timed toasts. Default: `false`.
- * @property {boolean} withPauseOnHover - Pauses auto-dismiss while the list is hovered. Default: `false`.
- * @property {boolean} withPauseWhenHidden - Pauses auto-dismiss while the document is hidden. Default: `true`.
- * @property {boolean} withExpandOnClick - Pins stack expansion after clicking the pile. Default: `false`.
- * @property {boolean} withOverflowCount - Shows overflow count badge in stack layout. Default: `false`.
- * @property {boolean} withSwipeDismiss - Enables swipe-to-dismiss on each toast. Default: `false`.
- * @property {boolean} paused - Reflects when auto-dismiss timers are paused. Default: `false`.
+ * @property {boolean} showProgress - Shows auto-dismiss countdown bar on timed toasts. Default: `false`.
+ * @property {boolean} pauseOnHover - Pauses auto-dismiss while the list is hovered. Default: `true`.
+ * @property {boolean} pauseWhenHidden - Pauses auto-dismiss while the document is hidden. Default: `true`.
+ * @property {boolean} expandOnClick - Pins stack expansion after clicking the pile. Default: `false`.
+ * @property {boolean} showOverflowCount - Shows overflow count badge in stack layout. Default: `false`.
+ * @property {boolean} swipeDismiss - Enables swipe-to-dismiss on each toast. Default: `false`.
+ * @property {boolean} paused - Reading: whether auto-dismiss timers are paused right now (hover, focus, hidden tab, or this flag). Setting `true` holds every timer (e.g. while a modal is open) until set back to `false`. Reflected. Default: `false`.
  *
  * @method addNotification - Queues a toast; returns its id.
  * @method updateNotification - Patches an existing toast (promise flow).
@@ -176,8 +183,8 @@ type NotificationItemInternal = VuNotificationItem & {
  * @fires {CustomEvent<VuNotificationRemoveDetail>} vu-remove - When a toast is removed.
  * @fires {CustomEvent<VuNotificationClearAllDetail>} vu-clear-all - When all toasts are cleared.
  */
-@localized()
 @customElement("vu-notification")
+@localized()
 @withComponentPresets
 export class VuNotification extends LitElement {
   static override styles = notificationStyles;
@@ -192,8 +199,6 @@ export class VuNotification extends LitElement {
   @property({ type: String, reflect: true }) position: VuNotificationPosition = "bottom-end";
   /** List or stack presentation. */
   @property({ type: String, reflect: true }) layout: VuNotificationLayout = "list";
-  /** Status surface recipe for preset toasts. */
-  @property({ type: String, reflect: true }) variant: VuNotificationVariant = "flat";
   /** Current toast items. */
   @property({ type: Array, attribute: false }) notifications: NotificationItemInternal[] = [];
   /** Auto-dismiss ms when item duration is omitted; `0` disables. */
@@ -203,41 +208,72 @@ export class VuNotification extends LitElement {
   /** Collapsed stack layers shown before overflow. */
   @property({ type: Number }) visibleToasts = 3;
   /** Shows per-toast dismiss controls. */
-  @property({ type: Boolean, reflect: true }) removable = true;
+  @property({ type: Boolean, reflect: true, converter: defaultTruePresenceConverter }) closable =
+    true;
   /** Merges duplicate toasts and increments count. */
   @property({ type: Boolean, reflect: true }) mergeDuplicates = false;
   /** Accessible name for dismiss; empty uses locale catalog. */
   @property({ type: String }) closeLabel = "";
-  /** Viewport inset override (CSS length). */
-  @property({ type: String }) offset = "";
-  /** List gap override (CSS length). */
-  @property({ type: String }) gap = "";
   /** Shows auto-dismiss countdown bar on timed toasts. */
-  @property({ type: Boolean, reflect: true }) withProgress = false;
+  @property({ type: Boolean, reflect: true }) showProgress = false;
   /** Pauses auto-dismiss while the list is hovered. */
-  @property({ type: Boolean, reflect: true }) withPauseOnHover = false;
+  @property({ type: Boolean, reflect: true, converter: defaultTruePresenceConverter })
+  pauseOnHover = true;
   /** Pauses auto-dismiss while the document is hidden. */
-  @property({ type: Boolean, reflect: true }) withPauseWhenHidden = true;
+  @property({ type: Boolean, reflect: true, converter: defaultTruePresenceConverter })
+  pauseWhenHidden = true;
   /** Pins stack expansion after clicking the pile. */
-  @property({ type: Boolean, reflect: true }) withExpandOnClick = false;
+  @property({ type: Boolean, reflect: true }) expandOnClick = false;
   /** Shows overflow count badge in stack layout. */
-  @property({ type: Boolean, reflect: true }) withOverflowCount = false;
+  @property({ type: Boolean, reflect: true }) showOverflowCount = false;
   /** Enables swipe-to-dismiss on each toast. */
-  @property({ type: Boolean, reflect: true }) withSwipeDismiss = false;
-  /** Reflects when auto-dismiss timers are paused. */
-  @property({ type: Boolean, reflect: true }) paused = false;
+  @property({ type: Boolean, reflect: true }) swipeDismiss = false;
+  /**
+   * Reading returns whether auto-dismiss timers are paused right now (hover, focus,
+   * hidden tab, or this flag). Setting `true` holds every timer until set back to
+   * `false`; the other pause reasons still apply on top.
+   */
+  @property({ type: Boolean, reflect: true })
+  get paused(): boolean {
+    return this._effectivePaused;
+  }
+  set paused(value: boolean) {
+    const next = Boolean(value);
+    if (next === this._pausedByProp) return;
+    this._pausedByProp = next;
+    this._syncPaused();
+  }
+
+  /** Consumer pause via the `paused` setter. */
+  private _pausedByProp = false;
+  /** Effective pause state (getter value of `paused`). */
+  private _effectivePaused = false;
 
   @query('[part="anchor"]')
   private _anchor?: HTMLElement;
 
-  @query('[part="panel"]')
-  private _panel?: HTMLElement;
+  /** Holds the toasts inside an open modal dialog; `_toastRoot` is where they are now. */
+  private readonly _modalHost = new NotificationModalHost(
+    this,
+    () => this._popover.open,
+    () => {
+      this._focusWithin = false;
+      this._listHoverDepth = 0;
+      this._syncPaused();
+      /* A cancelled enter motion starts over for toasts that were not in place yet. */
+      this._listMotion.disconnect();
+      if (this.layout === "stack") this._stack.schedule();
+      else this._listMotion.schedule(this._toastRoot, this.position);
+    },
+  );
 
-  private _counter = 0;
+  private get _toastRoot(): ShadowRoot | null {
+    return this._modalHost.root;
+  }
 
   private readonly _popover = new PopoverController(this, {
     getAnchor: () => this._anchor ?? null,
-    getPopover: () => this._panel ?? null,
+    getPopover: () => this._toastRoot?.querySelector<HTMLElement>('[part="panel"]') ?? null,
     getPlacement: () => toPopoverPlacement(this.position),
     getAlign: () => toPopoverAlign(this.position),
     getGap: () => 8,
@@ -246,6 +282,8 @@ export class VuNotification extends LitElement {
     getMaxWidthToViewport: () => true,
     getMaxWidthMode: () => "cap",
     getFlip: () => false,
+    cssVarLeft: "--nt-panel-left",
+    cssVarTop: "--nt-panel-top",
     getPreset: () => "none",
     getDuration: () => motionDurationMs(readMotionDurationMs(this, "normal")),
     getCloseDuration: () => motionDurationMs(readMotionDurationMs(this, "fast")),
@@ -255,24 +293,25 @@ export class VuNotification extends LitElement {
     getCloseOnOutside: () => false,
     getRestoreFocusOnClose: () => false,
     focusOnOpen: () => undefined,
+    onPosition: () => this._modalHost.sync(),
   });
 
   private readonly _stack = new NotificationStackLayout(
-    () => this.shadowRoot,
+    () => this._toastRoot,
     () => this.layout,
     () => this.position,
     () => this,
     () => {
       if (this._popover.open) this._popover.position?.();
     },
-    () => this.withExpandOnClick,
+    () => this.expandOnClick,
   );
 
   private readonly _listMotion = new NotificationListMotion();
 
   private readonly _swipe = new NotificationSwipeDismiss(
     () => this.position,
-    (id) => queryNotificationItem(this.shadowRoot, id),
+    (id) => queryNotificationItem(this._toastRoot, id),
     () => this,
     (id) => this.removeNotification(id),
   );
@@ -280,37 +319,60 @@ export class VuNotification extends LitElement {
   private readonly _duration = new NotificationDurationController();
 
   private readonly _exitStarted = new Set<number>();
+  /** Pending "finish removal" timers by toast id (cleared on teardown). */
+  private readonly _removalTimers = new Map<number, number>();
+  /** Pending `clearNotifications` stagger timers. */
+  private readonly _clearTimers = new Set<number>();
+  /** Toasts of a `clearNotifications` call that are still leaving; `vu-clear-all` follows the last. */
+  private readonly _clearing = new Set<number>();
+  /** Live-region text by toast id, with its pending write or expiry timer. */
+  private readonly _announcements = new Map<number, { node: HTMLElement; timer: number }>();
+  /** Microtask flag: a disconnect not followed by a same-task reconnect tears down. */
+  private _teardownPending = false;
 
   private _listHoverDepth = 0;
   private _hiddenPaused = false;
+  /** Keyboard / AT focus inside the toast list (WCAG 2.2.1: pause while focused). */
+  private _focusWithin = false;
+  /** The last input in the list was the pointer, so a dismissal must not leave focus in it. */
+  private _pointerInput = false;
+  /** Element focused before focus entered the toast list; focus returns here on removal. */
+  private _returnFocusEl: HTMLElement | null = null;
   private readonly _onVisibilityChange = (): void => {
-    if (!this.withPauseWhenHidden) return;
-    if (document.hidden) {
-      this._hiddenPaused = true;
-      this._duration.pauseAll(this.notifications);
-      this.paused = true;
-      return;
-    }
-    this._hiddenPaused = false;
-    if (this._listHoverDepth === 0) {
-      this._duration.resumeAll(this.notifications, (id) => this.removeNotification(id));
-      this.paused = false;
-    }
+    this._hiddenPaused = document.hidden;
+    this._syncPaused();
   };
+
+  private get _shouldPause(): boolean {
+    return (
+      this._pausedByProp ||
+      (this.pauseOnHover && this._listHoverDepth > 0) ||
+      (this.pauseWhenHidden && this._hiddenPaused) ||
+      this._focusWithin
+    );
+  }
+
+  /** Pauses or resumes every auto-dismiss timer from hover, focus, visibility, and `paused`. */
+  private _syncPaused(): void {
+    const next = this._shouldPause;
+    if (next) this._duration.pauseAll(this.notifications);
+    else this._duration.resumeAll(this.notifications, (id) => this.removeNotification(id));
+    if (next === this._effectivePaused) return;
+    const old = this._effectivePaused;
+    this._effectivePaused = next;
+    this.requestUpdate("paused", old);
+  }
 
   private get _renderHost(): NotificationRenderHost {
     return this as unknown as NotificationRenderHost;
   }
 
   private get _displayItems(): VuNotificationItem[] {
-    const items =
-      this.layout === "stack"
-        ? [...this.notifications].reverse()
+    const newest =
+      this.maxVisible > 0 && this.notifications.length > this.maxVisible
+        ? this.notifications.slice(-this.maxVisible)
         : this.notifications;
-    if (this.maxVisible > 0 && items.length > this.maxVisible) {
-      return items.slice(-this.maxVisible);
-    }
-    return items;
+    return this.layout === "stack" ? [...newest].reverse() : newest;
   }
 
   get _overflowCount(): number {
@@ -324,26 +386,60 @@ export class VuNotification extends LitElement {
   }
 
   get _allowsSwipe(): boolean {
-    return this.withSwipeDismiss;
+    return this.swipeDismiss;
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
+    if (this.hasUpdated && (changed.has("pauseOnHover") || changed.has("pauseWhenHidden"))) {
+      this._syncPaused();
+    }
     if (changed.has("position")) {
       this.position = normalizeNotificationPosition(this.position);
     }
+    /* List layout: toasts that stay glide into their new slots when one is added or removed
+       (FLIP, transform only). Measured here, before the DOM update; the stack layout animates its
+       own frames. */
+    if (
+      changed.has("notifications") &&
+      !changed.has("layout") &&
+      this.layout === "list" &&
+      this.hasUpdated
+    ) {
+      void flipChildren(
+        () => this._toastRoot?.querySelectorAll('[part="item"]:not(.is-removing)') ?? [],
+        () => this.updateComplete,
+        { scope: this, easing: "interactive" },
+      );
+    }
+  }
+
+  /**
+   * Delay before a dismissed toast leaves the DOM: its exit transition (`--nt-exit-ms`, 0 under
+   * reduced motion) plus the two frames `_runExitAnimations` waits before starting it.
+   */
+  private _removalDelayMs(): number {
+    const exitMs = readNotificationMotionMs(this, this.layout, "exit");
+    return exitMs > 0 ? exitMs + EXIT_START_FRAMES_MS : 0;
   }
 
   override connectedCallback(): void {
     super.connectedCallback();
-    if (canUseDocument() && (document.documentElement.dir === "rtl" || this.closest("[dir='rtl']"))) {
-      this.setAttribute("dir", "rtl");
-    }
     if (canUseDocument()) {
       document.addEventListener("visibilitychange", this._onVisibilityChange);
+    }
+    // Re-attach after a move (reparent / portal): toasts and timers survived the
+    // disconnect, so only the shown popover (hidden on removal) needs restoring.
+    this._teardownPending = false;
+    this._modalHost.connect();
+    if (this.hasUpdated && this.notifications.length > 0) {
+      this._popover.refreshTargets();
+      this._popover.openPopover();
+      if (this.layout === "stack") this._stack.schedule();
     }
   }
 
   override firstUpdated(): void {
+    this._modalHost.connect();
     this._syncViewportTokens();
     this._syncAnchor();
     this._popover.refreshTargets();
@@ -351,7 +447,8 @@ export class VuNotification extends LitElement {
   }
 
   override updated(changed: PropertyValues<this>): void {
-    if (changed.has("offset") || changed.has("gap") || changed.has("visibleToasts")) {
+    this._modalHost.sync();
+    if (changed.has("visibleToasts")) {
       this._syncViewportTokens();
     }
 
@@ -365,14 +462,10 @@ export class VuNotification extends LitElement {
       else this._closePopover();
     }
 
-    if (
-      changed.has("notifications") ||
-      changed.has("layout") ||
-      changed.has("position")
-    ) {
+    if (changed.has("notifications") || changed.has("layout") || changed.has("position")) {
       if (this.layout === "stack") {
         if (changed.has("layout")) {
-          this.shadowRoot?.querySelectorAll<HTMLElement>('[part="item"]').forEach((el) => {
+          this._toastRoot?.querySelectorAll<HTMLElement>('[part="item"]').forEach((el) => {
             el.classList.remove("is-list-mounted");
           });
         }
@@ -384,9 +477,9 @@ export class VuNotification extends LitElement {
         }
       } else {
         if (changed.has("layout")) {
-          this._listMotion.resetStackInlineStyles(this.shadowRoot);
+          this._listMotion.resetStackInlineStyles(this._toastRoot);
         }
-        this._listMotion.schedule(this.shadowRoot, this.position);
+        this._listMotion.schedule(this._toastRoot, this.position);
       }
     }
 
@@ -401,17 +494,41 @@ export class VuNotification extends LitElement {
   }
 
   override disconnectedCallback(): void {
-    unregisterDismissible(this);
     if (canUseDocument()) {
       document.removeEventListener("visibilitychange", this._onVisibilityChange);
     }
+    this._modalHost.disconnect();
     this._stack.disconnect();
     this._listMotion.disconnect();
-    clearNotificationTimeouts(this.notifications);
-    clearAllNotificationCallbacks();
-    clearAllNotificationContent();
-    this.notifications = [];
+    this._focusWithin = false;
+    this._listHoverDepth = 0;
     super.disconnectedCallback();
+    // A move (remove + insert in the same task) reconnects before this microtask and
+    // keeps every toast. A real unmount drops this instance's toasts and timers.
+    this._teardownPending = true;
+    queueMicrotask(() => {
+      if (!this._teardownPending || this.isConnected) return;
+      this._teardownPending = false;
+      this._teardown();
+    });
+  }
+
+  /** Drops every toast, timer, callback, and content entry owned by this instance. */
+  private _teardown(): void {
+    for (const timer of this._removalTimers.values()) clearTimeout(timer);
+    this._removalTimers.clear();
+    for (const timer of this._clearTimers) clearTimeout(timer);
+    this._clearTimers.clear();
+    this._clearing.clear();
+    for (const id of [...this._announcements.keys()]) this._dropAnnouncement(id);
+    clearNotificationTimeouts(this.notifications);
+    // Only this instance's toasts: other providers keep their callbacks and content.
+    for (const item of this.notifications) {
+      clearNotificationCallbacks(item.id);
+      clearNotificationContent(item.id);
+    }
+    this._exitStarted.clear();
+    this.notifications = [];
   }
 
   /** Queues a toast; returns its id. */
@@ -435,14 +552,14 @@ export class VuNotification extends LitElement {
     }
 
     this._trimOverflow();
-    const item = createNotificationItem(++this._counter, input, {
-      removable: this.removable,
-      variant: this.variant,
+    const item = createNotificationItem(++nextNotificationId, input, {
+      closable: this.closable,
     }) as NotificationItemInternal;
     this._registerContent(item.id, input);
     this._applyDuration(item, input.duration);
     this._registerCallbacks(item.id, input);
     this.notifications = [...this.notifications, item];
+    this._announce(item.id);
     this.dispatchEvent(
       new CustomEvent<VuNotificationQueueDetail>("vu-queue", {
         detail: { item },
@@ -453,16 +570,16 @@ export class VuNotification extends LitElement {
     return item.id;
   }
 
-  /** Patches an existing toast (promise flow). */
+  /** Patches an existing toast; ignored once the toast is leaving. */
   updateNotification(id: number, patch: VuNotificationUpdateInput): void {
     const index = this.notifications.findIndex((item) => item.id === id);
     if (index === -1) return;
     const current = this.notifications[index];
+    if (current.removing) return;
     const merged: VuNotificationAddInput = {
       title: patch.title ?? current.title,
       message: patch.message ?? current.message,
       color: patch.color ?? current.color,
-      variant: patch.variant ?? current.variant,
       duration: patch.duration !== undefined ? patch.duration : current.duration,
       image: patch.image ?? current.image,
       imageAlt: patch.imageAlt ?? current.imageAlt,
@@ -470,20 +587,22 @@ export class VuNotification extends LitElement {
       textAlign: patch.textAlign ?? current.textAlign,
       state: patch.state ?? current.state,
       action: patch.action ?? (current.actionLabel ? { label: current.actionLabel } : undefined),
-      removable: patch.removable ?? current.removable,
+      closable: patch.closable ?? current.closable,
       itemClass: patch.itemClass ?? current.itemClass,
       itemStyle: patch.itemStyle ?? current.itemStyle,
+      /* An explicit `content: undefined` goes back to the title / message layout. */
+      content: "content" in patch ? patch.content : getNotificationContent(id),
     };
     const updated = {
       ...createNotificationItem(id, merged, {
-        removable: this.removable,
-        variant: this.variant,
+        closable: this.closable,
       }),
       count: current.count,
       removing: false,
       _timeout: current._timeout,
     } as NotificationItemInternal;
-    this._registerContent(id, patch);
+    if (merged.content) this._registerContent(id, merged);
+    else clearNotificationContent(id);
     this._applyDuration(updated, merged.duration);
     this._registerCallbacks(id, patch);
     this.notifications = [
@@ -491,12 +610,16 @@ export class VuNotification extends LitElement {
       updated,
       ...this.notifications.slice(index + 1),
     ];
+    this._announce(id);
   }
 
   /** Dismisses a toast by id. */
   removeNotification(id: number): void {
     const index = this.notifications.findIndex((item) => item.id === id);
     if (index === -1) return;
+    // Already exiting: a second call would dispatch `vu-remove` / `onClose` twice.
+    if (this.notifications[index].removing) return;
+    this._moveFocusOffRemovedToast(id);
     const item = { ...this.notifications[index] };
     if (item._timeout) clearTimeout(item._timeout);
     item.removing = true;
@@ -505,19 +628,15 @@ export class VuNotification extends LitElement {
       item,
       ...this.notifications.slice(index + 1),
     ];
-    window.setTimeout(() => {
+    const timer = window.setTimeout(() => {
+      this._removalTimers.delete(id);
       this.notifications = this.notifications.filter((entry) => entry.id !== id);
       getNotificationCallbacks(id)?.onClose?.();
       clearNotificationCallbacks(id);
       clearNotificationContent(id);
-      this.dispatchEvent(
-        new CustomEvent<VuNotificationRemoveDetail>("vu-remove", {
-          detail: { id },
-          bubbles: true,
-          composed: true,
-        }),
-      );
-    }, NOTIFICATION_REMOVAL_MS);
+      this._emitRemoved(id);
+    }, this._removalDelayMs());
+    this._removalTimers.set(id, timer);
   }
 
   /** Dismisses every toast. */
@@ -525,21 +644,42 @@ export class VuNotification extends LitElement {
     const ids = this.notifications.map((item) => item.id);
     if (!ids.length) return;
     clearNotificationTimeouts(this.notifications);
+    this._clearing.clear();
+    const later = (fn: () => void, ms: number) => {
+      const timer = window.setTimeout(() => {
+        this._clearTimers.delete(timer);
+        fn();
+      }, ms);
+      this._clearTimers.add(timer);
+    };
+    /* Shared list choreography (~30ms steps, capped total); all at once under reduced motion. */
+    const removalMs = this._removalDelayMs();
+    const delays = prefersReducedMotion()
+      ? ids.map(() => 0)
+      : staggerDelays(ids.length, { durationMs: removalMs });
     ids.forEach((id, index) => {
-      window.setTimeout(() => this.removeNotification(id), index * NOTIFICATION_CLEAR_STAGGER_MS);
+      this._clearing.add(id);
+      later(() => this.removeNotification(id), delays[index] ?? 0);
     });
-    const endMs = (ids.length - 1) * NOTIFICATION_CLEAR_STAGGER_MS + NOTIFICATION_REMOVAL_MS;
-    window.setTimeout(() => {
-      if (this.notifications.length === 0) {
-        this.dispatchEvent(
-          new CustomEvent<VuNotificationClearAllDetail>("vu-clear-all", {
-            detail: {},
-            bubbles: true,
-            composed: true,
-          }),
-        );
-      }
-    }, endMs);
+  }
+
+  /** Reports a toast that left the list, and the end of `clearNotifications` after the last one. */
+  private _emitRemoved(id: number): void {
+    this.dispatchEvent(
+      new CustomEvent<VuNotificationRemoveDetail>("vu-remove", {
+        detail: { id },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    if (!this._clearing.delete(id) || this._clearing.size > 0) return;
+    this.dispatchEvent(
+      new CustomEvent<VuNotificationClearAllDetail>("vu-clear-all", {
+        detail: {},
+        bubbles: true,
+        composed: true,
+      }),
+    );
   }
 
   /** Opens the popover when items exist. */
@@ -567,7 +707,7 @@ export class VuNotification extends LitElement {
   }
 
   _showClose(item: VuNotificationItem): boolean {
-    return item.removable && this.removable;
+    return item.closable && this.closable;
   }
 
   _onDismiss(id: number): void {
@@ -579,21 +719,55 @@ export class VuNotification extends LitElement {
   }
 
   _onListPointerEnter(): void {
-    if (!this.withPauseOnHover) return;
     this._listHoverDepth += 1;
-    if (this._listHoverDepth === 1) {
-      this._duration.pauseAll(this.notifications);
-      this.paused = true;
-    }
+    if (this._listHoverDepth === 1) this._syncPaused();
   }
 
   _onListPointerLeave(): void {
-    if (!this.withPauseOnHover) return;
     this._listHoverDepth = Math.max(0, this._listHoverDepth - 1);
-    if (this._listHoverDepth === 0 && !this._hiddenPaused) {
-      this._duration.resumeAll(this.notifications, (id) => this.removeNotification(id));
-      this.paused = false;
-    }
+    if (this._listHoverDepth === 0) this._syncPaused();
+  }
+
+  _onListPointerDown(): void {
+    this._pointerInput = true;
+  }
+
+  /**
+   * A click on a button of a toast leaves the focus where it is. Safari does not focus a clicked
+   * button but what is around it, so a field in the open dialog would lose the focus for good.
+   */
+  _onListMouseDown(event: MouseEvent): void {
+    if ((event.target as Element).closest("button")) event.preventDefault();
+  }
+
+  /** Focus entering the list pauses auto-dismiss so keyboard users can reach actions. */
+  _onListFocusIn(event: FocusEvent): void {
+    if (this._focusWithin) return;
+    const from = event.relatedTarget;
+    const list = event.currentTarget as HTMLElement;
+    this._returnFocusEl = from instanceof HTMLElement && !isElementWithin(list, from) ? from : null;
+    this._focusWithin = true;
+    this._syncPaused();
+  }
+
+  _onListFocusOut(event: FocusEvent): void {
+    const list = event.currentTarget as HTMLElement;
+    const to = event.relatedTarget;
+    if (to instanceof Node && isElementWithin(list, to)) return;
+    this._focusWithin = false;
+    this._pointerInput = false;
+    this._syncPaused();
+  }
+
+  /** Escape dismisses the focused toast — only while focus is inside the toast region. */
+  _onListKeydown(event: KeyboardEvent): void {
+    this._pointerInput = false;
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+    const id = this._focusedToastId() ?? this._frontToastId();
+    if (id == null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.removeNotification(id);
   }
 
   _onItemPointerDown(id: number, event: PointerEvent): void {
@@ -626,7 +800,87 @@ export class VuNotification extends LitElement {
   }
 
   private _applyDuration(item: NotificationItemInternal, duration?: number | null): void {
+    // Errors stay until dismissed unless the caller set a duration (failures need acknowledging).
+    if (duration === undefined && item.color === "danger") duration = null;
     this._duration.apply(item, duration, this.defaultDuration, (id) => this.removeNotification(id));
+    // Arriving while paused (hover / focus / hidden tab): hold the timer until resume.
+    if (this._shouldPause) this._duration.pauseAll([item]);
+  }
+
+  /** Id of the toast containing focus, if any. */
+  private _focusedToastId(): number | null {
+    const active = getDeepActiveElement();
+    if (!active) return null;
+    for (const item of this.notifications) {
+      if (item.removing) continue;
+      const el = queryNotificationItem(this._toastRoot, item.id);
+      if (el && isElementWithin(el, active)) return item.id;
+    }
+    return null;
+  }
+
+  private _frontToastId(): number | null {
+    return [...this.notifications].reverse().find((item) => !item.removing)?.id ?? null;
+  }
+
+  /**
+   * When the toast being removed holds focus, move focus to the next toast (or back
+   * to where it came from) instead of letting it drop to `<body>` (WCAG 2.4.3).
+   * After a mouse click or a tap it always goes back: focus left in the list would keep every
+   * other toast paused.
+   */
+  private _moveFocusOffRemovedToast(id: number): void {
+    if (this._focusedToastId() !== id) return;
+    const next = this._pointerInput
+      ? undefined
+      : this.notifications.find((item) => item.id !== id && !item.removing);
+    const nextEl = next ? queryNotificationItem(this._toastRoot, next.id) : null;
+    const target =
+      nextEl?.querySelector<HTMLElement>('[part="close"], [part="action"], button, [href]') ??
+      (this._returnFocusEl?.isConnected ? this._returnFocusEl : null);
+    if (target) {
+      target.focus();
+      return;
+    }
+    (getDeepActiveElement() as HTMLElement | null)?.blur?.();
+  }
+
+  /**
+   * Announces a toast through the persistent live regions. Freshly inserted
+   * `aria-live` nodes are not reliably announced by major screen readers.
+   */
+  private _announce(id: number): void {
+    if (!canUseDocument()) return;
+    void this.updateComplete.then(() => {
+      const item = this.notifications.find((entry) => entry.id === id);
+      if (!item || item.removing) return;
+      const el = queryNotificationItem(this._toastRoot, id);
+      const source = el?.querySelector('[part="copy"], [part="body"]') ?? el;
+      const text = (source?.textContent ?? "").replace(/\s+/g, " ").trim();
+      const region = this._toastRoot?.querySelector<HTMLElement>(
+        item.color === "danger" ? '[data-live="assertive"]' : '[data-live="polite"]',
+      );
+      if (!region || !text) return;
+      /* One node per toast: toasts that arrive together must not overwrite each other. */
+      this._dropAnnouncement(id);
+      const node = document.createElement("div");
+      node.textContent = text;
+      const timer = window.setTimeout(() => {
+        region.append(node);
+        const expiry = window.setTimeout(() => this._dropAnnouncement(id), ANNOUNCEMENT_MS);
+        this._announcements.set(id, { node, timer: expiry });
+      }, 50);
+      this._announcements.set(id, { node, timer });
+    });
+  }
+
+  /** Cancels or removes what the live regions hold for a toast. */
+  private _dropAnnouncement(id: number): void {
+    const entry = this._announcements.get(id);
+    if (!entry) return;
+    clearTimeout(entry.timer);
+    entry.node.remove();
+    this._announcements.delete(id);
   }
 
   private _readStackFanLimit(): number {
@@ -635,10 +889,6 @@ export class VuNotification extends LitElement {
   }
 
   private _syncViewportTokens(): void {
-    if (this.offset.trim()) this.style.setProperty("--nt-viewport-offset", this.offset.trim());
-    else this.style.removeProperty("--nt-viewport-offset");
-    if (this.gap.trim()) this.style.setProperty("--nt-list-gap", this.gap.trim());
-    else this.style.removeProperty("--nt-list-gap");
     this.style.setProperty("--nt-stack-fan-limit", String(Math.max(1, this.visibleToasts)));
   }
 
@@ -648,9 +898,13 @@ export class VuNotification extends LitElement {
       const oldest = this.notifications.find((item) => !item.removing);
       if (!oldest) break;
       if (oldest._timeout) clearTimeout(oldest._timeout);
+      this._moveFocusOffRemovedToast(oldest.id);
+      const onClose = getNotificationCallbacks(oldest.id)?.onClose;
       clearNotificationCallbacks(oldest.id);
       clearNotificationContent(oldest.id);
       this.notifications = this.notifications.filter((item) => item.id !== oldest.id);
+      onClose?.();
+      this._emitRemoved(oldest.id);
     }
   }
 
@@ -662,37 +916,18 @@ export class VuNotification extends LitElement {
   private _openPopover(): void {
     if (!this._popover.open && this.notifications.length > 0) {
       this._popover.openPopover();
-      this._registerDismissible();
     }
   }
 
   private _closePopover(): void {
     if (this._popover.open) {
       this._popover.closePopover("api");
-      unregisterDismissible(this);
     }
   }
 
-  private _registerDismissible(): void {
-    registerDismissible({
-      host: this,
-      onDismiss: () => {
-        if (!isTopDismissible(this)) return;
-        this._dismissFrontToast();
-      },
-      canDismiss: () =>
-        this._popover.open &&
-        this.notifications.some((item) => !item.removing),
-    });
-  }
-
-  private _dismissFrontToast(): void {
-    const front = [...this.notifications].reverse().find((item) => !item.removing);
-    if (front) this.removeNotification(front.id);
-  }
-
   private _runExitAnimations(): void {
-    const ms = readNotificationMotionMs(this, this.layout);
+    /* Exits run on --nt-exit-ms (--vu-duration-exit): faster than the enter. */
+    const ms = readNotificationMotionMs(this, this.layout, "exit");
     const activeIds = new Set(this.notifications.map((item) => item.id));
 
     for (const id of this._exitStarted) {
@@ -701,7 +936,7 @@ export class VuNotification extends LitElement {
 
     for (const item of this._displayItems) {
       if (!item.removing || this._exitStarted.has(item.id)) continue;
-      const el = queryNotificationItem(this.shadowRoot, item.id);
+      const el = queryNotificationItem(this._toastRoot, item.id);
       if (!el) continue;
       this._exitStarted.add(item.id);
       animateNotificationExit(el, this.position, this.layout, ms);

@@ -66,6 +66,11 @@ export function handleListRowKeydown(
       return true;
     case " ":
     case "Enter":
+      if (event.key === "Enter" && row._isLink) {
+        /* Native link activation fires click → row navigates and activates (selection). */
+        host.setFocusedIndex(index);
+        return true;
+      }
       event.preventDefault();
       if (host.selection !== "none") {
         host.setFocusedIndex(index);

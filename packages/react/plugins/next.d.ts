@@ -3,7 +3,7 @@ import type { NextConfig } from "next";
 export type VelkinConfigOptions = {
   /** App root used to resolve `node_modules` (default: `process.cwd()`). */
   root?: string;
-  /** Override or disable the Node-safe `lit-localize-runtime` alias. */
+  /** Override or disable the `lit-localize-runtime` alias. */
   litLocalizeRuntime?: string | false;
   /** Skip `velkin` / `velkinReact` on the client bundle. */
   autoImport?: boolean;

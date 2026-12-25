@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { resolveCorePackageRoot } from "./catalog.js";
+import { getMainPackageVersion, normalizeComponentKey, resolveCorePackageRoot } from "./catalog.js";
 import { withVelkinMcpMeta } from "./mcp-response-meta.js";
 import { McpErrorCode, mcpToolErr } from "./mcp-tool-errors.js";
 
@@ -93,7 +93,7 @@ export function handleGetChangelog(req: ChangelogRequest) {
     if (!coreRoot) {
       return mcpToolErr(
         McpErrorCode.CHANGELOG_FAILED,
-        "@velkin/ui package root not found. Build the package first.",
+        "@velkin/ui is not installed in the folder this server runs in. Install it there, or set VELKIN_UI_PACKAGE_ROOT.",
       );
     }
 
@@ -124,8 +124,9 @@ export function handleGetChangelog(req: ChangelogRequest) {
                 {
                   found: false,
                   message:
-                    "No CHANGELOG.md found in @velkin/ui package. The package may not ship a changelog.",
-                  searchedPaths: candidatePaths,
+                    "The installed @velkin/ui has no changelog. Do not guess what changed: compare the API with get_velkin_component_docs, and read the release notes.",
+                  installedVersion: getMainPackageVersion(),
+                  releaseNotes: "https://github.com/BhavinPatel5/Velkin-UI/releases",
                 },
                 { truthLayer: "authoritative" },
               ),
@@ -149,7 +150,7 @@ export function handleGetChangelog(req: ChangelogRequest) {
 
     // Filter by component name
     if (req.component) {
-      const compFilter = req.component.toLowerCase().replace(/^vu-/, "");
+      const compFilter = normalizeComponentKey(req.component);
       entries = entries
         .map((entry) => ({
           ...entry,

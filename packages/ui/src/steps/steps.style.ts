@@ -1,4 +1,9 @@
 import { css } from "lit";
+import { directionHost } from "../internals/styles/direction.css.js";
+import {
+  forcedColorsConnector,
+  forcedColorsIndicator,
+} from "../internals/styles/forced-colors.css.js";
 import {
   stepsVerticalPanelBorderStyles,
   stepsVerticalPanelStyles,
@@ -13,22 +18,35 @@ export const stepsSharedStyles = css`
     place-items: center;
     width: var(--steps-node-size, var(--vu-space-6));
     height: var(--steps-node-size, var(--vu-space-6));
-    border: var(--steps-node-border, var(--vu-border-width-emphasis)) solid var(--vu-color-muted);
+    border: var(--steps-node-border, var(--vu-border-width)) solid var(--vu-color-control-border);
     border-radius: var(--vu-radius-full);
     font-weight: var(--vu-font-weight-semibold, 600);
     line-height: var(--vu-line-height-none, 1);
     font-size: var(--steps-node-fs, var(--vu-font-size-sm));
     background: var(--vu-color-surface);
     transition:
-      border-color var(--steps-anim-ms, var(--vu-duration-normal)) var(--steps-anim-ease, var(--vu-ease-out-cubic)),
-      background-color var(--steps-anim-ms, var(--vu-duration-normal)) var(--steps-anim-ease, var(--vu-ease-out-cubic)),
-      color var(--steps-anim-ms, var(--vu-duration-normal)) var(--steps-anim-ease, var(--vu-ease-out-cubic));
+      border-color var(--steps-anim-ms, var(--vu-duration-normal))
+        var(--steps-anim-ease, var(--vu-ease-out-cubic)),
+      background-color var(--steps-anim-ms, var(--vu-duration-normal))
+        var(--steps-anim-ease, var(--vu-ease-out-cubic)),
+      color var(--steps-anim-ms, var(--vu-duration-normal))
+        var(--steps-anim-ease, var(--vu-ease-out-cubic));
     flex: 0 0 auto;
   }
 
-  /* Filled accent + paired fg so glyphs stay readable when the fill is near-white. */
-  .node.completed,
-  .node.process {
+  /*
+   * Step-state recipe (industry pattern): complete = filled accent + check; current = filled
+   * accent + number (aria-current names it); upcoming = thin outline; error = danger
+   * fill + paired fg and wins over "current" (an errored step is usually the current one).
+   */
+  .node.completed {
+    border-color: var(--vu-color-accent);
+    color: var(--vu-color-accent-foreground);
+    background: var(--vu-color-accent);
+  }
+
+  .node.process,
+  .step-btn[aria-current="step"] .node:where(:not(.error):not(.completed)) {
     border-color: var(--vu-color-accent);
     color: var(--vu-color-accent-foreground);
     background: var(--vu-color-accent);
@@ -36,12 +54,12 @@ export const stepsSharedStyles = css`
 
   .node.error {
     border-color: var(--vu-color-danger);
-    color: var(--vu-color-danger);
-    background: color-mix(in oklab, var(--vu-color-danger) 12%, var(--vu-color-surface));
+    color: var(--vu-color-danger-foreground);
+    background: var(--vu-color-danger);
   }
 
   .node.wait {
-    border-color: var(--vu-color-muted);
+    border-color: var(--vu-color-control-border);
     color: var(--vu-color-muted);
   }
 
@@ -134,50 +152,87 @@ export const stepsSharedStyles = css`
     flex-shrink: 0;
     text-align: start;
     font: inherit;
+    border-radius: var(--vu-control-radius-sm);
     transition:
-      opacity var(--steps-anim-ms, var(--vu-duration-normal)) var(--steps-anim-ease, var(--vu-ease-out-cubic)),
-      transform var(--steps-anim-ms, var(--vu-duration-fast, var(--vu-duration-fast))) var(--steps-anim-ease, var(--vu-ease-out-cubic));
+      background-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
+      translate var(--vu-duration-fast) var(--vu-ease-out-cubic);
   }
 
+  /* Family hover / press: currentColor tint + 1px nudge. */
   @media (hover: hover) {
     .step-btn:hover:not([aria-disabled="true"]):not([aria-current="step"]) {
-      opacity: 0.88;
+      background-color: var(--vu-color-hover-tint);
     }
   }
 
   .step-btn:active:not([aria-disabled="true"]) {
-    transform: translateY(1px);
+    background-color: var(--vu-color-active-tint);
+    translate: 0 1px;
   }
 
   .step-btn[aria-disabled="true"] {
-    cursor: not-allowed;
+    cursor: var(--vu-cursor-disabled, not-allowed);
     opacity: var(--vu-opacity-disabled-control);
   }
 
-  .step-btn[aria-current="step"] .node {
-    border-color: var(--vu-color-accent);
-    color: var(--vu-color-accent-foreground);
-    background: var(--vu-color-accent);
+  /* Read-only is a progress display, not a disabled control: full contrast, no not-allowed cursor
+     (only steps that are themselves disabled stay dimmed). */
+  .step-btn.step-btn-readonly[aria-disabled="true"] {
+    cursor: default;
+    opacity: 1;
+  }
+
+  .step-btn:focus-visible {
+    outline: none;
   }
 
   .step-btn:focus-visible .node {
-    outline: none;
     box-shadow: var(--vu-focus-ring);
   }
 
   @media (forced-colors: active) {
     .step-btn:focus-visible .node {
-      outline: var(--vu-border-width-emphasis) solid CanvasText;
+      outline: var(--vu-border-width-emphasis) solid Highlight;
+      outline-offset: var(--vu-border-width-emphasis);
       box-shadow: none;
+    }
+
+    /* Forced colours drop fills: complete = Highlight disc, current = Highlight ring, upcoming =
+       GrayText ring, error = thick CanvasText ring (glyph keeps the ✕). */
+    .node {
+      forced-color-adjust: none;
+      background: Canvas;
+      color: CanvasText;
+      border-color: GrayText;
+    }
+
+    .node.completed {
+      background: Highlight;
+      color: HighlightText;
+      border-color: Highlight;
+    }
+
+    .node.process,
+    .step-btn[aria-current="step"] .node:where(:not(.error):not(.completed)) {
+      border-color: Highlight;
+      color: CanvasText;
+      box-shadow: none;
+    }
+
+    .node.error {
+      border-color: CanvasText;
+      border-width: calc(var(--vu-border-width-emphasis) * 1.5);
+      color: CanvasText;
     }
   }
 
+  /* One connector recipe for both orientations: width = node border, upcoming = a light rule. */
   .connector {
     position: relative;
-    background: var(--vu-color-border);
+    background: var(--steps-connector-color, var(--vu-color-separator));
     border-radius: var(--vu-radius-full);
     flex: 1 1 var(--vu-space-6);
-    height: var(--vu-border-width);
+    height: var(--steps-connector-width, var(--vu-border-width));
     min-inline-size: var(--vu-space-6);
     margin-block-start: var(--steps-connector-margin-block, 0);
   }
@@ -186,7 +241,9 @@ export const stepsSharedStyles = css`
     content: "";
     position: absolute;
     inset: 0;
-    transform-origin: inline-start;
+    /* Grows from the finished step: physical origin, flipped in RTL (inline-start is not a
+       valid transform-origin keyword). */
+    transform-origin: left center;
     transform: scaleX(0);
     background: var(--vu-color-accent);
     border-radius: inherit;
@@ -194,9 +251,16 @@ export const stepsSharedStyles = css`
       var(--steps-anim-ease, var(--vu-ease-out-cubic));
   }
 
+  :host(:dir(rtl)) .connector::after {
+    transform-origin: right center;
+  }
+
   .connector.active::after {
     transform: scaleX(1);
   }
+
+  ${forcedColorsConnector(".connector")}
+  ${forcedColorsIndicator(".connector.active::after")}
 
   @media (prefers-reduced-motion: reduce) {
     .connector::after,
@@ -205,19 +269,21 @@ export const stepsSharedStyles = css`
     }
 
     .step-btn:active:not([aria-disabled="true"]) {
-      transform: none;
+      translate: none;
     }
   }
 
+  /* Opacity is not "transparency": keep the disabled dim and add a grayscale cue. */
   @media (prefers-reduced-transparency: reduce) {
-    .step-btn[aria-disabled="true"] {
-      opacity: 1;
+    .step-btn[aria-disabled="true"]:not(.step-btn-readonly) {
       filter: grayscale(1);
     }
   }
 `;
 
 export const stepsStyles = css`
+  ${directionHost}
+
   :host {
     display: block;
     width: 100%;
@@ -227,7 +293,7 @@ export const stepsStyles = css`
     --steps-node-size: var(--vu-space-6);
     --steps-node-fs: var(--vu-font-size-sm);
     --steps-icon-size: var(--vu-space-4);
-    --steps-node-border: var(--vu-border-width-emphasis);
+    --steps-node-border: var(--vu-border-width);
     --steps-dot-size: var(--vu-space-2);
     --steps-label-fs: var(--vu-font-size-sm);
     --steps-sub-fs: var(--vu-font-size-xs);
@@ -238,7 +304,10 @@ export const stepsStyles = css`
     --steps-wrap-pad-block: var(--vu-space-3);
     --steps-wrap-pad-inline: var(--vu-space-1);
     --steps-node-center: calc(var(--vu-space-1) + var(--steps-node-size) / 2);
-    --steps-rail-width: var(--vu-space-half);
+    /* One connector width (= node border) and upcoming colour for horizontal + vertical. */
+    --steps-connector-width: var(--steps-node-border);
+    --steps-connector-color: var(--vu-color-separator);
+    --steps-rail-width: var(--steps-connector-width);
     --steps-rail-gap: var(--vu-space-half);
     --steps-rail-inset: calc(var(--steps-node-center) - var(--steps-rail-width) / 2);
     --steps-rail-top: calc(var(--vu-space-half) + var(--steps-node-size) + var(--steps-rail-gap));
@@ -267,7 +336,7 @@ export const stepsStyles = css`
   .h-steps slot[hidden],
   .v-list slot[hidden],
   .steps-nav[hidden],
-  .panels-host[hidden] {
+  .h-panels[hidden] {
     display: none;
   }
 
@@ -283,126 +352,59 @@ export const stepsStyles = css`
     align-items: flex-start;
   }
 
-  :host([layout="vertical"]) .v-list {
+  /*
+   * Slot mode: vu-step-item hosts are display: contents, so their headers,
+   * connectors (row 1) and panels (row 2, spanning every column) are items of
+   * this grid. Columns are set inline from the item count.
+   */
+  .h-steps.h-grid {
+    display: grid;
+    column-gap: var(--steps-gap);
+    row-gap: 0;
+    justify-content: stretch;
+  }
+
+  /* dots / progress variants: the item panels stack below the navigator. */
+  .h-panels {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :host([orientation="vertical"]) .v-list {
     position: relative;
     overflow: visible;
   }
 
-  :host([layout="vertical"]) .v-item {
+  :host([orientation="vertical"]) .v-item {
     position: relative;
     overflow: visible;
     margin-bottom: var(--steps-gap);
   }
 
-  :host([layout="vertical"]) .v-header {
+  :host([orientation="vertical"]) .v-header {
     position: relative;
     display: flex;
     align-items: flex-start;
     gap: var(--steps-gap);
   }
 
-  :host([layout="vertical"]) .step-btn {
+  :host([orientation="vertical"]) .step-btn {
     align-items: flex-start;
   }
 
-  :host([layout="vertical"]) .v-item.last {
+  :host([orientation="vertical"]) .v-item.last {
     margin-bottom: 0;
   }
 
-  :host([layout="vertical"]) {
+  :host([orientation="vertical"]) {
     ${stepsVerticalPanelStyles}
     ${stepsVerticalPanelBorderStyles(".v-item")}
     ${stepsVerticalRailStyles(".v-item")}
   }
 
-  :host([layout="horizontal"]) .panels {
-    position: relative;
-  }
-
-  :host([layout="horizontal"]) .panel {
-    display: none;
-    position: static;
-    opacity: 0;
-    width: 100%;
-  }
-
-  :host([layout="horizontal"]) .panel.is-active {
-    display: block;
-    position: static;
-    opacity: 1;
-    z-index: 1;
-  }
-
-  :host([layout="horizontal"]) .panel.is-leaving {
-    display: block;
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-  }
-
-  @keyframes steps-slide-in-right {
-    from {
-      transform: translateX(var(--vu-space-3));
-      opacity: 0;
-    }
-    to {
-      transform: translateX(0);
-      opacity: 1;
-    }
-  }
-
-  @keyframes steps-slide-out-left {
-    from {
-      transform: translateX(0);
-    }
-    to {
-      transform: translateX(calc(-1 * var(--vu-space-3)));
-      opacity: 0;
-    }
-  }
-
-  @keyframes steps-slide-in-left {
-    from {
-      transform: translateX(calc(-1 * var(--vu-space-3)));
-      opacity: 0;
-    }
-    to {
-      transform: translateX(0);
-      opacity: 1;
-    }
-  }
-
-  @keyframes steps-slide-out-right {
-    from {
-      transform: translateX(0);
-    }
-    to {
-      transform: translateX(var(--vu-space-3));
-      opacity: 0;
-    }
-  }
-
-  :host([layout="horizontal"]) .panels--fwd .panel.is-active {
-    animation: steps-slide-in-right var(--steps-anim-ms) var(--steps-anim-ease) both;
-  }
-
-  :host([layout="horizontal"]) .panels--fwd .panel.is-leaving {
-    animation: steps-slide-out-left var(--steps-anim-ms) var(--steps-anim-ease) both;
-  }
-
-  :host([layout="horizontal"]) .panels--back .panel.is-active {
-    animation: steps-slide-in-left var(--steps-anim-ms) var(--steps-anim-ease) both;
-  }
-
-  :host([layout="horizontal"]) .panels--back .panel.is-leaving {
-    animation: steps-slide-out-right var(--steps-anim-ms) var(--steps-anim-ease) both;
-  }
-
   @media (prefers-reduced-motion: reduce) {
-    :host([layout="vertical"]) .v-panel,
-    :host([layout="horizontal"]) .panel {
+    :host([orientation="vertical"]) .v-panel {
       transition-duration: var(--vu-duration-instant);
-      animation: none !important;
     }
 
     .dot-btn {
@@ -411,15 +413,21 @@ export const stepsStyles = css`
 
     .dot-btn:active:not(:disabled):not([aria-disabled="true"]),
     .dot-btn[aria-current="step"] {
-      transform: none;
+      scale: none;
     }
   }
 
   @media (forced-colors: active) {
     .dot-btn:focus-visible {
-      outline: var(--vu-border-width-emphasis) solid CanvasText;
+      outline: var(--vu-border-width-emphasis) solid Highlight;
+      outline-offset: var(--vu-border-width-emphasis);
+      box-shadow: none;
     }
   }
+
+  ${forcedColorsIndicator(".dot-btn", "GrayText")}
+  ${forcedColorsIndicator('.dot-btn[aria-current="step"]')}
+  ${forcedColorsIndicator(".progress-fill")}
 
   @media (prefers-contrast: more) {
     .dot-btn {
@@ -429,32 +437,6 @@ export const stepsStyles = css`
     .dot-btn[aria-current="step"] {
       outline-color: var(--vu-color-accent);
     }
-  }
-
-  :host([compact]) {
-    --steps-gap: var(--vu-space-2);
-  }
-
-  :host([compact]) .connector {
-    flex-basis: var(--vu-space-4);
-  }
-
-  :host([layout="horizontal"]) .panel-content > :not(style) {
-    display: block;
-    box-sizing: border-box;
-  }
-
-  .panel-content {
-    padding: var(--vu-space-3) 0;
-  }
-
-  :host([layout="horizontal"]) ::slotted(vu-step-item) {
-    flex: 1 0 max-content;
-    min-inline-size: max-content;
-  }
-
-  :host([layout="horizontal"]) ::slotted(vu-step-item:last-of-type) {
-    flex: 0 0 auto;
   }
 
   :host([size="sm"]) {
@@ -475,7 +457,7 @@ export const stepsStyles = css`
     --steps-node-size: var(--vu-space-6);
     --steps-node-fs: var(--vu-font-size-sm);
     --steps-icon-size: var(--vu-space-4);
-    --steps-node-border: var(--vu-border-width-emphasis);
+    --steps-node-border: var(--vu-border-width);
     --steps-dot-size: var(--vu-space-2);
     --steps-label-fs: var(--vu-font-size-sm);
     --steps-sub-fs: var(--vu-font-size-xs);
@@ -489,7 +471,7 @@ export const stepsStyles = css`
     --steps-node-size: var(--vu-control-height-sm);
     --steps-node-fs: var(--vu-font-size-md);
     --steps-icon-size: var(--vu-space-5);
-    --steps-node-border: var(--vu-space-0-75);
+    --steps-node-border: var(--vu-border-width);
     --steps-dot-size: var(--vu-space-2-5);
     --steps-label-fs: var(--vu-font-size-md);
     --steps-sub-fs: var(--vu-font-size-sm);
@@ -516,11 +498,13 @@ export const stepsStyles = css`
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: var(--vu-space-2);
+    /* Dot centre pitch >= the 24px hit box. */
+    gap: calc(var(--vu-target-min) - var(--steps-dot-size, var(--vu-space-2)));
     padding: var(--vu-space-2) 0;
   }
 
   .dot-btn {
+    position: relative;
     appearance: none;
     border: 0;
     padding: 0;
@@ -531,7 +515,16 @@ export const stepsStyles = css`
     cursor: pointer;
     transition:
       background-color var(--steps-anim-ms) var(--steps-anim-ease),
-      transform var(--steps-anim-ms) var(--vu-duration-fast) var(--steps-anim-ease);
+      box-shadow var(--steps-anim-ms) var(--steps-anim-ease),
+      scale var(--vu-duration-fast) var(--vu-ease-out-cubic);
+  }
+
+  /* 24px hit box around the small visual dot (WCAG 2.5.8); the dots gap keeps boxes apart. */
+  .dot-btn::before {
+    content: "";
+    position: absolute;
+    inset: calc((var(--steps-dot-size, var(--vu-space-2)) - var(--vu-target-min)) / 2);
+    border-radius: var(--vu-radius-full);
   }
 
   @media (hover: hover) {
@@ -539,22 +532,27 @@ export const stepsStyles = css`
       background: color-mix(in oklab, var(--vu-color-muted) 70%, var(--vu-color-accent));
     }
     .dot-btn[aria-current="step"]:hover:not(:disabled):not([aria-disabled="true"]) {
-      background: color-mix(in oklab, var(--vu-color-accent) 88%, black);
+      background: var(--vu-color-accent-hover);
     }
   }
 
   .dot-btn:focus-visible {
-    outline: var(--vu-space-0-75) solid color-mix(in oklch, var(--vu-color-accent) 35%, transparent);
-    outline-offset: var(--vu-space-half);
-  }
-
-  .dot-btn:active:not(:disabled):not([aria-disabled="true"]) {
-    transform: scale(1.1);
+    outline: none;
+    box-shadow: var(--vu-focus-ring);
   }
 
   .dot-btn[aria-current="step"] {
     background: var(--vu-color-accent);
-    transform: scale(1.25);
+    scale: 1.25;
+  }
+
+  /* Press inside the rule-71 budget (0.96), from the dot's resting scale. */
+  .dot-btn:active:not(:disabled):not([aria-disabled="true"]) {
+    scale: 0.96;
+  }
+
+  .dot-btn[aria-current="step"]:active:not(:disabled):not([aria-disabled="true"]) {
+    scale: 1.2;
   }
 
   .dots-caption {
@@ -568,18 +566,26 @@ export const stepsStyles = css`
     padding: var(--vu-space-2) 0 var(--vu-space-3);
   }
 
+  /* Same track tone as vu-pagination's progress bar. */
   .progress-track {
     height: var(--vu-space-1);
     border-radius: var(--vu-radius-full);
-    background: var(--vu-color-muted);
+    background: var(--surface-tone-hover, var(--vu-color-surface-hover));
     overflow: hidden;
   }
 
+  /* Full-width bar scaled to the progress (transform-only), growing from the inline start. */
   .progress-fill {
+    width: 100%;
     height: 100%;
-    border-radius: inherit;
     background: var(--vu-color-accent);
-    transition: width var(--steps-anim-ms) var(--steps-anim-ease);
+    transform-origin: left center;
+    scale: var(--steps-progress, 0%) 1;
+    transition: scale var(--steps-anim-ms) var(--steps-anim-ease);
+  }
+
+  :host(:dir(rtl)) .progress-fill {
+    transform-origin: right center;
   }
 
   .progress-caption {

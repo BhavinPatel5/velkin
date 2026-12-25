@@ -2,13 +2,9 @@ import { localized } from "@lit/localize";
 import { html, isServer, type PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { when } from "lit/directives/when.js";
-import {
-  clamp,
-} from "../internals/utils/color-conversion.js";
-import {
-  FormControlBase,
-  type FormState,
-} from "../internals/form/form-control-base.js";
+import { clamp } from "../internals/utils/color-conversion.js";
+import { FormControlBase, type FormState } from "../internals/form/form-control-base.js";
+import { HostLabel } from "../internals/form/host-label.js";
 import { FieldValidationController } from "../internals/form/field-validation-controller.js";
 import { requiredFieldValidator } from "../internals/form/field-validation.js";
 import { renderFieldErrors } from "../internals/form/field-validation-render.js";
@@ -56,6 +52,9 @@ export type {
 } from "./color-area.types.js";
 import { reflectString } from "../internals/utils/reflect-string.js";
 
+/** Validator signature for `validations` (inherited from the form control base). */
+export type { VuFormValidation } from "../internals/form/form-control-base.js";
+
 /**
  * @element vu-color-area
  *
@@ -66,7 +65,7 @@ import { reflectString } from "../internals/utils/reflect-string.js";
  *
  * @documentation https://velkinui.com/docs/components/color-area
  *
- * @slot error - Replaces default validation message list when assigned.
+ * @slot error - Replaces the default messages while a validation fails.
  *
  * @csspart base - Clickable plane (CSS gradients or canvas).
  * @csspart thumb - Picked-color thumb.
@@ -82,8 +81,8 @@ import { reflectString } from "../internals/utils/reflect-string.js";
  *
  * @remarks Pair with `<vu-color-picker>` only for default `hsb` + saturation × brightness. `hue` / `saturation` / `brightness` store HSV in `hsb`/`rgb` and HSL H/S/L in `hsl`. `red` / `green` / `blue` mirror the resolved sRGB triplet and hold the idle channel on RGB cube faces.
  */
-@localized()
 @customElement("vu-color-area")
+@localized()
 @withComponentPresets
 export class VuColorArea extends FormControlBase implements ColorAreaInputHost {
   static override styles = colorAreaStyles;
@@ -154,11 +153,13 @@ export class VuColorArea extends FormControlBase implements ColorAreaInputHost {
 
   @state() validationErrors: string[] = [];
 
+  private readonly _hostLabel = new HostLabel(this);
   private readonly _validation = new FieldValidationController(this, "vu-ca");
 
   _dragPointerId: number | null = null;
   _isDragging = false;
-  private _suppressIncoming = false;
+  /** Last `value` this element wrote from its channels; any other `value` is the consumer's. */
+  private _ownValue: string | null = null;
   private _resizeObserver: ResizeObserver | null = null;
   private _paintPending = false;
 
@@ -193,9 +194,6 @@ export class VuColorArea extends FormControlBase implements ColorAreaInputHost {
   }
 
   override willUpdate(changed: PropertyValues): void {
-    const skipValueIngest = this._suppressIncoming;
-    if (skipValueIngest) this._suppressIncoming = false;
-
     const { x, y } = this._effectiveAxes();
     if (x !== this.xChannel) this.xChannel = x;
     if (y !== this.yChannel) this.yChannel = y;
@@ -213,14 +211,22 @@ export class VuColorArea extends FormControlBase implements ColorAreaInputHost {
       this.yChannel = this._normalizeChannel(this.yChannel);
     }
 
-    if (changed.has("value") && !skipValueIngest) {
+    if (changed.has("value") && this.value !== this._ownValue) {
       this._ingestValue(this.value);
+    } else if (
+      this.hasUpdated &&
+      changed.has("colorSpace") &&
+      !changed.has("hue") &&
+      !changed.has("saturation") &&
+      !changed.has("brightness")
+    ) {
+      /* The channels mean something else in another colour space (`brightness` is the lightness in
+         HSL): read them again from the colour, which stays the same. */
+      this._ingestValue(`rgb(${this.red} ${this.green} ${this.blue})`);
     }
 
     if (
-      (changed.has("hue") ||
-        changed.has("saturation") ||
-        changed.has("brightness")) &&
+      (changed.has("hue") || changed.has("saturation") || changed.has("brightness")) &&
       !this._usesRgbAxes()
     ) {
       const rgb = rgbFromProps(this._axisState());
@@ -241,12 +247,10 @@ export class VuColorArea extends FormControlBase implements ColorAreaInputHost {
       changed.has("yChannel") ||
       changed.has("value");
     if (channelDirtied) {
-      const css = resolvedCss(this._axisState());
-      if (this.value !== css) {
-        this._suppressIncoming = true;
-        this.value = css;
-      }
+      this._writeOwnValue();
     }
+    /* A `value` assigned between connect and the first update is still the initial value. */
+    if (!this.hasUpdated) this.captureDefaultValue(this.value);
 
     const nextRenderer = this._useCssHsvPlane() ? "css" : "canvas";
     if (this.planeRenderer !== nextRenderer) {
@@ -273,14 +277,8 @@ export class VuColorArea extends FormControlBase implements ColorAreaInputHost {
 
     if (channelDirtied) {
       this.style.setProperty("--color-area-hue", String(clamp(this.hue, 0, 360)));
-      this.style.setProperty(
-        "--color-area-saturation",
-        String(clamp(this.saturation, 0, 100)),
-      );
-      this.style.setProperty(
-        "--color-area-brightness",
-        String(clamp(this.brightness, 0, 100)),
-      );
+      this.style.setProperty("--color-area-saturation", String(clamp(this.saturation, 0, 100)));
+      this.style.setProperty("--color-area-brightness", String(clamp(this.brightness, 0, 100)));
       this.style.setProperty("--color-area-color", resolvedCss(this._axisState()));
     }
 
@@ -293,6 +291,8 @@ export class VuColorArea extends FormControlBase implements ColorAreaInputHost {
     }
     applyColorAreaA11y(this, this._axisState(), {
       label: this.label,
+      externalLabel: this.externalLabelText(),
+      hostLabel: this._hostLabel,
       disabled: this.disabled,
     });
     if (this._validation.showError) {
@@ -358,21 +358,22 @@ export class VuColorArea extends FormControlBase implements ColorAreaInputHost {
       this.setAttribute("tabindex", "0");
     }
     this.addEventListener("keydown", this._onKeydown);
-    applyColorAreaA11y(this, this._axisState(), {
-      label: this.label,
-      disabled: this.disabled,
-    });
     const rgb0 = rgbFromProps(this._axisState());
     this.red = rgb0.r;
     this.green = rgb0.g;
     this.blue = rgb0.b;
     if (!this.value) {
-      this._suppressIncoming = true;
-      this.value = resolvedCss(this._axisState());
+      this._writeOwnValue();
     } else {
       this._ingestValue(this.value);
+      this.captureDefaultValue(this.value);
     }
-    this.captureDefaultValue(this.value);
+    applyColorAreaA11y(this, this._axisState(), {
+      label: this.label,
+      externalLabel: this.externalLabelText(),
+      hostLabel: this._hostLabel,
+      disabled: this.disabled,
+    });
 
     if (isServer || typeof ResizeObserver === "undefined") return;
     this._resizeObserver = new ResizeObserver(() => this._schedulePlanePaint());
@@ -390,10 +391,9 @@ export class VuColorArea extends FormControlBase implements ColorAreaInputHost {
     const s = Math.round(clamp(saturation, 0, 100));
     const b = Math.round(clamp(brightness, 0, 100));
     if (s === this.saturation && b === this.brightness) return;
-    this._suppressIncoming = true;
     this.saturation = s;
     this.brightness = b;
-    this.value = resolvedCss(this._axisState());
+    this._writeOwnValue();
   }
 
   getColor(): VuColorAreaChangeDetail {
@@ -405,8 +405,8 @@ export class VuColorArea extends FormControlBase implements ColorAreaInputHost {
     return this.value || null;
   }
 
-  protected override setValueFromFormState(state: FormState): void {
-    this.value = typeof state === "string" ? state : "";
+  protected override setValueFromFormState(formState: FormState): void {
+    this.value = typeof formState === "string" ? formState : "";
   }
 
   protected override getValidityAnchor(): HTMLElement | undefined {
@@ -418,9 +418,7 @@ export class VuColorArea extends FormControlBase implements ColorAreaInputHost {
   }
 
   private _fieldValidators() {
-    return [
-      requiredFieldValidator(this.required, () => this.isEmpty(), this.requiredMessage),
-    ];
+    return [requiredFieldValidator(this.required, () => this.isEmpty(), this.requiredMessage)];
   }
 
   /** Runs validators; `vu-form` aggregates `validationErrors`. */
@@ -448,6 +446,12 @@ export class VuColorArea extends FormControlBase implements ColorAreaInputHost {
     this.blue = patch.blue;
   }
 
+  /** Serializes the channels into `value`. */
+  private _writeOwnValue(): void {
+    this._ownValue = resolvedCss(this._axisState());
+    this.value = this._ownValue;
+  }
+
   private _ingestValue(input: string): void {
     const patch = ingestValue(this._axisState(), input);
     if (!patch) return;
@@ -463,7 +467,7 @@ export class VuColorArea extends FormControlBase implements ColorAreaInputHost {
   }
 
   private _schedulePlanePaint(): void {
-    if (this._paintPending || this._useCssHsvPlane() || this.disabled) return;
+    if (this._paintPending || this._useCssHsvPlane()) return;
     this._paintPending = true;
     requestAnimationFrame(() => {
       this._paintPending = false;
@@ -541,9 +545,7 @@ export class VuColorArea extends FormControlBase implements ColorAreaInputHost {
           ${this.showDots ? html`<div part="dots" aria-hidden="true"></div>` : ""}
           <div part="thumb"></div>
         </div>
-        <div part="live" aria-live="polite" aria-atomic="true">
-          ${this._announcement}
-        </div>
+        <div part="live" aria-live="polite" aria-atomic="true">${this._announcement}</div>
         ${when(this._validation.showError, () =>
           renderFieldErrors({
             errorId: this._validation.errorId,

@@ -10,9 +10,7 @@ export interface VelkinPluginOptions {
   treeShake?: boolean;
 }
 
-export function velkin(
-  options: VelkinPluginOptions = {},
-): WebpackPluginInstance {
+export function velkin(options: VelkinPluginOptions = {}): WebpackPluginInstance {
   const treeShake = options.treeShake !== false;
   if (!treeShake) {
     return { name: "velkin", apply: () => {} };

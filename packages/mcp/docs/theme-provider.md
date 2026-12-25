@@ -8,19 +8,28 @@
 
 Use `VuThemeSwitcher` for a built-in preference control.
 
-Custom brand tokens: pass a `theme` config (`VuThemeConfig`) — seeds only; derived tokens are computed.
+## Custom theme
+
+Pass a `theme` config (`VuThemeConfig`). It takes a few bounded inputs, and every other token
+derives from them, so any combination keeps the library's look, sizing and WCAG AA contrast:
 
 ```ts
 theme = {
-  primary: "#4f46e5",
-  radius: "0.75rem",
-  spacing: "0.25rem",
-  tint: "subtle", // "none" | "subtle" | "vivid"
-  dark: { primary: "#818cf8" },
-  vars: { light: { "--vu-color-separator": "#eee" } },
+  primary: "#4f46e5", // any CSS colour; lightness is fitted so labels on it stay readable
+  neutral: "#f5efe6", // optional: colour whose hue tints the greys (defaults to primary's hue)
+  tint: "subtle", // "none" | "subtle"
+  radius: "default", // "sharp" | "default" | "round"
+  density: "default", // "compact" | "default" | "comfortable"
+  fontSans: "Inter, system-ui, sans-serif",
 };
 ```
 
-Solid intent foregrounds: snow on accent/danger, eclipse on success/warning, default flips by mode. Overrides in `vars` that change a fill without its `-foreground` patch the pair at runtime. Validated with `npm run check:theme`. Surfaces, borders, fields, segments, and elevation derive from the seeds plus shipped defaults.
+- The accent, focus ring, accent text and the tint of every neutral come from `primary` (and
+  `neutral`). Page, surface and text lightness never change, in light or dark mode.
+- Status colours (success, warning, danger) are fixed. Keep `primary` at least 40° in hue away from
+  them, or accents read as a status (the provider warns in development).
+- There is no raw `--vu-*` override: one-off token edits are what make screens drift apart.
+- `radius` scales every corner from one base (capsules stay capsules); `density` scales every space,
+  control height and row height from one unit.
 
-Authoring a new palette (OKLCH, WCAG AA, hue separation): see [theme-guidelines.md](./theme-guidelines.md).
+Authoring guidance (OKLCH, WCAG AA, hue separation): see [theme-guidelines.md](./theme-guidelines.md).

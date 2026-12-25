@@ -5,9 +5,13 @@ export type NotificationItemCallbacks = {
 
 const registry = new Map<number, NotificationItemCallbacks>();
 
-/** Stores ephemeral callbacks for a queued toast id. */
+/** Stores ephemeral callbacks for a toast id; an omitted one keeps the callback it already has. */
 export function setNotificationCallbacks(id: number, callbacks: NotificationItemCallbacks): void {
-  registry.set(id, callbacks);
+  const current = registry.get(id);
+  registry.set(id, {
+    onClose: callbacks.onClose ?? current?.onClose,
+    onAction: callbacks.onAction ?? current?.onAction,
+  });
 }
 
 /** Reads callbacks registered for a toast id. */

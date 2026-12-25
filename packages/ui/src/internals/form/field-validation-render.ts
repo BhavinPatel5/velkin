@@ -35,7 +35,12 @@ export function renderFieldErrors(options: {
   return html`
     <div class=${messageClass} part="error-message" id=${options.errorId} aria-live="polite">
       <slot name="error">
-        ${options.errors.map((err) => html`<div class=${lineClass} part="error-line">${err}</div>`)}
+        ${options.errors.map(
+          (err) =>
+            html`<div class=${lineClass} part="error-line">
+              <span class="field-error-text">${err}</span>
+            </div>`,
+        )}
       </slot>
     </div>
   `;

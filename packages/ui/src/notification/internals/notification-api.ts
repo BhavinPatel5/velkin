@@ -42,6 +42,24 @@ function resolveMessage<T>(
   return { title: message };
 }
 
+/** Patch that ends a loading toast: nothing the loading state forced on it may leak through. */
+function settlePatch(
+  host: VuNotification,
+  message: VuNotificationAddInput,
+  color: VuNotificationColor,
+): VuNotificationUpdateInput {
+  const settled = { ...message, color: message.color ?? color };
+  /* The loading toast is persistent; errors stay that way until dismissed, like notify.danger(). */
+  const fallback = settled.color === "danger" ? 0 : host.defaultDuration;
+  return {
+    ...settled,
+    state: "idle",
+    content: message.content,
+    duration: message.duration === undefined ? fallback : message.duration,
+    closable: message.closable ?? true,
+  };
+}
+
 /** Builds the callable notify API backed by a notification host. */
 export function createNotificationApi(getHost: () => VuNotification | null): NotificationApi {
   const add = (input: VuNotificationAddInput) => getHost()?.addNotification(input) ?? -1;
@@ -78,27 +96,17 @@ export function createNotificationApi(getHost: () => VuNotification | null): Not
       ...loading,
       state: "loading",
       duration: 0,
-      removable: false,
+      closable: false,
     });
 
     try {
       const value = await task();
       const success = resolveMessage(messages.success, value);
-      host.updateNotification(id, {
-        ...success,
-        state: "idle",
-        color: success.color ?? "success",
-        removable: success.removable ?? true,
-      });
+      host.updateNotification(id, settlePatch(host, success, "success"));
       return value;
     } catch (reason) {
       const error = resolveMessage(messages.error, reason);
-      host.updateNotification(id, {
-        ...error,
-        state: "idle",
-        color: error.color ?? "danger",
-        removable: error.removable ?? true,
-      });
+      host.updateNotification(id, settlePatch(host, error, "danger"));
       throw reason;
     }
   };

@@ -2,7 +2,7 @@ import * as React from "react";
 import { createComponent, EventName } from "@lit/react";
 import { VuDialog as VuDialogElement, VuDialogCloseDetail } from "@velkin/ui/dialog";
 
-export const VuDialog = createComponent({
+const component = createComponent({
   displayName: "Dialog",
   react: React,
   tagName: "vu-dialog",
@@ -14,4 +14,9 @@ export const VuDialog = createComponent({
     onVuAfterclose: "vu-afterclose" as EventName<CustomEvent<void>>,
   },
 });
+
+/** Adds the props @lit/react omits because they share a name with a native HTMLElement member. */
+export const VuDialog = component as React.ForwardRefExoticComponent<
+  React.ComponentPropsWithRef<typeof component> & Partial<Pick<VuDialogElement, "ariaLabel">>
+>;
 export type * from "@velkin/ui/dialog";

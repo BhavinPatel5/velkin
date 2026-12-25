@@ -4,6 +4,8 @@ import { ifDefined } from "lit/directives/if-defined.js";
 import { repeat } from "lit/directives/repeat.js";
 import { when } from "lit/directives/when.js";
 import { ICONS } from "../../internals/icon.js";
+import { msg } from "../../internals/utils/localize.js";
+import { safeUrl } from "../../internals/utils/safe-url.js";
 import type { VuIconFlip } from "../../icon/icon.types.js";
 import type { VuNavPanelItem } from "../../nav-panel/nav-panel.types.js";
 import {
@@ -12,7 +14,6 @@ import {
   type VuNavbarItem,
   type VuNavbarLabels,
   type VuNavbarSize,
-  type VuNavbarTone,
 } from "../navbar.types.js";
 import { navbarItemId, navbarItemRel, navbarItemRouteActive, navbarPath } from "./navbar.utils.js";
 
@@ -23,6 +24,8 @@ export type NavNavbarRenderHost = {
   readonly visibleItems: VuNavbarItem[];
   readonly overflowItems: VuNavbarItem[];
   readonly activePath: string[];
+  /** Roving-tabindex slot among top-level links (last focused). */
+  readonly focusedIndex: number;
   readonly topMenuOpen: boolean;
   readonly nestedMenuOpen: boolean;
   readonly lastTopId: string | null;
@@ -42,7 +45,6 @@ export type NavNavbarRenderHost = {
   readonly condense: boolean;
   readonly stuck: boolean;
   readonly size: VuNavbarSize;
-  readonly tone: VuNavbarTone;
   onTopLinkEnter(event: Event, item: VuNavbarItem, index: number): void;
   onTopLinkLeave(event: Event, item: VuNavbarItem): void;
   onTopLinkClick(event: MouseEvent, item: VuNavbarItem, index: number): void;
@@ -55,10 +57,12 @@ export type NavNavbarRenderHost = {
   onMenuRowEnter(event: Event, item: VuNavbarItem, parentPath: string | null): void;
   onMenuRowClick(event: Event, item: VuNavbarItem, parentPath: string | null): void;
   onMenubarKeydown(event: KeyboardEvent): void;
+  onMenubarFocusIn(event: FocusEvent): void;
   onTopMenuKeydown(event: KeyboardEvent): void;
   onNestedMenuKeydown(event: KeyboardEvent): void;
   onMobileDrawerClose(event: CustomEvent): void;
   onNavPanelChange(event: CustomEvent): void;
+  onNavPanelClick(event: MouseEvent): void;
   onBarSlotChange(event: Event): void;
   activate(item: VuNavbarItem, path: string | null, event?: Event): void;
   toggleMenu(): void;
@@ -81,9 +85,23 @@ function renderIcon(node: VuNavbarIcon | null | undefined): TemplateResult | typ
   return node as TemplateResult;
 }
 
+/** Accessible name of the overflow button and the menu it opens. */
+function overflowLabel(): string {
+  return msg("More", {
+    id: "nu.navbar.more",
+    desc: "Accessible name for the button that opens the links that did not fit.",
+  });
+}
+
 function topLinkTag(item: VuNavbarItem, hasSub: boolean): "button" | "a" {
   if (!hasSub && (item.href || item.route)) return "a";
   return "button";
+}
+
+/** Index that owns `tabindex="0"`: the last focused link, clamped when items shrink. */
+function navbarRovingIndex(host: NavNavbarRenderHost): number {
+  const count = host.visibleItems.length + (host.overflowItems.length > 0 ? 1 : 0);
+  return Math.max(0, Math.min(host.focusedIndex, count - 1));
 }
 
 function renderTopButton(
@@ -91,12 +109,17 @@ function renderTopButton(
   item: VuNavbarItem,
   index: number,
 ): TemplateResult {
+  const tabindex = index === navbarRovingIndex(host) ? "0" : "-1";
   const id = navbarItemId(item);
   const isMenuOpen = host.topMenuOpen && host.activePath[0] === id;
   const isRouteActive = navbarItemRouteActive(host.activeRoute, item);
   const hasSub = !!item.submenu?.length;
   const tag = topLinkTag(item, hasSub);
-  const href = item.href ?? (hasSub ? undefined : item.route);
+  const disabled = !!item.disabled;
+  // Disabled links drop `href` so they cannot be followed; unsafe schemes are dropped too.
+  const href = disabled
+    ? undefined
+    : safeUrl(item.href ?? (hasSub ? undefined : item.route), { source: "vu-navbar" });
   const target = item.external ? "_blank" : item.target;
   const rel = navbarItemRel(item);
   const classes = classMap({
@@ -119,22 +142,20 @@ function renderTopButton(
       <a
         part="nav-link"
         class=${classes}
-        href=${href!}
+        href=${ifDefined(href)}
         target=${ifDefined(target)}
         rel=${ifDefined(rel)}
         role="menuitem"
+        aria-disabled=${ifDefined(disabled ? "true" : undefined)}
         aria-current=${ifDefined(isRouteActive ? "page" : undefined)}
         aria-haspopup=${hasSub ? "menu" : "false"}
         aria-expanded=${hasSub && isMenuOpen ? "true" : "false"}
         aria-controls=${ifDefined(hasSub ? host.topMenuId : undefined)}
         data-path=${id}
-        tabindex=${index === 0 ? "0" : "-1"}
+        tabindex=${tabindex}
         @mouseenter=${(e: Event) => host.onTopLinkEnter(e, item, index)}
         @mouseleave=${(e: Event) => host.onTopLinkLeave(e, item)}
-        @click=${(e: MouseEvent) => {
-          if (item.action || host.customEvent || item.route) e.preventDefault();
-          host.onTopLinkClick(e, item, index);
-        }}
+        @click=${(e: MouseEvent) => host.onTopLinkClick(e, item, index)}
       >
         ${content}
       </a>
@@ -147,12 +168,14 @@ function renderTopButton(
       class=${classes}
       type="button"
       role="menuitem"
+      aria-label=${ifDefined(id === VU_NAVBAR_OVERFLOW_ID ? item.label : undefined)}
+      aria-disabled=${ifDefined(disabled ? "true" : undefined)}
       aria-current=${ifDefined(isRouteActive ? "page" : undefined)}
       aria-haspopup=${hasSub ? "menu" : "false"}
       aria-expanded=${hasSub && isMenuOpen ? "true" : "false"}
       aria-controls=${ifDefined(hasSub ? host.topMenuId : undefined)}
       data-path=${id}
-      tabindex=${index === 0 ? "0" : "-1"}
+      tabindex=${tabindex}
       @mouseenter=${(e: Event) => host.onTopLinkEnter(e, item, index)}
       @mouseleave=${(e: Event) => host.onTopLinkLeave(e, item)}
       @click=${(e: MouseEvent) => host.onTopLinkClick(e, item, index)}
@@ -178,7 +201,15 @@ function renderMenuRowMeta(item: VuNavbarItem, hasSub: boolean): TemplateResult 
       ${when(showShortcut, () => html`<span class="shortcut">${item.shortcut}</span>`)}
       ${when(showBadge, () => html`<span class="badge">${item.badge}</span>`)}
       ${when(showExternal, () => renderIcon({ icon: ICONS.openInNew }))}
-      ${when(showChevron, () => renderIcon({ icon: ICONS.chevronRight }))}
+      ${when(
+        showChevron,
+        () =>
+          html`<vu-icon
+            class="submenu-chevron"
+            aria-hidden="true"
+            .icon=${ICONS.chevronRight}
+          ></vu-icon>`,
+      )}
       ${when(showIconR, () => renderIcon(item.iconR))}
     </span>
   `;
@@ -220,17 +251,14 @@ function renderMenuRow(
         role="menuitem"
         tabindex="-1"
         data-path=${thisPath}
-        href=${href}
+        href=${ifDefined(disabled ? undefined : safeUrl(href, { source: "vu-navbar" }))}
         target=${ifDefined(target)}
         rel=${ifDefined(rel)}
         aria-disabled=${disabled ? "true" : "false"}
         aria-haspopup="false"
         aria-current=${ifDefined(isRouteActive ? "page" : undefined)}
         @mouseenter=${(e: Event) => host.onMenuRowEnter(e, item, parentPath)}
-        @click=${(e: Event) => {
-          if (item.action || host.customEvent || item.route) e.preventDefault();
-          host.onMenuRowClick(e, item, parentPath);
-        }}
+        @click=${(e: Event) => host.onMenuRowClick(e, item, parentPath)}
       >
         ${body}
       </a>
@@ -285,11 +313,13 @@ function renderDesktopBar(host: NavNavbarRenderHost): TemplateResult {
   const menuBtn: VuNavbarItem = allInOverflow
     ? {
         id: VU_NAVBAR_OVERFLOW_ID,
+        label: host.labels.menu,
         iconL: { icon: ICONS.menu },
         submenu: host.overflowItems,
       }
     : {
         id: VU_NAVBAR_OVERFLOW_ID,
+        label: overflowLabel(),
         iconL: { icon: ICONS.ellipsis },
         submenu: host.overflowItems,
       };
@@ -298,7 +328,7 @@ function renderDesktopBar(host: NavNavbarRenderHost): TemplateResult {
     <nav
       class=${classMap({
         bar: true,
-        "is-stuck": host.sticky && host.condense && host.stuck,
+        "is-stuck": host.stuck,
       })}
       part="nav-bar"
       aria-label=${host.labels.main}
@@ -311,7 +341,9 @@ function renderDesktopBar(host: NavNavbarRenderHost): TemplateResult {
         role="menubar"
         aria-label=${host.labels.menubar}
         @keydown=${host.onMenubarKeydown}
+        @focusin=${host.onMenubarFocusIn}
       >
+        <span class="indicator" part="indicator" aria-hidden="true" data-instant></span>
         ${repeat(
           host.visibleItems,
           (it, i) => navbarItemId(it) + "-" + i,
@@ -328,6 +360,12 @@ function renderDesktopBar(host: NavNavbarRenderHost): TemplateResult {
 
 function renderTopMenu(host: NavNavbarRenderHost): TemplateResult {
   const topId = host.activePath[0] ?? host.lastTopId;
+  const menuName =
+    topId === VU_NAVBAR_OVERFLOW_ID
+      ? overflowLabel()
+      : topId
+        ? host.labels.submenuFor(topId)
+        : host.labels.navigation;
   return html`
     <div
       id=${host.topMenuId}
@@ -339,7 +377,7 @@ function renderTopMenu(host: NavNavbarRenderHost): TemplateResult {
       data-cols=${ifDefined(host.isMegaPanel ? String(host.megaColumns) : undefined)}
       popover="manual"
       role="menu"
-      aria-label=${topId ? host.labels.submenuFor(topId) : host.labels.navigation}
+      aria-label=${menuName}
       @toggle=${host.onTopMenuToggle}
       @mouseenter=${host.onTopMenuEnter}
       @mouseleave=${host.onTopMenuLeave}
@@ -401,6 +439,8 @@ function renderMobileNavPanel(host: NavNavbarRenderHost): TemplateResult {
       .size=${host.size}
       .items=${host.navPanelItems}
       .value=${host.navPanelValue}
+      .emitCurrent=${true}
+      @click=${host.onNavPanelClick}
       @vu-change=${host.onNavPanelChange}
     ></vu-nav-panel>
   `;
@@ -412,7 +452,6 @@ function renderMobileDrawer(host: NavNavbarRenderHost): TemplateResult {
       .open=${host.drawerOpen}
       side="left"
       closable
-      .tone=${host.tone}
       .size=${host.size}
       .closeLabel=${host.labels.close}
       .ariaLabel=${host.labels.navigation}
@@ -434,7 +473,7 @@ function renderMobile(host: NavNavbarRenderHost): TemplateResult {
         class="m-btn"
         type="button"
         aria-label=${host.labels.menu}
-        .aria-expanded=${String(host.drawerOpen)}
+        aria-expanded=${host.drawerOpen ? "true" : "false"}
         @click=${() => host.toggleMenu()}
       >
         <vu-icon .icon=${ICONS.menu}></vu-icon>

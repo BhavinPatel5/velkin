@@ -6,26 +6,27 @@ import { ICONS } from "../internals/icon.js";
 import { devTag, devWarnOnceForHost } from "../internals/utils/dev-warn.js";
 import { themeContext } from "../theme-provider/theme-provider.js";
 import type { ThemeContextValue } from "../theme-provider/theme-provider.types.js";
-import { applyThemePreference, nextThemePreference } from "./internals/theme-switcher.logic.js";
+import {
+  applyThemePreference,
+  defaultTrueBooleanConverter,
+  nextThemePreference,
+} from "./internals/theme-switcher.logic.js";
 import { renderThemeSwitcher } from "./internals/theme-switcher.render.js";
 import { themeSwitcherStyles } from "./theme-switcher.style.js";
 import type {
-  VuThemeSwitcherColor,
+  VuButtonSize,
   VuThemeSwitcherSize,
   VuThemeSwitcherType,
-  VuThemeSwitcherVariant,
-  VuThemeSwitcherRadius,
 } from "./theme-switcher.types.js";
 
+import type { VuThemeSwitcherChangeDetail, ThemePreference } from "./theme-switcher.types.js";
 export type {
+  VuButtonSize,
   VuThemeSwitcherChangeDetail,
-  VuThemeSwitcherColor,
   VuThemeSwitcherSize,
   VuThemeSwitcherType,
-  VuThemeSwitcherVariant,
   ThemePreference,
-  VuThemeSwitcherRadius,
-} from "./theme-switcher.types.js";
+};
 
 export { VU_THEME_SWITCHER_CHANGE_EVENT } from "./theme-switcher.types.js";
 
@@ -33,7 +34,6 @@ import { VuButton } from "../button/button.js";
 import { VuTab } from "../tab/tab.js";
 import { VuIcon } from "../icon/icon.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
-
 
 /**
  * @element vu-theme-switcher
@@ -59,18 +59,15 @@ import { withComponentPresets } from "../internals/controllers/preset-controller
  * @property {string} lightIcon - Iconify id for light preference.
  * @property {string} systemIcon - Iconify id for system preference.
  * @property {VuThemeSwitcherType} type - `button` cycles on click; `switch` shows all three options.
- * @property {VuThemeSwitcherColor} color - Token intent forwarded to the active control.
  * @property {boolean} disabled - Disables interaction. Default: `false`.
  * @property {VuThemeSwitcherSize} size - Child button / tab size.
- * @property {VuThemeSwitcherVariant} variant - Visual variant for `type="button"` only.
- * @property {VuThemeSwitcherRadius} radius - Corner preset (`none`/`sm`/`md`/`lg`/`full`). Default: `md`.
- * @property {boolean} iconOnly - Square icon segments in `type="switch"`; cycling button is always icon-only.
+ * @property {boolean} iconOnly - Square icon segments in `type="switch"`; cycling button is always icon-only. Default: `true`; `icononly="false"` turns it off from HTML.
  *
  * @fires {CustomEvent<VuThemeSwitcherChangeDetail>} vu-theme - Fired when the user changes preference.
  * @method toggleTheme - Cycles preference light → system → dark and emits `vu-theme`.
  */
-@localized()
 @customElement("vu-theme-switcher")
+@localized()
 @withComponentPresets
 export class VuThemeSwitcher extends LitElement {
   static override styles = themeSwitcherStyles;
@@ -97,10 +94,6 @@ export class VuThemeSwitcher extends LitElement {
   @property({ type: String, reflect: true })
   type: VuThemeSwitcherType = "button";
 
-  /** Token intent forwarded to the active control. */
-  @property({ type: String, reflect: true })
-  color: VuThemeSwitcherColor = "default";
-
   /** Disables interaction. */
   @property({ type: Boolean, reflect: true })
   disabled = false;
@@ -109,16 +102,8 @@ export class VuThemeSwitcher extends LitElement {
   @property({ type: String, reflect: true })
   size: VuThemeSwitcherSize = "md";
 
-  /** Button variant when `type="button"`. */
-  @property({ type: String, reflect: true })
-  variant: VuThemeSwitcherVariant = "ghost";
-
-  /** Explicit corner preset; `full` is capsule ends, `none` is square. */
-  @property({ type: String, reflect: true })
-  radius: VuThemeSwitcherRadius = "md";
-
-  /** Square icon segments in `type="switch"`; cycling button is always icon-only. */
-  @property({ type: Boolean })
+  /** Square icon segments in `type="switch"`; cycling button is always icon-only. `icononly="false"` shows labels. */
+  @property({ converter: defaultTrueBooleanConverter })
   iconOnly = true;
 
   /** Live theme context from `<vu-theme-provider>`. */
@@ -153,10 +138,7 @@ export class VuThemeSwitcher extends LitElement {
     return {
       ...this._actionHost(),
       type: this.type,
-      variant: this.variant,
-      color: this.color,
       size: this.size,
-      radius: this.radius,
       disabled: this.disabled,
       iconOnly: this.iconOnly,
       lightIcon: this.lightIcon,

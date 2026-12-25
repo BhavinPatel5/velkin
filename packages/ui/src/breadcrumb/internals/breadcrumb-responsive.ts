@@ -10,6 +10,7 @@ export type BreadcrumbResponsiveHost = {
   _itemWidths: WeakMap<VuBreadcrumbItem, number>;
   _rafToken: number;
   _resizeObserver: ResizeObserver | null;
+  _contentObserver: MutationObserver | null;
   _list: HTMLElement | null;
   style: CSSStyleDeclaration;
   clientWidth: number;
@@ -17,22 +18,37 @@ export type BreadcrumbResponsiveHost = {
   requestUpdate(): void | Promise<unknown>;
 };
 
-/** Binds a ResizeObserver to the host when `responsive` is true. */
+/** Watches the host's size and its items' text while `responsive` is true. */
 export function breadcrumbEnsureResizeObserver(
   host: BreadcrumbResponsiveHost,
   onResize: () => void,
 ): void {
-  if (!host.responsive || !canUseResizeObserver()) return;
+  if (!host.responsive) return;
+  if (typeof MutationObserver !== "undefined") {
+    /* Neither the slot nor the host's width changes when an item gets a longer text. */
+    host._contentObserver ??= new MutationObserver(() => {
+      host._widthsCached = false;
+      onResize();
+    });
+    host._contentObserver.observe(host as unknown as Node, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+  }
+  if (!canUseResizeObserver()) return;
   if (!host._resizeObserver) {
     host._resizeObserver = new ResizeObserver(onResize);
   }
   host._resizeObserver.observe(host as unknown as Element);
 }
 
-/** Disconnects and clears the ResizeObserver. */
+/** Disconnects and clears the observers. */
 export function breadcrumbDisposeResizeObserver(host: BreadcrumbResponsiveHost): void {
   host._resizeObserver?.disconnect();
   host._resizeObserver = null;
+  host._contentObserver?.disconnect();
+  host._contentObserver = null;
 }
 
 /** Schedules a one-frame uncollapsed render so item widths can be measured honestly. */

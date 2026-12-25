@@ -1,15 +1,29 @@
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { devTag, devWarnOnceForHost } from "../internals/utils/dev-warn.js";
+import {
+  devTag,
+  devWarnInvalidPropValue,
+  devWarnOnceForHost,
+} from "../internals/utils/dev-warn.js";
 import { VuAccordionItem } from "../accordion-item/accordion-item.js";
-import type { VuAccordionItemOpenChangeDetail } from "../accordion-item/accordion-item.types.js";
+import type { VuAccordionItemBeforeOpenChangeDetail } from "../accordion-item/accordion-item.types.js";
 import { accordionStyles } from "./accordion.style.js";
-import type { VuAccordionSize, VuAccordionTone, VuAccordionVariant } from "./accordion.types.js";
+import type { VuAccordionSize, VuAccordionVariant } from "./accordion.types.js";
+import { defaultTruePresenceConverter } from "../internals/utils/boolean-attribute.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
+export type { VuAccordionSize, VuAccordionVariant } from "./accordion.types.js";
 
-export type { VuAccordionSize, VuAccordionTone, VuAccordionVariant } from "./accordion.types.js";
-export type { VuAccordionItemOpenChangeDetail } from "../accordion-item/accordion-item.types.js";
+const ACCORDION_VARIANTS: readonly VuAccordionVariant[] = ["solid", "light", "split"];
+import type {
+  VuAccordionItemOpenChangeDetail,
+  VuAccordionItemOpenChangeSource,
+} from "../accordion-item/accordion-item.types.js";
+export type {
+  VuAccordionItemBeforeOpenChangeDetail,
+  VuAccordionItemOpenChangeDetail,
+  VuAccordionItemOpenChangeSource,
+};
 
 /**
  * @element vu-accordion
@@ -24,13 +38,12 @@ export type { VuAccordionItemOpenChangeDetail } from "../accordion-item/accordio
  *
  * @slot - One or more direct `<vu-accordion-item>` children.
  *
- * @property {boolean} multiple - When false, at most one item may be open at a time. Default: `true`.
+ * @property {boolean} multiple - When false, at most one item may be open at a time (extra open items are closed, keeping the first). Default: `true`.
  * @property {boolean} collapsible - With `multiple={false}`, allows closing the last open panel. Default: `true`.
- * @property {VuAccordionVariant} variant - Visual variant of the container. Default: `"solid"`.
- * @property {VuAccordionTone} tone - Neutral surface weight for `solid` / `splitted` fills. Default: `"normal"`.
+ * @property {VuAccordionVariant} variant - Visual variant of the container (`solid` \| `light` \| `split`). Default: `"solid"`.
  * @property {VuAccordionSize} size - Header/body density (`sm` \| `md` \| `lg`). Default: `"md"`.
  * @property {boolean} disabled - Disables interaction for all direct items. Default: `false`.
- * @property {boolean} flush - Removes the dividing line between items in `light`, `solid`, and `outline` variants. Default: `false`.
+ * @property {boolean} flush - Removes the dividing line between items in the `light` and `solid` variants. Default: `false`.
  * @method expandAll Opens all items; in single mode opens only the first.
  * @method collapseAll Closes all items (respects `collapsible` in single mode).
  * @method openItem Opens an item by index; returns whether the operation succeeded.
@@ -38,7 +51,8 @@ export type { VuAccordionItemOpenChangeDetail } from "../accordion-item/accordio
  * @method toggleItem Toggles an item by index; returns whether the operation succeeded.
  * @method focusItem Moves focus to an item header by index.
  *
- * @fires {CustomEvent<VuAccordionItemOpenChangeDetail>} vu-open-change - Bubbles from items when their open state changes.
+ * @fires {CustomEvent<VuAccordionItemOpenChangeDetail>} vu-open-change - Bubbles from items when their open state changes. Items the group opens or closes (single-mode siblings, the methods above) emit it with `source: "group"`.
+ * @fires {CustomEvent<VuAccordionItemBeforeOpenChangeDetail>} vu-before-open-change - Cancelable; bubbles from items before a user toggle. The accordion cancels closing the last open item when `multiple` and `collapsible` are both false.
  *
  * @csspart group - Wrapper that contains all slotted accordion items.
  */
@@ -52,20 +66,16 @@ export class VuAccordion extends LitElement {
   };
 
   /** When false, at most one item may stay open. */
-  @property({ type: Boolean, reflect: true })
+  @property({ type: Boolean, reflect: true, converter: defaultTruePresenceConverter })
   multiple = true;
 
   /** With `multiple={false}`, allows closing the last open panel. */
-  @property({ type: Boolean, reflect: true })
+  @property({ type: Boolean, reflect: true, converter: defaultTruePresenceConverter })
   collapsible = true;
 
   /** Visual variant applied to the container. */
   @property({ type: String, reflect: true })
   variant: VuAccordionVariant = "solid";
-
-  /** Neutral surface weight for filled variants (`solid`, `splitted`). */
-  @property({ type: String, reflect: true })
-  tone: VuAccordionTone = "normal";
 
   /** Header/body density scale. */
   @property({ type: String, reflect: true })
@@ -75,7 +85,7 @@ export class VuAccordion extends LitElement {
   @property({ type: Boolean, reflect: true })
   disabled = false;
 
-  /** Removes the dividing line between items; ignored by the `splitted` variant which has no shared border. */
+  /** Removes the dividing line between items; ignored by the `split` variant which has no shared border. */
   @property({ type: Boolean, reflect: true })
   flush = false;
 
@@ -85,12 +95,23 @@ export class VuAccordion extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     this.addEventListener("vu-open-change", this.handleItemToggle, { capture: true });
+    this.addEventListener("vu-before-open-change", this.handleBeforeItemToggle, { capture: true });
     this.addEventListener("keydown", this.handleKeydown, { capture: true });
     queueMicrotask(() => this._syncItems());
   }
 
+  /** Normalize a removed or unknown `variant` to `solid` (dev warning on invalid input). */
+  override willUpdate(changed: PropertyValues<this>): void {
+    super.willUpdate(changed);
+    if (changed.has("variant") && !ACCORDION_VARIANTS.includes(this.variant)) {
+      devWarnInvalidPropValue(this, "variant", this.variant, ACCORDION_VARIANTS, "solid");
+      this.variant = "solid";
+    }
+  }
+
   override updated(changed: PropertyValues<this>): void {
     if (changed.has("disabled")) this._syncItems();
+    else if (changed.has("multiple")) this._enforceSingle();
   }
 
   override firstUpdated(): void {
@@ -105,6 +126,9 @@ export class VuAccordion extends LitElement {
 
   override disconnectedCallback(): void {
     this.removeEventListener("vu-open-change", this.handleItemToggle, { capture: true });
+    this.removeEventListener("vu-before-open-change", this.handleBeforeItemToggle, {
+      capture: true,
+    });
     this.removeEventListener("keydown", this.handleKeydown, { capture: true });
     super.disconnectedCallback();
   }
@@ -116,12 +140,13 @@ export class VuAccordion extends LitElement {
     if (items.length === 0) return;
     if (!this.multiple) {
       items.forEach((item, index) => {
-        item.open = index === 0;
+        if (index !== 0) item._applyGroupOpen(false);
       });
+      items[0]._applyGroupOpen(true);
       return;
     }
     items.forEach((item) => {
-      item.open = true;
+      item._applyGroupOpen(true);
     });
   }
 
@@ -130,7 +155,7 @@ export class VuAccordion extends LitElement {
     if (this.disabled) return;
     if (!this.multiple && !this.collapsible && this.items.some((i) => i.open)) return;
     this.items.forEach((item) => {
-      item.open = false;
+      item._applyGroupOpen(false);
     });
   }
 
@@ -140,10 +165,9 @@ export class VuAccordion extends LitElement {
     const target = items[index];
     if (!target || target.disabled) return false;
     if (!this.multiple) {
-      for (const item of items) item.open = item === target;
-    } else {
-      target.open = true;
+      for (const item of items) if (item !== target) item._applyGroupOpen(false);
     }
+    target._applyGroupOpen(true);
     return true;
   }
 
@@ -155,11 +179,14 @@ export class VuAccordion extends LitElement {
       const items = this.items;
       let othersOpen = false;
       for (const item of items) {
-        if (item !== target && item.open) { othersOpen = true; break; }
+        if (item !== target && item.open) {
+          othersOpen = true;
+          break;
+        }
       }
       if (!othersOpen && target.open) return false;
     }
-    target.open = false;
+    target._applyGroupOpen(false);
     return true;
   }
 
@@ -180,33 +207,25 @@ export class VuAccordion extends LitElement {
     return true;
   }
 
-  /** Coordinates open state across siblings when an item toggles. */
-  private handleItemToggle(e: Event): void {
-    const target = e.target as VuAccordionItem | null;
-    if (!target) return;
+  /** Vetoes closing the last open item when `multiple` and `collapsible` are both false. */
+  private handleBeforeItemToggle(e: Event): void {
+    const target = e.target;
+    if (!(target instanceof VuAccordionItem)) return;
     const items = this.items;
     if (!items.includes(target)) return;
+    const detail = (e as CustomEvent<VuAccordionItemBeforeOpenChangeDetail>).detail;
+    if (detail?.open !== false || this.multiple || this.collapsible || !target.open) return;
+    if (!items.some((item) => item !== target && item.open)) e.preventDefault();
+  }
 
-    if (!this.multiple && target.open) {
-      for (const item of items) {
-        if (item !== target) item.open = false;
-      }
-      return;
-    }
-
-    if (!this.multiple && !this.collapsible && !target.open) {
-      let anyOtherOpen = false;
-      for (const item of items) {
-        if (item !== target && item.open) {
-          anyOtherOpen = true;
-          break;
-        }
-      }
-      if (!anyOtherOpen) {
-        queueMicrotask(() => {
-          target.open = true;
-        });
-      }
+  /** Coordinates open state across siblings when an item toggles (single mode closes the others). */
+  private handleItemToggle(e: Event): void {
+    const target = e.target;
+    if (!(target instanceof VuAccordionItem) || !target.open || this.multiple) return;
+    const items = this.items;
+    if (!items.includes(target)) return;
+    for (const item of items) {
+      if (item !== target) item._applyGroupOpen(false);
     }
   }
 
@@ -219,18 +238,13 @@ export class VuAccordion extends LitElement {
     const items = this.items;
     if (items.length === 0) return;
 
-    const path = e.composedPath();
-    let currentIndex = -1;
-    for (const node of path) {
-      if (node === this) break;
-      if (node instanceof VuAccordionItem) {
-        const idx = items.indexOf(node);
-        if (idx >= 0) {
-          currentIndex = idx;
-          break;
-        }
-      }
-    }
+    /* Only keys pressed on one of our own item headers navigate; keys from slotted
+       body content (inputs, listboxes, nested accordions) keep their default behaviour. */
+    const origin = e.composedPath()[0];
+    if (!(origin instanceof HTMLElement) || origin.getAttribute("part") !== "header") return;
+    const originRoot = origin.getRootNode();
+    const owner = originRoot instanceof ShadowRoot ? originRoot.host : null;
+    const currentIndex = owner instanceof VuAccordionItem ? items.indexOf(owner) : -1;
     if (currentIndex < 0) return;
 
     let newIndex: number;
@@ -274,7 +288,11 @@ export class VuAccordion extends LitElement {
 
   /** Drops the cached child list when the default slot's assignments change. */
   private handleSlotChange = (): void => {
+    const previous = this._itemsCache ?? [];
     this._itemsCache = null;
+    const items = this.items;
+    // An item moved elsewhere must not keep the `disabled` this accordion forwarded.
+    for (const item of previous) if (!items.includes(item)) this._releaseItemDisabled(item);
     this._syncItems();
   };
 
@@ -284,6 +302,18 @@ export class VuAccordion extends LitElement {
     for (const item of this.items) {
       if (wantDisabled) this._claimItemDisabled(item, true);
       else this._releaseItemDisabled(item);
+    }
+    this._enforceSingle();
+  }
+
+  /** Single mode: keeps only the first open item open (initial markup, slot changes, `multiple` → false). */
+  private _enforceSingle(): void {
+    if (this.multiple) return;
+    let seenOpen = false;
+    for (const item of this.items) {
+      if (!item.open) continue;
+      if (seenOpen) item._applyGroupOpen(false);
+      seenOpen = true;
     }
   }
 

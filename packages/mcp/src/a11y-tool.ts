@@ -345,6 +345,45 @@ const A11Y_GUIDES: Record<string, Omit<A11yGuide, "component" | "tag">> = {
       "Ensure paste works — users should not need to manually type each digit.",
     ],
   },
+  table: {
+    role: "table",
+    ariaRequired: ["caption, or label when the table has no visible title"],
+    ariaOptional: [],
+    keyboardPatterns: [
+      "Tab → sort buttons, checkboxes, rows with interactive, controls in cells",
+      "Enter/Space on a header → sort",
+      "Enter on a row with interactive → vu-row-click",
+    ],
+    focusNotes: "The table sets the roles, aria-sort and the names of its checkboxes itself.",
+    wcag: ["WCAG 1.3.1 Info and Relationships", "WCAG 2.1.1 Keyboard"],
+    tips: [
+      "Set rowHeader on the column that names the row, so screen readers read it with every other cell.",
+      "Name the row in the label of a control in a cell: “Actions for order 1042”.",
+      "Show a state as a word, not only as a color.",
+    ],
+  },
+  scheduler: {
+    ariaRequired: [],
+    ariaOptional: [],
+    keyboardPatterns: [
+      "Tab → toolbar, then one event of the view",
+      "Arrow keys → next/previous event, or the event in the next column",
+      "Enter → open the event; on the empty grid → new event",
+      "Alt+Arrow → move the event by 15 minutes or a day",
+      "Alt+Shift+Arrow → change when the event ends",
+      "Delete/Backspace → delete the event",
+      "Escape → clear the selection",
+      "Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or Ctrl/Cmd+Y → undo, redo",
+    ],
+    focusNotes:
+      "Only one event is in the tab order. The scheduler announces every change. With an editor of your own, put the focus back on the scheduler when it closes.",
+    wcag: ["WCAG 2.1.1 Keyboard", "WCAG 2.5.7 Dragging Movements", "WCAG 4.1.2 Name, Role, Value"],
+    tips: [
+      "Put a heading above it, or another name for this part of the page.",
+      "Offer a button for a new event too: not everyone finds out that the grid can be dragged.",
+      "Give each resource a title: its color alone does not say who it is.",
+    ],
+  },
   tree: {
     role: "tree",
     ariaRequired: [
@@ -402,7 +441,7 @@ export function handleGetA11yGuide(req: A11yGuideRequest) {
                     "Use semantic HTML structure around Velkin components.",
                     "All interactive elements must be keyboard-reachable.",
                     "Provide text alternatives for icon-only elements via aria-label.",
-                    "Test with VoiceOver (macOS), NVDA, or JAWS.",
+                    "Test with the major desktop and mobile screen readers.",
                   ],
                 },
                 { truthLayer: "authoritative" },

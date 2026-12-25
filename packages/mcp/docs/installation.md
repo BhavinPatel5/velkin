@@ -38,8 +38,9 @@ Same factory on every bundler — only the import path changes.
 import { velkin } from "@velkin/ui/vite"; // or /webpack / /rollup
 import { velkinReact } from "@velkin/react/vite";
 import { velkinVue } from "@velkin/vue/vite";
-import { velkinPro } from "@velkin/ui-pro/vite";
 ```
+
+`@velkin/ui-pro` needs no plugin of its own. Import its components by subpath.
 
 Next.js: `defineVelkin` from `@velkin/react/next` instead of wiring webpack plugins by hand.
 

@@ -6,7 +6,6 @@ export type {
   VuNotificationPosition,
   VuNotificationQueueDetail,
   VuNotificationRemoveDetail,
-  VuNotificationVariant,
 } from "@velkin/ui/notification";
 </script>
 <script setup lang="ts">
@@ -20,33 +19,39 @@ import {
   VuNotificationPosition,
   VuNotificationQueueDetail,
   VuNotificationRemoveDetail,
-  VuNotificationVariant,
 } from "@velkin/ui/notification";
 
 export interface Props {
   position?: VuNotificationPosition;
   layout?: VuNotificationLayout;
-  variant?: VuNotificationVariant;
   notifications?: NotificationItemInternal[];
   defaultDuration?: number;
   maxVisible?: number;
   visibleToasts?: number;
-  removable?: boolean;
+  closable?: boolean;
   mergeDuplicates?: boolean;
   closeLabel?: string;
-  offset?: string;
-  gap?: string;
-  withProgress?: boolean;
-  withPauseOnHover?: boolean;
-  withPauseWhenHidden?: boolean;
-  withExpandOnClick?: boolean;
-  withOverflowCount?: boolean;
-  withSwipeDismiss?: boolean;
+  showProgress?: boolean;
+  pauseOnHover?: boolean;
+  pauseWhenHidden?: boolean;
+  expandOnClick?: boolean;
+  showOverflowCount?: boolean;
+  swipeDismiss?: boolean;
   paused?: boolean;
 }
 defineOptions({ name: "Notification" });
 
-const vueProps = defineProps<Props>();
+const vueProps = withDefaults(defineProps<Props>(), {
+  closable: undefined,
+  mergeDuplicates: undefined,
+  showProgress: undefined,
+  pauseOnHover: undefined,
+  pauseWhenHidden: undefined,
+  expandOnClick: undefined,
+  showOverflowCount: undefined,
+  swipeDismiss: undefined,
+  paused: undefined,
+});
 
 const attrs = useAttrs();
 const defaults = reactive({} as Props);
@@ -58,7 +63,8 @@ const vDefaults = {
   },
 };
 
-let hasRendered = false;
+/** Props that the app has passed at least once. */
+const passed = new Set<string>();
 
 const emit = defineEmits<{
   (e: "vu-queue", payload: CustomEvent<VuNotificationQueueDetail>): void;
@@ -81,12 +87,11 @@ const render = () => {
 
   for (const p in vueProps) {
     const v = vueProps[p as keyof Props];
-    if (v !== undefined || hasRendered) {
+    if (v !== undefined) passed.add(p);
+    if (passed.has(p)) {
       (props[p as keyof Props] as unknown) = v ?? defaults[p as keyof Props];
     }
   }
-
-  hasRendered = true;
 
   return h("vu-notification", { ...attrs, ...props }, assignSlotNodes(slots));
 };

@@ -2,10 +2,9 @@ import { localized } from "@lit/localize";
 import { html, type PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { when } from "lit/directives/when.js";
-import { msg, str } from "../internals/utils/localize.js";
+import { msg } from "../internals/utils/localize.js";
 import { repeat } from "lit/directives/repeat.js";
 import { VuColorSwatch } from "../color-swatch/color-swatch.js";
-import type { VuColorSwatchSelectDetail } from "../color-swatch/color-swatch.types.js";
 import {
   parseCssColor,
   rgbToHex,
@@ -13,10 +12,8 @@ import {
   rgbToHsl,
   rgbToHsv,
 } from "../internals/utils/color-conversion.js";
-import {
-  FormControlBase,
-  type FormState,
-} from "../internals/form/form-control-base.js";
+import { FormControlBase, type FormState } from "../internals/form/form-control-base.js";
+import { HostLabel } from "../internals/form/host-label.js";
 import { FieldValidationController } from "../internals/form/field-validation-controller.js";
 import { requiredFieldValidator } from "../internals/form/field-validation.js";
 import { renderFieldErrors } from "../internals/form/field-validation-render.js";
@@ -25,22 +22,30 @@ import type {
   VuColorSwatchPickerChangeDetail,
   VuColorSwatchPickerColor,
   VuColorSwatchPickerLayout,
-  VuColorSwatchPickerVariant,
+  VuColorSwatchPickerShape,
   VuColorSwatchSize,
 } from "./color-swatch-picker.types.js";
+import { isUserSetProp } from "../internals/utils/component-presets.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
 export type {
   VuColorSwatchPickerChangeDetail,
   VuColorSwatchPickerColor,
   VuColorSwatchPickerLayout,
-  VuColorSwatchPickerVariant,
+  VuColorSwatchPickerShape,
   VuColorSwatchSize,
 } from "./color-swatch-picker.types.js";
+import { resolveIsRtl } from "../internals/utils/dir.js";
 import { reflectString } from "../internals/utils/reflect-string.js";
 
 const LAYOUTS = new Set<VuColorSwatchPickerLayout>(["grid", "stack"]);
-const VARIANTS = new Set<VuColorSwatchPickerVariant>(["circle", "square"]);
+const SHAPES = new Set<VuColorSwatchPickerShape>(["circle", "square"]);
+const SIZES = new Set<VuColorSwatchSize>(["sm", "md", "lg"]);
+/** `vu-color-swatch` built-ins; anything else came from the consumer or a preset. */
+const SWATCH_DEFAULTS = { size: "md", shape: "circle" } as const;
+
+/** Validator signature for `validations` (inherited from the form control base). */
+export type { VuFormValidation } from "../internals/form/form-control-base.js";
 
 /**
  * @element vu-color-swatch-picker
@@ -54,7 +59,7 @@ const VARIANTS = new Set<VuColorSwatchPickerVariant>(["circle", "square"]);
  * @dependency vu-color-swatch
  *
  * @slot - Optional `<vu-color-swatch>` children (composition mode). When non-empty, `colors` is ignored.
- * @slot error - Replaces default validation message list when assigned.
+ * @slot error - Replaces the default messages while a validation fails.
  *
  * @csspart base - Swatch container (grid or stack).
  * @csspart field - Column that stacks the palette and optional error.
@@ -70,8 +75,8 @@ const VARIANTS = new Set<VuColorSwatchPickerVariant>(["circle", "square"]);
  *
  * Forms: `name` + `value`; `defaultvalue` seeds `<form>.reset()`. Inherits `disabled`, `required`, validity.
  */
-@localized()
 @customElement("vu-color-swatch-picker")
+@localized()
 @withComponentPresets
 export class VuColorSwatchPicker extends FormControlBase {
   static override styles = colorSwatchPickerStyles;
@@ -98,7 +103,7 @@ export class VuColorSwatchPicker extends FormControlBase {
 
   /** Swatch outline: `circle` (default) or `square`. */
   @property({ type: String, reflect: true })
-  variant: VuColorSwatchPickerVariant = "circle";
+  shape: VuColorSwatchPickerShape = "circle";
 
   /** `grid` (default) or vertical `stack`. */
   @property({ type: String, reflect: true })
@@ -126,11 +131,20 @@ export class VuColorSwatchPicker extends FormControlBase {
   /** True after the initial form-reset snapshot was captured. */
   private _formDefaultCaptured = false;
 
+  /** Per-swatch `disabled` set by the consumer (composition mode), kept across syncs. */
+  private _authoredDisabled = new WeakMap<VuColorSwatch, boolean>();
+  /** Last `disabled` this picker wrote to each swatch (detects consumer changes). */
+  private _writtenDisabled = new WeakMap<VuColorSwatch, boolean>();
+
+  /** Last `size` / `shape` this picker wrote to each swatch (detects consumer changes). */
+  private _forwarded = new WeakMap<VuColorSwatch, Partial<Record<"size" | "shape", string>>>();
+
   @state()
   private _slotCount = 0;
 
   @state() validationErrors: string[] = [];
 
+  private readonly _hostLabel = new HostLabel(this);
   private readonly _validation = new FieldValidationController(this, "vu-csp");
 
   @query("slot:not([name])")
@@ -139,10 +153,14 @@ export class VuColorSwatchPicker extends FormControlBase {
   @query('[part="base"]')
   private _base!: HTMLElement | null;
 
+  /** The swatch the user chose last: two swatches may share a color. */
+  private _picked: VuColorSwatch | null = null;
+
   override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (!LAYOUTS.has(this.layout)) this.layout = "grid";
-    if (!VARIANTS.has(this.variant)) this.variant = "circle";
+    if (!SHAPES.has(this.shape)) this.shape = "circle";
+    if (!SIZES.has(this.size)) this.size = "md";
   }
 
   override updated(changed: PropertyValues): void {
@@ -162,7 +180,7 @@ export class VuColorSwatchPicker extends FormControlBase {
       changed.has("disabled") ||
       changed.has("readonly") ||
       changed.has("size") ||
-      changed.has("variant") ||
+      changed.has("shape") ||
       changed.has("checkerboard") ||
       changed.has("layout")
     ) {
@@ -176,7 +194,9 @@ export class VuColorSwatchPicker extends FormControlBase {
     if (
       changed.has("value") ||
       changed.has("name") ||
-      changed.has("disabled")
+      changed.has("disabled") ||
+      changed.has("required") ||
+      changed.has("colors")
     ) {
       this.syncFormValue();
       this.syncValidity();
@@ -188,12 +208,22 @@ export class VuColorSwatchPicker extends FormControlBase {
     return this.value || null;
   }
 
-  protected override setValueFromFormState(state: FormState): void {
-    this.value = typeof state === "string" ? state : "";
+  protected override setValueFromFormState(formState: FormState): void {
+    this.value = typeof formState === "string" ? formState : "";
+  }
+
+  /** The swatch in the tab order. */
+  private _activeSwatch(): VuColorSwatch | undefined {
+    return this.getSwatches().find((swatch) => swatch.tabIndex === 0);
+  }
+
+  /** Focuses the swatch in the tab order (the host itself is not focusable). */
+  override focus(options?: FocusOptions): void {
+    this._activeSwatch()?.focus(options);
   }
 
   protected override getValidityAnchor(): HTMLElement | undefined {
-    return this._base ?? undefined;
+    return this._activeSwatch() ?? this._base ?? undefined;
   }
 
   protected override isEmpty(): boolean {
@@ -201,9 +231,7 @@ export class VuColorSwatchPicker extends FormControlBase {
   }
 
   private _fieldValidators() {
-    return [
-      requiredFieldValidator(this.required, () => this.isEmpty(), this.requiredMessage),
-    ];
+    return [requiredFieldValidator(this.required, () => this.isEmpty(), this.requiredMessage)];
   }
 
   /** Runs validators; `vu-form` aggregates `validationErrors`. */
@@ -228,8 +256,16 @@ export class VuColorSwatchPicker extends FormControlBase {
     this._formDefaultCaptured = true;
   }
 
+  /** A blocked native submit (or `checkValidity()`) reports here; `vu-form` handles its own fields first. */
+  private _onInvalid = (): void => {
+    this._validation.validateNow(this._fieldValidators(), {
+      syncValidity: () => this.syncValidity(),
+    });
+  };
+
   override connectedCallback(): void {
     super.connectedCallback();
+    this.addEventListener("invalid", this._onInvalid);
     this.addEventListener("keydown", this._onKeydown);
     this._applyA11y();
     this._seedFormDefault();
@@ -246,13 +282,9 @@ export class VuColorSwatchPicker extends FormControlBase {
 
   getSwatches(): VuColorSwatch[] {
     if (this._slotCount > 0) {
-      return (
-        (this._slot?.assignedElements({ flatten: true }) as VuColorSwatch[]) ?? []
-      );
+      return (this._slot?.assignedElements({ flatten: true }) as VuColorSwatch[]) ?? [];
     }
-    return Array.from(
-      this._base?.querySelectorAll("vu-color-swatch") ?? [],
-    ) as VuColorSwatch[];
+    return Array.from(this._base?.querySelectorAll("vu-color-swatch") ?? []) as VuColorSwatch[];
   }
 
   private _onSlotChange = (): void => {
@@ -265,6 +297,8 @@ export class VuColorSwatchPicker extends FormControlBase {
     );
     this._slotCount = slotted.length;
     this._syncChildren();
+    /* The validity anchor is a swatch, known only now. */
+    this.syncValidity();
   }
 
   private _parsedColor(css: string): VuColorSwatchPickerColor | null {
@@ -287,55 +321,96 @@ export class VuColorSwatchPicker extends FormControlBase {
     };
   }
 
+  /** Consumer-authored `disabled` for `swatch`, updated when it differs from what we wrote. */
+  private _authoredSwatchDisabled(swatch: VuColorSwatch): boolean {
+    const written = this._writtenDisabled.get(swatch);
+    if (written === undefined || swatch.disabled !== written) {
+      this._authoredDisabled.set(swatch, swatch.disabled);
+    }
+    return this._authoredDisabled.get(swatch) ?? false;
+  }
+
+  /** Writes `size` / `shape` unless the consumer set them on the swatch (its reflected default does not count). */
+  private _forward(swatch: VuColorSwatch): void {
+    const written = this._forwarded.get(swatch) ?? {};
+    const inherits = (prop: "size" | "shape"): boolean =>
+      written[prop] === undefined
+        ? swatch[prop] === SWATCH_DEFAULTS[prop] && !isUserSetProp(swatch, prop)
+        : swatch[prop] === written[prop];
+    if (inherits("size")) swatch.size = written.size = this.size;
+    if (inherits("shape")) swatch.shape = written.shape = this.shape;
+    this._forwarded.set(swatch, written);
+  }
+
   private _syncChildren(): void {
     const swatches = this.getSwatches();
     if (!swatches.length) return;
-    let activeIndex = swatches.findIndex((s) => this._matches(s));
-    if (activeIndex < 0) activeIndex = 0;
+    swatches.forEach((swatch) => {
+      const disabled = this.disabled || this._authoredSwatchDisabled(swatch);
+      swatch.disabled = disabled;
+      this._writtenDisabled.set(swatch, disabled);
+    });
+    const chosen = this._chosenSwatch(swatches);
+    let activeIndex = swatches.findIndex((s) => s === chosen && !s.disabled);
+    if (activeIndex < 0) activeIndex = swatches.findIndex((s) => !s.disabled);
     swatches.forEach((swatch, i) => {
       swatch.selectable = true;
-      swatch.disabled = this.disabled;
       swatch.readonly = this.readonly;
-      if (!swatch.hasAttribute("size")) swatch.size = this.size;
-      if (!swatch.hasAttribute("shape")) swatch.shape = this.variant;
+      this._forward(swatch);
       if (this.checkerboard && !swatch.hasAttribute("checkerboard")) {
         swatch.checkerboard = true;
       }
-      swatch.selected = this._matches(swatch);
+      swatch.selected = swatch === chosen;
+      /* The swatch names its own radio host from color / colorName and keeps it current. */
       swatch.setAttribute("role", "radio");
-      swatch.setAttribute("aria-checked", this._matches(swatch) ? "true" : "false");
-      if (!swatch.getAttribute("aria-label")) {
-        const name = swatch.colorName.trim();
-        swatch.setAttribute(
-          "aria-label",
-          name ||
-            String(
-              msg(str`Color ${swatch.color}`, {
-                desc: "Fallback accessible name for a color swatch chip.",
-              }),
-            ),
-        );
-      }
+      swatch.setAttribute("aria-checked", swatch === chosen ? "true" : "false");
       swatch.tabIndex = i === activeIndex && !this.disabled ? 0 : -1;
     });
+  }
+
+  /** The one swatch that stands for the value: the one the user chose, else the first match. */
+  private _chosenSwatch(swatches: VuColorSwatch[]): VuColorSwatch | undefined {
+    const matches = swatches.filter((swatch) => this._matches(swatch));
+    return (
+      matches.find((swatch) => swatch === this._picked) ??
+      matches.find((swatch) => !swatch.disabled) ??
+      matches[0]
+    );
   }
 
   private _matches(swatch: VuColorSwatch): boolean {
     if (!this.value) return false;
     const candidate = swatch.value || swatch.color;
-    return candidate === this.value;
+    if (candidate === this.value) return true;
+    /* Case / format-insensitive: `#FF0000`, `red` and `rgb(255 0 0)` are the same color. */
+    const a = parseCssColor(candidate);
+    const b = parseCssColor(this.value);
+    if (!a || !b) return false;
+    return (
+      a.rgb.r === b.rgb.r &&
+      a.rgb.g === b.rgb.g &&
+      a.rgb.b === b.rgb.b &&
+      Math.round(a.alpha * 1000) === Math.round(b.alpha * 1000)
+    );
   }
 
   private _resolvedLabel(): string {
     return (
       this.label.trim() ||
+      this._hostLabel.authored() ||
+      this.externalLabelText() ||
       String(msg("Color palette", { desc: "Default label for the color swatch picker." }))
     );
   }
 
   private _applyA11y(): void {
     if (!this.hasAttribute("role")) this.setAttribute("role", "radiogroup");
-    this.setAttribute("aria-label", this._resolvedLabel());
+    this._hostLabel.write(this._resolvedLabel());
+    if (this.required) {
+      this.setAttribute("aria-required", "true");
+    } else {
+      this.removeAttribute("aria-required");
+    }
     if (this._validation.showError) {
       this.setAttribute("aria-invalid", "true");
       this.setAttribute("aria-describedby", this._validation.errorId);
@@ -348,18 +423,18 @@ export class VuColorSwatchPicker extends FormControlBase {
     } else {
       this.removeAttribute("aria-disabled");
     }
+    if (this.readonly) {
+      this.setAttribute("aria-readonly", "true");
+    } else {
+      this.removeAttribute("aria-readonly");
+    }
   }
 
   private _onSelect = (event: Event): void => {
     event.stopPropagation();
     if (this.disabled || this.readonly) return;
-    const detail = (event as CustomEvent<VuColorSwatchSelectDetail>).detail;
-    const swatches = this.getSwatches();
-    const target = swatches.find(
-      (s) => (s.value || s.color) === detail.value || s.color === detail.color,
-    );
-    if (!target) return;
-    this._select(swatches.indexOf(target), { focus: false });
+    /* The clicked swatch itself: two swatches may share a color. */
+    this._select(this.getSwatches().indexOf(event.target as VuColorSwatch), { focus: false });
   };
 
   private _select(index: number, { focus }: { focus: boolean }): void {
@@ -370,6 +445,7 @@ export class VuColorSwatchPicker extends FormControlBase {
     const candidate = swatch.value || swatch.color;
     const previous = this.value;
     this.value = candidate;
+    this._picked = swatch;
     this._syncChildren();
     if (focus) swatch.focus();
     if (candidate !== previous) {
@@ -394,22 +470,35 @@ export class VuColorSwatchPicker extends FormControlBase {
       0,
       swatches.findIndex((s) => s.tabIndex === 0),
     );
+    /* Next enabled swatch from `from` in `step` direction (wrapping); skips disabled ones. */
+    const enabledFrom = (from: number, step: 1 | -1): number => {
+      for (let offset = 0; offset < swatches.length; offset += 1) {
+        const index = (from + step * offset + swatches.length * 2) % swatches.length;
+        if (!swatches[index]?.disabled) return index;
+      }
+      return currentIndex;
+    };
+    const right = resolveIsRtl(this) ? -1 : 1;
     let nextIndex = currentIndex;
     let handled = true;
     switch (event.key) {
       case "ArrowRight":
-      case "ArrowDown":
-        nextIndex = (currentIndex + 1) % swatches.length;
+        nextIndex = enabledFrom(currentIndex + right, right);
         break;
       case "ArrowLeft":
+        nextIndex = enabledFrom(currentIndex - right, right === 1 ? -1 : 1);
+        break;
+      case "ArrowDown":
+        nextIndex = enabledFrom(currentIndex + 1, 1);
+        break;
       case "ArrowUp":
-        nextIndex = (currentIndex - 1 + swatches.length) % swatches.length;
+        nextIndex = enabledFrom(currentIndex - 1, -1);
         break;
       case "Home":
-        nextIndex = 0;
+        nextIndex = enabledFrom(0, 1);
         break;
       case "End":
-        nextIndex = swatches.length - 1;
+        nextIndex = enabledFrom(swatches.length - 1, -1);
         break;
       case " ":
       case "Enter":
@@ -428,13 +517,15 @@ export class VuColorSwatchPicker extends FormControlBase {
   override render() {
     return html`
       <div class="color-swatch-picker-field" part="field">
-        <div part="base" @vu-select=${this._onSelect}>
+        <div
+          part="base"
+          class=${this.columns > 0 ? "" : "auto-columns"}
+          @vu-select=${this._onSelect}
+        >
           ${repeat(
             this._slotCount === 0 ? this.colors : [],
             (c) => c,
-            (c) => html`
-              <vu-color-swatch color=${c}></vu-color-swatch>
-            `,
+            (c) => html` <vu-color-swatch color=${c}></vu-color-swatch> `,
           )}
           <slot @slotchange=${this._onSlotChange}></slot>
         </div>

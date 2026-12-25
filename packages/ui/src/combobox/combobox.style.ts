@@ -6,7 +6,6 @@ import { overlaySurfaceGuard } from "../internals/styles/overlay-surface-guard.c
 import {
   menuOverlayCohesionHost,
   menuOverlayCohesionSize,
-  menuOverlayCohesionTone,
 } from "../internals/styles/menu-overlay-cohesion.css.js";
 import {
   menuPanelInnerClip,
@@ -14,6 +13,19 @@ import {
   menuPanelRadiusTokens,
 } from "../internals/styles/menu-panel-radius.css.js";
 import { controlSizeMetricsTokens } from "../internals/styles/control-size-metrics.css.js";
+import { fieldShell, fieldShellTokens } from "../internals/styles/field-shell.css.js";
+import { iconButton, iconButtonTokens } from "../internals/styles/icon-button.css.js";
+import { loaderTokens, spinnerArc } from "../internals/styles/loader.css.js";
+import {
+  overlaySurface,
+  overlaySurfaceTokens,
+} from "../internals/styles/overlay-surface.css.js";
+import { rowStates, rowStateTokens } from "../internals/styles/row-states.css.js";
+import {
+  forcedColorsFocusRing,
+  forcedColorsIcon,
+} from "../internals/styles/forced-colors.css.js";
+import { directionHost } from "../internals/styles/direction.css.js";
 
 export const comboboxStyles = css`
   ${overlaySurfaceGuard}
@@ -21,11 +33,17 @@ export const comboboxStyles = css`
   ${fieldChromeVariantStyles}
   ${fieldToneSoftHost}
   ${controlSizeMetricsTokens}
+  ${directionHost}
+  ${fieldShellTokens}
+  ${iconButtonTokens}
+  ${loaderTokens}
+  ${overlaySurfaceTokens}
+  ${rowStateTokens}
 
-    :host {
+  :host {
     display: inline-block;
     box-sizing: border-box;
-      font-family: var(--vu-font-sans);
+    font-family: var(--vu-font-sans);
     line-height: var(--vu-line-height-none);
     -webkit-tap-highlight-color: transparent;
 
@@ -33,15 +51,14 @@ export const comboboxStyles = css`
     --cbx-soft-fg: var(--fc-soft-fg);
     --cbx-soft-hover: var(--fc-soft-hover);
 
-    --cbx-py: var(--vu-csm-field-py);
     --cbx-px: var(--vu-csm-field-px);
     --cbx-min-block-size: var(--vu-csm-field-min-block-size);
     --cbx-font-size: var(--vu-csm-field-font-size);
     --cbx-icon-size: var(--vu-csm-field-icon-size);
     --cbx-field-gap: var(--vu-csm-field-gap);
     --cbx-gap: var(--vu-csm-field-gap);
-    --cbx-action-size: var(--vu-csm-field-icon-size);
     --cbx-input-min-inline: 5.5rem;
+    --cbx-panel-max-height: calc(var(--vu-spacing) * 50);
 
     ${menuOverlayCohesionHost}
     --cbx-dropdown-pad: var(--menu-overlay-pad);
@@ -51,16 +68,33 @@ export const comboboxStyles = css`
 
     --cbx-bg: var(--fc-bg);
     --cbx-fg: var(--fc-fg);
-    --cbx-border: var(--fc-border);
-    --cbx-shadow: var(--fc-shadow);
     --cbx-radius: var(--fc-radius);
     --cbx-muted: var(--vu-color-muted);
+    --cbx-placeholder: var(--vu-color-field-placeholder);
     --cbx-accent: var(--vu-color-accent);
-    }
 
-    :host([disabled]) {
-    opacity: var(--vu-opacity-disabled-control);
-      pointer-events: none;
+    /* Role E shell + inline icon actions. */
+    --field-shell-bg: var(--cbx-bg);
+    --field-shell-fg: var(--cbx-fg);
+    --field-shell-radius: var(--cbx-radius);
+    --field-shell-block-size: var(--cbx-min-block-size);
+    --field-shell-px: var(--cbx-px);
+    --field-shell-gap: var(--cbx-gap);
+    --field-shell-icon-size: var(--cbx-icon-size);
+    --icon-button-icon-size: var(--cbx-icon-size);
+    --icon-button-fg: var(--cbx-muted);
+
+    /* Role C′ listbox (overlaySurface aliased to menu cohesion, rule 61). */
+    --overlay-surface-bg: var(--menu-overlay-bg);
+    --overlay-surface-fg: var(--menu-overlay-fg);
+    --overlay-surface-border: var(--menu-overlay-border);
+    --overlay-surface-shadow: var(--menu-overlay-shadow);
+    --overlay-surface-radius: var(--menu-overlay-radius);
+    --overlay-surface-pad: var(--cbx-dropdown-pad);
+    --overlay-surface-backdrop-filter: var(--menu-overlay-backdrop-filter);
+
+    /* Shared listbox row recipe: hover = overlay hover, selected = accent-soft + check. */
+    --row-hover-bg: var(--menu-overlay-hover);
   }
 
   :host([block]) {
@@ -68,40 +102,11 @@ export const comboboxStyles = css`
     inline-size: 100%;
   }
 
-  ${menuOverlayCohesionTone}
   ${menuOverlayCohesionSize}
 
-  :host([radius="none"]) {
-    --cbx-radius: 0;
-    --fc-radius: 0;
-  }
-
-  :host([radius="sm"]) {
-    --cbx-radius: var(--vu-control-radius-sm);
-  }
-  :host([radius="md"]) {
-    --cbx-radius: var(--vu-control-radius-md);
-  }
-  :host([radius="lg"]) {
-    --cbx-radius: var(--vu-control-radius-lg);
-  }
-  :host([radius="full"]) {
-    --cbx-radius: var(--vu-radius-full);
-  }
-
-  :host([variant="underline"]) {
-    --cbx-radius: 0;
-    --fc-radius: 0;
-  }
-
-  :host {
-    --vu-combobox-panel-max-height: 200px;
-    --vu-combobox-z-index: 11;
-  }
-
   .combobox-field {
-      display: flex;
-      flex-direction: column;
+    display: flex;
+    flex-direction: column;
     align-items: stretch;
     gap: var(--cbx-field-gap);
     font-size: var(--cbx-font-size);
@@ -112,7 +117,7 @@ export const comboboxStyles = css`
   .combobox-label {
     display: block;
     color: var(--vu-color-foreground);
-    font-weight: var(--vu-font-weight-medium);
+    font-weight: var(--vu-font-weight-normal);
     font-size: inherit;
     cursor: default;
   }
@@ -137,7 +142,7 @@ export const comboboxStyles = css`
   }
 
   :host([block]) .combobox-control-row {
-      display: flex;
+    display: flex;
     inline-size: 100%;
   }
 
@@ -163,59 +168,114 @@ export const comboboxStyles = css`
   :host:not(:has([slot="start"])) [part="start"] {
     display: none;
   }
-
-  :host:not(:has([slot="end"])) [part="end"] {
+  :host([data-vu-slots]:not([data-vu-slots~="start"])) [part="start"] {
     display: none;
   }
 
+  :host:not(:has([slot="end"])) [part="end"],
+  :host([data-vu-slots]:not([data-vu-slots~="end"])) [part="end"] {
+    display: none;
+  }
+
+  /* Read-only drops the chevron, clear, add and chip-remove affordances (rule 20). */
+  ${fieldShell(".container", {
+    affordances: ".dropdown-button, .clear-button, .new-option-btn, .remove-chip",
+  })}
+
   .container {
     position: relative;
-      display: flex;
-      align-items: center;
-    gap: var(--cbx-gap);
-      box-sizing: border-box;
-    min-block-size: var(--cbx-min-block-size);
-    padding-block: var(--cbx-py);
-    padding-inline: var(--cbx-px);
-    border-radius: var(--cbx-radius);
-    background: var(--cbx-bg);
-    color: var(--cbx-fg);
-    border: var(--cbx-border);
-    box-shadow: var(--cbx-shadow);
+    display: flex;
+    padding-inline: var(--field-shell-px);
     inline-size: fit-content;
     max-inline-size: 100%;
     min-inline-size: 0;
     cursor: pointer;
-    transition:
-      background-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      border-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      box-shadow var(--vu-duration-normal) var(--vu-ease-out-cubic);
   }
 
-  @media (hover: hover) {
-    :host(:not([disabled]):not([readonly])) .container:hover {
-      background: var(--cbx-soft);
-    }
-
-    :host([variant="underline"]:not([disabled]):not([readonly])) .container:hover {
-      background: transparent;
-      border-bottom-color: var(--fc-interaction-color);
-    }
+  /* Multi-select chips may wrap: the field grows from its one-line height, never shrinks. */
+  :host([multiple]) {
+    --field-shell-block-size: auto;
+    --field-shell-min-block-size: var(--cbx-min-block-size);
   }
 
-  .container[open]:not(:focus-within:has(:focus-visible)) {
-    border-color: var(--fc-interaction-color);
+  :host([multiple]) .container {
+    padding-block: var(--vu-space-1);
   }
 
-  /* Underline open — baseline only (full border-color would box the transparent sides). */
-  :host([variant="underline"]) .container[open]:not(:focus-within:has(:focus-visible)) {
-    border-color: transparent;
-    border-bottom-color: var(--fc-interaction-color);
-    border-block-end-color: var(--fc-interaction-color);
+  /* Open reuses the focus model (same edge + ring), never a second "active" look. */
+  .container[open] {
+    --field-shell-edge: var(--field-shell-border-color-focus);
+    box-shadow: var(--field-shell-focus-ring);
+  }
+
+  :host([validationactive][showerrors]:is(:invalid, [invalid])) .container[open] {
+    --field-shell-edge: var(--field-shell-invalid-border-color);
+  }
+
+  /* An inline icon action owns its own ring while it has keyboard focus. */
+  .container:has(:is(.clear-button, .new-option-btn, .remove-chip):focus-visible) {
+    --field-shell-focus-ring: none;
   }
 
   :host([readonly]) .container {
-    cursor: default;
+    cursor: text;
+  }
+
+  :host([disabled]) .container {
+    cursor: var(--vu-cursor-disabled, not-allowed);
+  }
+
+  /* Ghost: no box until hover or focus. The text takes the size of the sentence or row around it;
+     the size prop still sets the height and the menu. */
+  :host([variant="ghost"]) {
+    vertical-align: baseline;
+    --cbx-font-size: 1em;
+    --cbx-icon-size: 1em;
+    --cbx-bg: transparent;
+    --cbx-px: var(--vu-space-1-5);
+    --cbx-gap: var(--vu-space-half);
+    --cbx-min-block-size: calc(var(--vu-spacing) * 7);
+    --cbx-placeholder: var(--vu-color-muted);
+    --field-shell-border-color: transparent;
+    --field-shell-border-color-hover: transparent;
+    --field-shell-border-color-focus: transparent;
+    --field-shell-readonly-bg: transparent;
+  }
+
+  :host([variant="ghost"][size="sm"]) {
+    --cbx-min-block-size: calc(var(--vu-spacing) * 6);
+  }
+
+  :host([variant="ghost"][size="lg"]) {
+    --cbx-min-block-size: calc(var(--vu-spacing) * 8);
+  }
+
+  :host([variant="ghost"]) .dropdown-button {
+    --icon-button-fg: var(--cbx-muted);
+  }
+
+  @media (hover: hover) {
+    :host([variant="ghost"]:not([disabled]):not([readonly])) .container:hover {
+      --field-shell-bg: var(--vu-color-fill);
+    }
+  }
+
+  :host([variant="ghost"]) .container[open] {
+    --field-shell-bg: var(--vu-color-fill);
+  }
+
+  @media (prefers-contrast: more) {
+    :host([variant="ghost"]) {
+      --field-shell-border-color: var(--vu-color-control-border);
+      --field-shell-border-color-hover: var(--vu-color-control-border);
+      --field-shell-border-color-focus: var(--vu-color-focus);
+    }
+  }
+
+  /* Disabled lives on the interactive parts, never the host (rule 20). */
+  :host([disabled]) .container > *,
+  :host([disabled]) .container {
+    pointer-events: none;
   }
 
   vu-icon {
@@ -229,7 +289,7 @@ export const comboboxStyles = css`
   .placeholder-label {
     flex: 1 1 auto;
     min-inline-size: 0;
-    color: var(--cbx-muted);
+    color: var(--cbx-placeholder);
     font-size: var(--cbx-font-size);
     white-space: nowrap;
     overflow: hidden;
@@ -260,162 +320,159 @@ export const comboboxStyles = css`
     line-height: var(--vu-line-height-snug);
   }
 
+  /* The fieldShell ring (:focus-within on .container) replaces the UA outline. */
+  .field-input:focus-visible {
+    outline: none;
+  }
+
   .field-input::placeholder {
-    color: var(--cbx-muted);
+    color: var(--cbx-placeholder);
   }
 
   .field-input:disabled {
-    cursor: not-allowed;
+    cursor: var(--vu-cursor-disabled, not-allowed);
   }
 
   :host([block]) .field-input {
     min-inline-size: var(--cbx-input-min-inline);
-    }
+  }
 
-    .chip-container {
-      display: flex;
+  .chip-container {
+    display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: var(--cbx-gap);
+    gap: var(--vu-space-1);
     flex: 0 1 auto;
     min-inline-size: 0;
   }
 
   .chip-container--static {
     flex: 1 1 auto;
-    }
+  }
 
-    .chip {
+  .chip {
     display: inline-flex;
     align-items: center;
-    gap: var(--vu-space-1);
-    padding: var(--vu-space-0-75) var(--vu-space-1-5);
-      border-radius: var(--vu-radius-sm);
+    gap: var(--vu-space-0-75);
+    min-block-size: var(--vu-control-height-compact-sm);
+    padding-block: 0;
+    padding-inline: var(--vu-space-1-5) var(--vu-space-half);
+    border: 0;
+    border-radius: var(--vu-control-radius-sm);
     background: var(--cbx-soft);
     color: var(--cbx-soft-fg);
-    font-size: calc(var(--cbx-font-size) * 0.92);
+    font: inherit;
+    font-size: var(--vu-font-size-sm);
+    line-height: var(--vu-line-height-snug);
   }
 
-  .new-option-btn {
-    flex: 0 0 auto;
-    display: inline-flex;
-      align-items: center;
-    justify-content: center;
-    inline-size: var(--cbx-action-size);
-    block-size: var(--cbx-action-size);
-    border-radius: var(--vu-radius-sm);
+  .chip.overflow-chip {
+    padding-inline: var(--vu-space-1-5);
     cursor: pointer;
-    background: transparent;
-    color: var(--vu-color-accent);
+    /* "+N" keeps its sign before the number in RTL too. */
+    direction: ltr;
+    unicode-bidi: isolate;
+    font-variant-numeric: tabular-nums;
   }
 
-  @media (hover: hover) {
-    .new-option-btn:hover {
-      background: var(--surface-tone-hover);
-    }
-
-    .chip .remove-chip:hover {
-      color: var(--vu-color-danger);
-    }
-
-    .clear-button:hover {
-      color: var(--vu-color-danger);
-    }
+  .chip.overflow-chip:focus-visible {
+    outline: none;
+    box-shadow: var(--vu-focus-ring);
   }
+
+  ${forcedColorsFocusRing(".chip.overflow-chip:focus-visible")}
 
   .chip[single-select] {
     background: transparent;
     padding: 0;
+    min-block-size: 0;
     font-size: var(--cbx-font-size);
     color: var(--cbx-fg);
   }
 
-  .chip .remove-chip {
-    flex: 0 0 auto;
-    cursor: pointer;
-    color: var(--cbx-muted);
+  /* Clear, add, chevron, chip-remove: one 24px round icon-button recipe (WCAG 2.5.8). */
+  ${iconButton(".clear-button, .dropdown-button, .new-option-btn, .remove-chip, .remove-chip-inner")}
+
+  /* vu-icon is the button itself here: size the glyph on the element. */
+  :is(.clear-button, .dropdown-button, .new-option-btn) {
+    font-size: var(--cbx-icon-size);
   }
 
-  .clear-button,
-  .dropdown-button {
-    flex: 0 0 auto;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border: 0;
-    background: transparent;
-    color: var(--cbx-muted);
-    cursor: pointer;
-    padding: 0;
-    inline-size: var(--cbx-action-size);
-    block-size: var(--cbx-action-size);
+  :is(.remove-chip, .remove-chip-inner) {
+    --icon-button-size: var(--vu-control-height-compact-sm);
+    font-size: var(--vu-font-size-sm);
   }
 
+  .new-option-btn {
+    --icon-button-fg: var(--cbx-accent);
+  }
+
+  @media (hover: hover) {
+    :is(.clear-button, .remove-chip, .remove-chip-inner):hover {
+      color: var(--vu-color-danger-text);
+    }
+  }
+
+  /* Pop-up button: a fixed up/down chevron pair (it does not flip on open; the
+     open state is the ring and the menu itself). */
   .dropdown-button {
-    color: var(--cbx-fg);
+    --icon-button-fg: var(--cbx-fg);
+    transition: var(--icon-button-transition);
   }
 
   .loading-indicator {
-    flex: 0 0 auto;
-    display: inline-block;
-    inline-size: var(--vu-space-4);
-    block-size: var(--vu-space-4);
-    border: var(--vu-space-half) solid var(--surface-tone-hover);
-    border-top-color: var(--cbx-accent);
-    border-radius: 50%;
-    animation: cbx-spin var(--vu-duration-spin) linear infinite;
+    --loader-size: var(--vu-indicator-size-sm);
+    --loader-color: var(--cbx-accent);
   }
 
-  @keyframes cbx-spin {
-    to {
-      transform: rotate(360deg);
-    }
-    }
+  ${spinnerArc(".loading-indicator")}
 
-    .dropdown {
-      position: fixed;
-      padding: var(--cbx-dropdown-pad);
-      background: var(--menu-overlay-bg);
-      color: var(--menu-overlay-fg);
-      border-radius: var(--menu-overlay-radius);
-      box-shadow: var(--menu-overlay-shadow);
-      backdrop-filter: var(--menu-overlay-backdrop-filter, var(--vu-overlay-backdrop-filter));
-      -webkit-backdrop-filter: var(--menu-overlay-backdrop-filter, var(--vu-overlay-backdrop-filter));
-      box-sizing: border-box;
-      border: var(--menu-overlay-border);
-      pointer-events: auto;
-      margin: 0;
-      overflow: hidden;
-    }
+  ${overlaySurface(".dropdown, .hidden-chips-dropdown")}
 
-    .dropdown-scroller {
-      display: flex;
-      flex-direction: column;
-      gap: var(--vu-space-half);
-      max-height: var(--vu-combobox-panel-max-height, 200px);
-      overflow-y: auto;
-      ${menuPanelInnerClip}
-    }
+  /* UA [popover] sets inset: 0; with a fixed width, RTL then honours right: 0 over the inline
+     left and pins the panel to the viewport edge. Reset so only the computed left/top apply. */
+  .dropdown {
+    position: fixed;
+    inset: auto;
+    pointer-events: auto;
+    margin: 0;
+    overflow: hidden;
+    z-index: var(--vu-z-popover);
+  }
 
-    .dropdown-scroller [data-virtualize-content] {
-      flex: 0 0 auto;
-      box-sizing: border-box;
-      min-width: 0;
-      width: 100%;
-    }
+  /* The ghost trigger is only as wide as its text: its menu keeps a width options can be read in. */
+  :host([variant="ghost"]) .dropdown {
+    inline-size: var(--cbx-panel-min-inline-size, var(--menu-overlay-min-inline-size));
+  }
 
-    .dropdown-scroller [data-virtualize-content] .dropdown-item {
-      inline-size: 100%;
-      max-inline-size: 100%;
-      box-sizing: border-box;
-    }
+  .dropdown-scroller {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vu-space-half);
+    max-height: var(--cbx-panel-max-height);
+    overflow-y: auto;
+    ${menuPanelInnerClip}
+  }
 
-    [part="select-all"] {
-      position: sticky;
-      top: 0;
-      z-index: 1;
-      background: var(--menu-overlay-bg);
-    }
+  .dropdown-scroller [data-virtualize-content] {
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .dropdown-scroller [data-virtualize-content] .dropdown-item {
+    inline-size: 100%;
+    max-inline-size: 100%;
+    box-sizing: border-box;
+  }
+
+  [part="select-all"] {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--menu-overlay-bg);
+  }
 
   .dropdown-loading {
     display: flex;
@@ -425,39 +482,46 @@ export const comboboxStyles = css`
     padding: var(--vu-space-4) var(--vu-space-2-5);
     color: var(--cbx-muted);
     font-size: var(--menu-overlay-row-font-size, var(--cbx-font-size));
-    }
-
-    .dropdown-item {
-      display: flex;
-      align-items: center;
-      gap: var(--vu-space-2);
-      box-sizing: border-box;
-      min-block-size: var(--menu-overlay-row-min-block-size);
-      padding: var(--menu-overlay-row-pad-block) var(--menu-overlay-row-pad-inline);
-      ${menuPanelItemCorners}
-      cursor: pointer;
-      font-size: var(--menu-overlay-row-font-size);
-      color: var(--menu-overlay-fg);
-      margin: 0;
-      transition: background-color var(--vu-duration-fast) var(--vu-ease-out-cubic);
-    }
-
-  .dropdown-item.active:not(.selected) {
-    background: var(--menu-overlay-hover);
   }
 
-  @media (hover: hover) {
-    .dropdown-item:hover:not(.selected) {
-      background: var(--menu-overlay-hover);
-    }
+  ${rowStates({ row: ".dropdown-item", indicator: false })}
 
-    .dropdown-item.selected:hover {
-      background: var(--vu-color-accent-soft);
-    }
+  .dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: var(--vu-space-2);
+    padding-block: 0;
+    padding-inline: var(--menu-overlay-row-pad-inline);
+    ${menuPanelItemCorners}
+    cursor: pointer;
+    font-size: var(--menu-overlay-row-font-size);
+    margin: 0;
   }
 
-  .dropdown-item.selected {
-    color: var(--vu-color-accent);
+  /* Keyboard-active row (aria-activedescendant) paints like hover. */
+  .dropdown-item.active {
+    --row-bg: var(--row-hover-bg);
+  }
+
+  .dropdown-item.active[aria-selected="true"] {
+    --row-bg: var(--row-selected-hover-bg);
+  }
+
+  /* Single-select list = a pop-up menu: the highlighted row (keyboard-active, or the one under
+     the pointer) fills solid accent with the label in the accent foreground, one highlight at a
+     time. Multi-select keeps the tint, since a checked checkbox would vanish on an accent fill. */
+  :host(:not([multiple])) .dropdown-scroller:not(:has(.dropdown-item:hover)) .dropdown-item.active,
+  :host(:not([multiple])) .dropdown-item:not([aria-disabled="true"]):hover {
+    --row-bg: var(--vu-color-accent);
+    background-color: var(--vu-color-accent);
+    color: var(--vu-color-accent-foreground);
+  }
+  @media (hover: none) {
+    :host(:not([multiple])) .dropdown-item:not(.active):hover {
+      --row-bg: transparent;
+      background-color: transparent;
+      color: inherit;
+    }
   }
 
   .option-content {
@@ -478,94 +542,57 @@ export const comboboxStyles = css`
     white-space: nowrap;
   }
 
-  .dropdown-item.active.selected {
-    background: var(--vu-color-accent-soft);
+  /* Trailing check for single-select (multi-select rows carry a checkbox). */
+  .option-check {
+    flex: none;
+    margin-inline-start: auto;
+    font-size: var(--vu-font-size-md);
+    color: currentColor;
   }
 
+  /* Matched characters are emboldened, not coloured (search suggestions). */
   .highlight {
-    color: var(--vu-color-accent);
+    color: inherit;
     font-weight: var(--vu-font-weight-semibold);
   }
 
-    .hidden-chips-dropdown {
+  .hidden-chips-dropdown {
     position: fixed;
-    padding: var(--cbx-dropdown-pad);
-    background: var(--menu-overlay-bg);
-    color: var(--menu-overlay-fg);
-    box-shadow: var(--menu-overlay-shadow);
-      border-radius: var(--menu-overlay-radius);
-    backdrop-filter: var(--menu-overlay-backdrop-filter, var(--vu-overlay-backdrop-filter));
-    -webkit-backdrop-filter: var(--menu-overlay-backdrop-filter, var(--vu-overlay-backdrop-filter));
+    inset: auto;
     inline-size: max-content;
-      opacity: 0;
-      transform: scale(0.98);
-    transition:
-      opacity var(--vu-duration-fast) var(--vu-ease-out-cubic),
-      transform var(--vu-duration-fast) var(--vu-ease-out-cubic);
-      margin: 0;
-      border: var(--menu-overlay-border);
-      box-sizing: border-box;
-      overflow: hidden;
-    }
+    margin: 0;
+    overflow: hidden;
+  }
 
-    .hidden-chips-dropdown:popover-open {
-      opacity: 1;
-      transform: scale(1);
-    }
-
-    .hidden-chip-inner {
-      padding: var(--vu-space-2) var(--vu-space-2-5);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+  .hidden-chip-inner {
+    padding-block: var(--vu-space-1);
+    padding-inline: var(--vu-space-2-5) var(--vu-space-1);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     gap: var(--vu-space-2);
-      font-size: var(--menu-overlay-row-font-size, var(--cbx-font-size));
+    font-size: var(--menu-overlay-row-font-size, var(--cbx-font-size));
     ${menuPanelItemCorners}
-    }
+  }
 
   @media (prefers-reduced-motion: reduce) {
-    .container,
-    .dropdown-item,
-    .hidden-chips-dropdown,
-    .clear-button,
-    .dropdown-button,
-    .loading-indicator {
-      animation: none !important;
-      transition-duration: var(--vu-duration-instant) !important;
+    .dropdown-button {
+      transition-duration: var(--vu-duration-instant);
     }
   }
 
   @media (prefers-contrast: more) {
     .container {
-      box-shadow: inset 0 0 0 var(--vu-border-width-emphasis) currentColor;
-    }
-    .container:focus-within:has(:focus-visible) {
-      --vu-focus-ring: 0 0 0 2px var(--vu-color-background), 0 0 0 5px var(--vu-color-focus);
+      --field-shell-border-width: var(--vu-border-width-emphasis);
     }
   }
 
-  @media (prefers-reduced-transparency: reduce) {
-    :host([disabled]) {
-      opacity: 1;
-      filter: grayscale(1);
-    }
-  }
+  ${forcedColorsIcon(".option-check")}
 
   @media (forced-colors: active) {
-    .container {
-      forced-color-adjust: none;
-      border-color: CanvasText;
-    }
-    .dropdown,
-    .hidden-chips-dropdown {
-      forced-color-adjust: none;
-      background: Canvas;
-      border: var(--vu-border-width) solid CanvasText;
-      box-shadow: none;
-    }
-    .dropdown-item.active {
-      background: Highlight;
-      color: HighlightText;
+    .dropdown-item.active:not([aria-selected="true"]) {
+      outline: var(--vu-border-width) solid CanvasText;
+      outline-offset: calc(-1 * var(--vu-border-width));
     }
   }
 `;

@@ -1,6 +1,6 @@
 {
   "name": "@velkin/ui",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Enterprise-grade Lit web components for modern apps",
   "type": "module",
   "main": "dist/index.js",
@@ -19,6 +19,8 @@
     "plugins/rollup-plugin.d.ts",
     "plugins/ssr",
     "README.md",
+    "CHANGELOG.md",
+    "MIGRATION.md",
     "LICENSE"
   ],
   "exports": {
@@ -28,11 +30,20 @@
       "module": "./dist/index.js"
     },
     "./auto-import": "./auto-import.js",
+    "./package.json": "./package.json",
     "./custom-elements.json": "./dist/custom-elements.json",
+    "./*.types.js": {
+      "types": "./dist/*.types.d.ts"
+    },
     "./all": {
       "import": "./dist/index.js",
       "types": "./dist/index.d.ts",
       "module": "./dist/index.js"
+    },
+    "./ssr": {
+      "types": "./plugins/ssr/register.d.ts",
+      "import": "./plugins/ssr/register.js",
+      "default": "./plugins/ssr/register.js"
     },
     "./ssr/hydrate": {
       "types": "./plugins/ssr/hydrate.d.ts",
@@ -43,6 +54,16 @@
       "types": "./plugins/ssr/localize.d.ts",
       "import": "./plugins/ssr/localize.js",
       "default": "./plugins/ssr/localize.js"
+    },
+    "./webpack": {
+      "types": "./plugins/webpack-plugin.d.ts",
+      "import": "./plugins/webpack-plugin.js",
+      "default": "./plugins/webpack-plugin.js"
+    },
+    "./rollup": {
+      "types": "./plugins/rollup-plugin.d.ts",
+      "import": "./plugins/rollup-plugin.js",
+      "default": "./plugins/rollup-plugin.js"
     },
     "./vite": {
       "types": "./plugins/vite-plugin.d.ts",
@@ -59,6 +80,16 @@
       "types": "./dist/accordion-item/index.d.ts",
       "module": "./dist/accordion-item/index.js"
     },
+    "./action-bar": {
+      "import": "./dist/action-bar/index.js",
+      "types": "./dist/action-bar/index.d.ts",
+      "module": "./dist/action-bar/index.js"
+    },
+    "./activity-bar": {
+      "import": "./dist/activity-bar/index.js",
+      "types": "./dist/activity-bar/index.d.ts",
+      "module": "./dist/activity-bar/index.js"
+    },
     "./adaptive-bar": {
       "import": "./dist/adaptive-bar/index.js",
       "types": "./dist/adaptive-bar/index.d.ts",
@@ -69,15 +100,50 @@
       "types": "./dist/adaptive-item/index.d.ts",
       "module": "./dist/adaptive-item/index.js"
     },
+    "./agent-progress": {
+      "import": "./dist/agent-progress/index.js",
+      "types": "./dist/agent-progress/index.d.ts",
+      "module": "./dist/agent-progress/index.js"
+    },
+    "./agent-progress-task": {
+      "import": "./dist/agent-progress-task/index.js",
+      "types": "./dist/agent-progress-task/index.d.ts",
+      "module": "./dist/agent-progress-task/index.js"
+    },
+    "./agent-sessions": {
+      "import": "./dist/agent-sessions/index.js",
+      "types": "./dist/agent-sessions/index.d.ts",
+      "module": "./dist/agent-sessions/index.js"
+    },
+    "./ai-chat": {
+      "import": "./dist/ai-chat/index.js",
+      "types": "./dist/ai-chat/index.d.ts",
+      "module": "./dist/ai-chat/index.js"
+    },
     "./alert": {
       "import": "./dist/alert/index.js",
       "types": "./dist/alert/index.d.ts",
       "module": "./dist/alert/index.js"
     },
+    "./app-layout": {
+      "import": "./dist/app-layout/index.js",
+      "types": "./dist/app-layout/index.d.ts",
+      "module": "./dist/app-layout/index.js"
+    },
     "./appbar": {
       "import": "./dist/appbar/index.js",
       "types": "./dist/appbar/index.d.ts",
       "module": "./dist/appbar/index.js"
+    },
+    "./artifact-panel": {
+      "import": "./dist/artifact-panel/index.js",
+      "types": "./dist/artifact-panel/index.d.ts",
+      "module": "./dist/artifact-panel/index.js"
+    },
+    "./audio-player": {
+      "import": "./dist/audio-player/index.js",
+      "types": "./dist/audio-player/index.d.ts",
+      "module": "./dist/audio-player/index.js"
     },
     "./avatar": {
       "import": "./dist/avatar/index.js",
@@ -129,6 +195,111 @@
       "types": "./dist/carousel-item/index.d.ts",
       "module": "./dist/carousel-item/index.js"
     },
+    "./chat": {
+      "import": "./dist/chat/index.js",
+      "types": "./dist/chat/index.d.ts",
+      "module": "./dist/chat/index.js"
+    },
+    "./chat-attachment": {
+      "import": "./dist/chat-attachment/index.js",
+      "types": "./dist/chat-attachment/index.d.ts",
+      "module": "./dist/chat-attachment/index.js"
+    },
+    "./chat-branch": {
+      "import": "./dist/chat-branch/index.js",
+      "types": "./dist/chat-branch/index.d.ts",
+      "module": "./dist/chat-branch/index.js"
+    },
+    "./chat-composer": {
+      "import": "./dist/chat-composer/index.js",
+      "types": "./dist/chat-composer/index.d.ts",
+      "module": "./dist/chat-composer/index.js"
+    },
+    "./chat-conversations": {
+      "import": "./dist/chat-conversations/index.js",
+      "types": "./dist/chat-conversations/index.d.ts",
+      "module": "./dist/chat-conversations/index.js"
+    },
+    "./chat-history": {
+      "import": "./dist/chat-history/index.js",
+      "types": "./dist/chat-history/index.d.ts",
+      "module": "./dist/chat-history/index.js"
+    },
+    "./chat-markdown": {
+      "import": "./dist/chat-markdown/index.js",
+      "types": "./dist/chat-markdown/index.d.ts",
+      "module": "./dist/chat-markdown/index.js"
+    },
+    "./chat-message": {
+      "import": "./dist/chat-message/index.js",
+      "types": "./dist/chat-message/index.d.ts",
+      "module": "./dist/chat-message/index.js"
+    },
+    "./chat-message-actions": {
+      "import": "./dist/chat-message-actions/index.js",
+      "types": "./dist/chat-message-actions/index.d.ts",
+      "module": "./dist/chat-message-actions/index.js"
+    },
+    "./chat-prompts": {
+      "import": "./dist/chat-prompts/index.js",
+      "types": "./dist/chat-prompts/index.d.ts",
+      "module": "./dist/chat-prompts/index.js"
+    },
+    "./chat-question": {
+      "import": "./dist/chat-question/index.js",
+      "types": "./dist/chat-question/index.d.ts",
+      "module": "./dist/chat-question/index.js"
+    },
+    "./chat-reaction": {
+      "import": "./dist/chat-reaction/index.js",
+      "types": "./dist/chat-reaction/index.d.ts",
+      "module": "./dist/chat-reaction/index.js"
+    },
+    "./chat-reactions": {
+      "import": "./dist/chat-reactions/index.js",
+      "types": "./dist/chat-reactions/index.d.ts",
+      "module": "./dist/chat-reactions/index.js"
+    },
+    "./chat-reasoning": {
+      "import": "./dist/chat-reasoning/index.js",
+      "types": "./dist/chat-reasoning/index.d.ts",
+      "module": "./dist/chat-reasoning/index.js"
+    },
+    "./chat-sources": {
+      "import": "./dist/chat-sources/index.js",
+      "types": "./dist/chat-sources/index.d.ts",
+      "module": "./dist/chat-sources/index.js"
+    },
+    "./chat-suggestions": {
+      "import": "./dist/chat-suggestions/index.js",
+      "types": "./dist/chat-suggestions/index.d.ts",
+      "module": "./dist/chat-suggestions/index.js"
+    },
+    "./chat-thought-chain": {
+      "import": "./dist/chat-thought-chain/index.js",
+      "types": "./dist/chat-thought-chain/index.d.ts",
+      "module": "./dist/chat-thought-chain/index.js"
+    },
+    "./chat-thought-step": {
+      "import": "./dist/chat-thought-step/index.js",
+      "types": "./dist/chat-thought-step/index.d.ts",
+      "module": "./dist/chat-thought-step/index.js"
+    },
+    "./chat-tool": {
+      "import": "./dist/chat-tool/index.js",
+      "types": "./dist/chat-tool/index.d.ts",
+      "module": "./dist/chat-tool/index.js"
+    },
+    "./chat-typing": {
+      "import": "./dist/chat-typing/index.js",
+      "types": "./dist/chat-typing/index.d.ts",
+      "module": "./dist/chat-typing/index.js"
+    },
+    "./chat-welcome": {
+      "import": "./dist/chat-welcome/index.js",
+      "types": "./dist/chat-welcome/index.d.ts",
+      "module": "./dist/chat-welcome/index.js"
+    },
     "./checkbox": {
       "import": "./dist/checkbox/index.js",
       "types": "./dist/checkbox/index.d.ts",
@@ -139,15 +310,50 @@
       "types": "./dist/checkbox-group/index.d.ts",
       "module": "./dist/checkbox-group/index.js"
     },
+    "./checkpoint": {
+      "import": "./dist/checkpoint/index.js",
+      "types": "./dist/checkpoint/index.d.ts",
+      "module": "./dist/checkpoint/index.js"
+    },
     "./chip": {
       "import": "./dist/chip/index.js",
       "types": "./dist/chip/index.d.ts",
       "module": "./dist/chip/index.js"
     },
+    "./chip-group": {
+      "import": "./dist/chip-group/index.js",
+      "types": "./dist/chip-group/index.d.ts",
+      "module": "./dist/chip-group/index.js"
+    },
+    "./citation": {
+      "import": "./dist/citation/index.js",
+      "types": "./dist/citation/index.d.ts",
+      "module": "./dist/citation/index.js"
+    },
+    "./code-block": {
+      "import": "./dist/code-block/index.js",
+      "types": "./dist/code-block/index.d.ts",
+      "module": "./dist/code-block/index.js"
+    },
+    "./code-diff": {
+      "import": "./dist/code-diff/index.js",
+      "types": "./dist/code-diff/index.d.ts",
+      "module": "./dist/code-diff/index.js"
+    },
+    "./code-editor": {
+      "import": "./dist/code-editor/index.js",
+      "types": "./dist/code-editor/index.d.ts",
+      "module": "./dist/code-editor/index.js"
+    },
     "./color-area": {
       "import": "./dist/color-area/index.js",
       "types": "./dist/color-area/index.d.ts",
       "module": "./dist/color-area/index.js"
+    },
+    "./color-field": {
+      "import": "./dist/color-field/index.js",
+      "types": "./dist/color-field/index.d.ts",
+      "module": "./dist/color-field/index.js"
     },
     "./color-picker": {
       "import": "./dist/color-picker/index.js",
@@ -174,10 +380,30 @@
       "types": "./dist/combobox/index.d.ts",
       "module": "./dist/combobox/index.js"
     },
+    "./command-palette": {
+      "import": "./dist/command-palette/index.js",
+      "types": "./dist/command-palette/index.d.ts",
+      "module": "./dist/command-palette/index.js"
+    },
+    "./composer-menu": {
+      "import": "./dist/composer-menu/index.js",
+      "types": "./dist/composer-menu/index.d.ts",
+      "module": "./dist/composer-menu/index.js"
+    },
     "./config-provider": {
       "import": "./dist/config-provider/index.js",
       "types": "./dist/config-provider/index.d.ts",
       "module": "./dist/config-provider/index.js"
+    },
+    "./context-chip": {
+      "import": "./dist/context-chip/index.js",
+      "types": "./dist/context-chip/index.d.ts",
+      "module": "./dist/context-chip/index.js"
+    },
+    "./context-meter": {
+      "import": "./dist/context-meter/index.js",
+      "types": "./dist/context-meter/index.d.ts",
+      "module": "./dist/context-meter/index.js"
     },
     "./counter": {
       "import": "./dist/counter/index.js",
@@ -194,6 +420,11 @@
       "types": "./dist/divider/index.d.ts",
       "module": "./dist/divider/index.js"
     },
+    "./document-tabs": {
+      "import": "./dist/document-tabs/index.js",
+      "types": "./dist/document-tabs/index.d.ts",
+      "module": "./dist/document-tabs/index.js"
+    },
     "./drawer": {
       "import": "./dist/drawer/index.js",
       "types": "./dist/drawer/index.d.ts",
@@ -209,10 +440,35 @@
       "types": "./dist/dropdown-item/index.d.ts",
       "module": "./dist/dropdown-item/index.js"
     },
+    "./emoji-picker": {
+      "import": "./dist/emoji-picker/index.js",
+      "types": "./dist/emoji-picker/index.d.ts",
+      "module": "./dist/emoji-picker/index.js"
+    },
+    "./empty-state": {
+      "import": "./dist/empty-state/index.js",
+      "types": "./dist/empty-state/index.d.ts",
+      "module": "./dist/empty-state/index.js"
+    },
+    "./fieldset": {
+      "import": "./dist/fieldset/index.js",
+      "types": "./dist/fieldset/index.d.ts",
+      "module": "./dist/fieldset/index.js"
+    },
+    "./file-changes": {
+      "import": "./dist/file-changes/index.js",
+      "types": "./dist/file-changes/index.d.ts",
+      "module": "./dist/file-changes/index.js"
+    },
     "./form": {
       "import": "./dist/form/index.js",
       "types": "./dist/form/index.d.ts",
       "module": "./dist/form/index.js"
+    },
+    "./hover-card": {
+      "import": "./dist/hover-card/index.js",
+      "types": "./dist/hover-card/index.d.ts",
+      "module": "./dist/hover-card/index.js"
     },
     "./icon": {
       "import": "./dist/icon/index.js",
@@ -224,10 +480,30 @@
       "types": "./dist/image/index.d.ts",
       "module": "./dist/image/index.js"
     },
+    "./image-markup": {
+      "import": "./dist/image-markup/index.js",
+      "types": "./dist/image-markup/index.d.ts",
+      "module": "./dist/image-markup/index.js"
+    },
     "./input": {
       "import": "./dist/input/index.js",
       "types": "./dist/input/index.d.ts",
       "module": "./dist/input/index.js"
+    },
+    "./integration-list": {
+      "import": "./dist/integration-list/index.js",
+      "types": "./dist/integration-list/index.d.ts",
+      "module": "./dist/integration-list/index.js"
+    },
+    "./kbd": {
+      "import": "./dist/kbd/index.js",
+      "types": "./dist/kbd/index.d.ts",
+      "module": "./dist/kbd/index.js"
+    },
+    "./link": {
+      "import": "./dist/link/index.js",
+      "types": "./dist/link/index.d.ts",
+      "module": "./dist/link/index.js"
     },
     "./list": {
       "import": "./dist/list/index.js",
@@ -238,6 +514,31 @@
       "import": "./dist/list-item/index.js",
       "types": "./dist/list-item/index.d.ts",
       "module": "./dist/list-item/index.js"
+    },
+    "./message-queue": {
+      "import": "./dist/message-queue/index.js",
+      "types": "./dist/message-queue/index.d.ts",
+      "module": "./dist/message-queue/index.js"
+    },
+    "./meter": {
+      "import": "./dist/meter/index.js",
+      "types": "./dist/meter/index.d.ts",
+      "module": "./dist/meter/index.js"
+    },
+    "./mic-selector": {
+      "import": "./dist/mic-selector/index.js",
+      "types": "./dist/mic-selector/index.d.ts",
+      "module": "./dist/mic-selector/index.js"
+    },
+    "./mode-picker": {
+      "import": "./dist/mode-picker/index.js",
+      "types": "./dist/mode-picker/index.d.ts",
+      "module": "./dist/mode-picker/index.js"
+    },
+    "./model-selector": {
+      "import": "./dist/model-selector/index.js",
+      "types": "./dist/model-selector/index.d.ts",
+      "module": "./dist/model-selector/index.js"
     },
     "./nav-panel": {
       "import": "./dist/nav-panel/index.js",
@@ -254,6 +555,16 @@
       "types": "./dist/notification/index.d.ts",
       "module": "./dist/notification/index.js"
     },
+    "./number-pad": {
+      "import": "./dist/number-pad/index.js",
+      "types": "./dist/number-pad/index.d.ts",
+      "module": "./dist/number-pad/index.js"
+    },
+    "./number-value": {
+      "import": "./dist/number-value/index.js",
+      "types": "./dist/number-value/index.d.ts",
+      "module": "./dist/number-value/index.js"
+    },
     "./otp": {
       "import": "./dist/otp/index.js",
       "types": "./dist/otp/index.d.ts",
@@ -269,15 +580,40 @@
       "types": "./dist/pagination/index.d.ts",
       "module": "./dist/pagination/index.js"
     },
+    "./phone-input": {
+      "import": "./dist/phone-input/index.js",
+      "types": "./dist/phone-input/index.d.ts",
+      "module": "./dist/phone-input/index.js"
+    },
+    "./plan-review": {
+      "import": "./dist/plan-review/index.js",
+      "types": "./dist/plan-review/index.d.ts",
+      "module": "./dist/plan-review/index.js"
+    },
     "./popover": {
       "import": "./dist/popover/index.js",
       "types": "./dist/popover/index.d.ts",
       "module": "./dist/popover/index.js"
     },
+    "./preview-panel": {
+      "import": "./dist/preview-panel/index.js",
+      "types": "./dist/preview-panel/index.d.ts",
+      "module": "./dist/preview-panel/index.js"
+    },
+    "./problems-list": {
+      "import": "./dist/problems-list/index.js",
+      "types": "./dist/problems-list/index.d.ts",
+      "module": "./dist/problems-list/index.js"
+    },
     "./progress": {
       "import": "./dist/progress/index.js",
       "types": "./dist/progress/index.d.ts",
       "module": "./dist/progress/index.js"
+    },
+    "./prompt-navigator": {
+      "import": "./dist/prompt-navigator/index.js",
+      "types": "./dist/prompt-navigator/index.d.ts",
+      "module": "./dist/prompt-navigator/index.js"
     },
     "./radio": {
       "import": "./dist/radio/index.js",
@@ -294,10 +630,35 @@
       "types": "./dist/range/index.d.ts",
       "module": "./dist/range/index.js"
     },
+    "./rating": {
+      "import": "./dist/rating/index.js",
+      "types": "./dist/rating/index.d.ts",
+      "module": "./dist/rating/index.js"
+    },
+    "./region-select": {
+      "import": "./dist/region-select/index.js",
+      "types": "./dist/region-select/index.d.ts",
+      "module": "./dist/region-select/index.js"
+    },
+    "./scroll-shadow": {
+      "import": "./dist/scroll-shadow/index.js",
+      "types": "./dist/scroll-shadow/index.d.ts",
+      "module": "./dist/scroll-shadow/index.js"
+    },
+    "./search-panel": {
+      "import": "./dist/search-panel/index.js",
+      "types": "./dist/search-panel/index.d.ts",
+      "module": "./dist/search-panel/index.js"
+    },
     "./serial": {
       "import": "./dist/serial/index.js",
       "types": "./dist/serial/index.d.ts",
       "module": "./dist/serial/index.js"
+    },
+    "./session-status": {
+      "import": "./dist/session-status/index.js",
+      "types": "./dist/session-status/index.d.ts",
+      "module": "./dist/session-status/index.js"
     },
     "./skeleton": {
       "import": "./dist/skeleton/index.js",
@@ -314,6 +675,11 @@
       "types": "./dist/slider/index.d.ts",
       "module": "./dist/slider/index.js"
     },
+    "./source-control": {
+      "import": "./dist/source-control/index.js",
+      "types": "./dist/source-control/index.d.ts",
+      "module": "./dist/source-control/index.js"
+    },
     "./speeddial": {
       "import": "./dist/speeddial/index.js",
       "types": "./dist/speeddial/index.d.ts",
@@ -323,6 +689,26 @@
       "import": "./dist/spinner/index.js",
       "types": "./dist/spinner/index.d.ts",
       "module": "./dist/spinner/index.js"
+    },
+    "./split-pane": {
+      "import": "./dist/split-pane/index.js",
+      "types": "./dist/split-pane/index.d.ts",
+      "module": "./dist/split-pane/index.js"
+    },
+    "./stat": {
+      "import": "./dist/stat/index.js",
+      "types": "./dist/stat/index.d.ts",
+      "module": "./dist/stat/index.js"
+    },
+    "./status-bar": {
+      "import": "./dist/status-bar/index.js",
+      "types": "./dist/status-bar/index.d.ts",
+      "module": "./dist/status-bar/index.js"
+    },
+    "./status-item": {
+      "import": "./dist/status-item/index.js",
+      "types": "./dist/status-item/index.d.ts",
+      "module": "./dist/status-item/index.js"
     },
     "./step-item": {
       "import": "./dist/step-item/index.js",
@@ -349,6 +735,26 @@
       "types": "./dist/tab-item/index.d.ts",
       "module": "./dist/tab-item/index.js"
     },
+    "./table": {
+      "import": "./dist/table/index.js",
+      "types": "./dist/table/index.d.ts",
+      "module": "./dist/table/index.js"
+    },
+    "./terminal-output": {
+      "import": "./dist/terminal-output/index.js",
+      "types": "./dist/terminal-output/index.d.ts",
+      "module": "./dist/terminal-output/index.js"
+    },
+    "./terminal-panel": {
+      "import": "./dist/terminal-panel/index.js",
+      "types": "./dist/terminal-panel/index.d.ts",
+      "module": "./dist/terminal-panel/index.js"
+    },
+    "./text-shimmer": {
+      "import": "./dist/text-shimmer/index.js",
+      "types": "./dist/text-shimmer/index.d.ts",
+      "module": "./dist/text-shimmer/index.js"
+    },
     "./theme-provider": {
       "import": "./dist/theme-provider/index.js",
       "types": "./dist/theme-provider/index.d.ts",
@@ -359,66 +765,101 @@
       "types": "./dist/theme-switcher/index.d.ts",
       "module": "./dist/theme-switcher/index.js"
     },
+    "./timeline": {
+      "import": "./dist/timeline/index.js",
+      "types": "./dist/timeline/index.d.ts",
+      "module": "./dist/timeline/index.js"
+    },
+    "./timeline-item": {
+      "import": "./dist/timeline-item/index.js",
+      "types": "./dist/timeline-item/index.d.ts",
+      "module": "./dist/timeline-item/index.js"
+    },
+    "./toc": {
+      "import": "./dist/toc/index.js",
+      "types": "./dist/toc/index.d.ts",
+      "module": "./dist/toc/index.js"
+    },
+    "./toolbar": {
+      "import": "./dist/toolbar/index.js",
+      "types": "./dist/toolbar/index.d.ts",
+      "module": "./dist/toolbar/index.js"
+    },
     "./tooltip": {
       "import": "./dist/tooltip/index.js",
       "types": "./dist/tooltip/index.d.ts",
       "module": "./dist/tooltip/index.js"
+    },
+    "./turn-error": {
+      "import": "./dist/turn-error/index.js",
+      "types": "./dist/turn-error/index.d.ts",
+      "module": "./dist/turn-error/index.js"
+    },
+    "./usage-chart": {
+      "import": "./dist/usage-chart/index.js",
+      "types": "./dist/usage-chart/index.d.ts",
+      "module": "./dist/usage-chart/index.js"
     },
     "./video": {
       "import": "./dist/video/index.js",
       "types": "./dist/video/index.d.ts",
       "module": "./dist/video/index.js"
     },
+    "./voice-input": {
+      "import": "./dist/voice-input/index.js",
+      "types": "./dist/voice-input/index.d.ts",
+      "module": "./dist/voice-input/index.js"
+    },
+    "./voice-visualizer": {
+      "import": "./dist/voice-visualizer/index.js",
+      "types": "./dist/voice-visualizer/index.d.ts",
+      "module": "./dist/voice-visualizer/index.js"
+    },
+    "./waveform": {
+      "import": "./dist/waveform/index.js",
+      "types": "./dist/waveform/index.d.ts",
+      "module": "./dist/waveform/index.js"
+    },
+    "./wheel-picker": {
+      "import": "./dist/wheel-picker/index.js",
+      "types": "./dist/wheel-picker/index.d.ts",
+      "module": "./dist/wheel-picker/index.js"
+    },
     "./internals/*": {
       "import": "./dist/internals/*",
       "types": "./dist/internals/*",
       "module": "./dist/internals/*"
-    },
-    "./internals/*/*": {
-      "import": "./dist/internals/*/*",
-      "types": "./dist/internals/*/*",
-      "module": "./dist/internals/*/*"
-    },
-    "./internals/*/*/*": {
-      "import": "./dist/internals/*/*/*",
-      "types": "./dist/internals/*/*/*",
-      "module": "./dist/internals/*/*/*"
     },
     "./theme-provider/default.css": "./dist/theme-provider/default.css",
     "./*": {
       "import": "./dist/*/index.js",
       "types": "./dist/*/index.d.ts",
       "module": "./dist/*/index.js"
-    },
-    "./*/*": {
-      "import": "./dist/*/*",
-      "types": "./dist/*/*.d.ts",
-      "module": "./dist/*/*"
-    },
-    "./*/*/*": {
-      "import": "./dist/*/*/*",
-      "types": "./dist/*/*/*.d.ts",
-      "module": "./dist/*/*/*"
-    },
-    "./*/*/*/*": {
-      "import": "./dist/*/*/*/*",
-      "types": "./dist/*/*/*/*.d.ts",
-      "module": "./dist/*/*/*/*"
     }
   },
   "scripts": {
     "clean": "rimraf dist",
     "cem": "node scripts/run-cem.mjs",
-    "build": "npm run clean && rollup -c rollup.config.js && node scripts/generate-component-indexes.cjs && node scripts/generate-theme-css.mjs && npm run build:plugins",
+    "build": "npm run clean && rollup -c rollup.config.js && node scripts/generate-component-indexes.cjs && node scripts/generate-theme-css.mjs && npm run build:cem && npm run build:plugins",
     "build:cem": "node scripts/run-cem.mjs",
     "build:plugins": "tsup --config tsup.plugins.config.ts"
+  },
+  "dependencies": {
+    "@lit-labs/ssr-dom-shim": "^1.6.0",
+    "@webcomponents/template-shadowroot": "^0.2.1"
   },
   "peerDependencies": {
     "@lit-labs/motion": "^1.0.7",
     "@lit-labs/virtualizer": "^2.1.0",
     "@lit/context": "^1.1.2",
     "@lit/localize": "^0.12.2",
-    "lit": "^3.2.1"
+    "lit": "^3.2.1",
+    "unplugin-vue-components": ">=32.0.0"
+  },
+  "peerDependenciesMeta": {
+    "unplugin-vue-components": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@custom-elements-manifest/analyzer": "^0.11.0",

@@ -26,22 +26,15 @@ function vueConfigPlugin(treeShake = true): Plugin {
       if (!treeShake) return {};
       return {
         optimizeDeps: { exclude: ["@velkin/ui", "@velkin/vue"] },
-        build: {
-          rollupOptions: {
-            treeshake: {
-              moduleSideEffects(id: string | boolean) {
-                if (typeof id !== "string") return false;
-                const n = id.replace(/\\/g, "/");
-                return (
-                  n.includes("@velkin/ui") ||
-                  n.includes("@velkin/vue") ||
-                  VELKIN_UI_PACKAGE_RE.test(n)
-                );
-              },
-            },
-          },
-        },
       };
+    },
+    /* Only marks our own modules: the app keeps its own tree-shaking settings. */
+    transform(_, id) {
+      if (!treeShake) return null;
+      const n = id.replace(/\\/g, "/");
+      const own =
+        n.includes("@velkin/ui") || n.includes("@velkin/vue") || VELKIN_UI_PACKAGE_RE.test(n);
+      return own ? { moduleSideEffects: true } : null;
     },
   };
 }

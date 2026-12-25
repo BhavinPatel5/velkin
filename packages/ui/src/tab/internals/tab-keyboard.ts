@@ -4,6 +4,7 @@ import {
   findLastEnabledTabIndex,
   findNextEnabledTabIndex,
   tabSelectedIndex,
+  tabStopIndex,
 } from "./tab-items.js";
 import type { VuTabNormalizedItem, VuTabOrientation } from "../tab.types.js";
 
@@ -16,6 +17,8 @@ export type TabKeyboardHost = {
   readonly renderRoot: HTMLElement | DocumentFragment;
   readonly shadowRoot: ShadowRoot | null;
   updateComplete: Promise<boolean>;
+  /** Value a key press asked a controlled parent for; focus follows if the parent accepts it. */
+  pendingFocusValue: string | null;
   setSelectedIndex(index: number, source: HTMLElement | null): void;
   segmentAt(index: number): HTMLElement | null;
 };
@@ -46,6 +49,39 @@ export function tabArrowKeys(
   };
 }
 
+/** Focuses a prop-mode button or the button inside a slotted `<vu-tab-item>`. */
+function focusTabSegment(target: HTMLElement | null): void {
+  if (!target) return;
+  if ("focusSegment" in target && typeof target.focusSegment === "function") {
+    (target as HTMLElement & { focusSegment(): void }).focusSegment();
+    return;
+  }
+  if (target instanceof HTMLButtonElement) {
+    target.focus();
+    return;
+  }
+  target.querySelector<HTMLButtonElement>(".btn")?.focus();
+}
+
+/** True when focus is on the host's own segments or its slotted items. */
+function tabHasFocus(host: HTMLElement): boolean {
+  const root = host.getRootNode() as Document | ShadowRoot;
+  return host.contains(root.activeElement);
+}
+
+/**
+ * Runs after a new controlled `value` rendered. Frameworks such as React commit it in a
+ * later task than the key press, so the focus move waits for it here. Any other value
+ * drops the request, and focus the user has moved elsewhere is never taken back.
+ */
+export function settleTabPendingFocus(host: TabKeyboardHost & HTMLElement): void {
+  const pending = host.pendingFocusValue;
+  if (pending === null) return;
+  host.pendingFocusValue = null;
+  if (host.selectedValue !== pending || !tabHasFocus(host)) return;
+  focusTabSegment(host.segmentAt(tabSelectedIndex(host.items, pending)));
+}
+
 /** Radiogroup arrow / Home / End handling per APG segmented control patterns. */
 export function onTabKeydown(host: TabKeyboardHost & HTMLElement, event: KeyboardEvent): void {
   if (host.disabled) return;
@@ -53,7 +89,9 @@ export function onTabKeydown(host: TabKeyboardHost & HTMLElement, event: Keyboar
   const count = items.length;
   if (!count) return;
 
-  const current = tabSelectedIndex(items, host.selectedValue);
+  /* A disabled selection cannot hold focus, so keys start from the segment that does. */
+  const selectedIndex = tabSelectedIndex(items, host.selectedValue);
+  const current = tabStopIndex(items, selectedIndex);
   let next = current;
   const { forward, backward } = tabArrowKeys(host, host.orientation);
 
@@ -79,26 +117,19 @@ export function onTabKeydown(host: TabKeyboardHost & HTMLElement, event: Keyboar
   }
 
   event.preventDefault();
-  if (next !== current) {
-    const root = host.shadowRoot ?? host.renderRoot;
-    const buttons =
-      root && typeof root.querySelectorAll === "function"
-        ? root.querySelectorAll<HTMLButtonElement>(".btn")
-        : [];
-    host.setSelectedIndex(next, buttons[next] ?? null);
+  host.pendingFocusValue = null;
+  if (next !== selectedIndex) {
+    /* segmentAt resolves slotted <vu-tab-item>s too, so slot mode still emits vu-change. */
+    host.setSelectedIndex(next, host.segmentAt(next));
+    /* Not selected yet: a controlled parent may still accept, now or in a later task. */
+    if (host.selectedValue !== items[next].value) host.pendingFocusValue = items[next].value;
   }
 
-  void host.updateComplete.then(() => {
-    const target = host.segmentAt(next);
-    if (!target) return;
-    if ("focusSegment" in target && typeof target.focusSegment === "function") {
-      (target as { focusSegment(): void }).focusSegment();
-      return;
-    }
-    if (target instanceof HTMLButtonElement) {
-      target.focus();
-      return;
-    }
-    target.querySelector<HTMLButtonElement>(".btn")?.focus();
+  /* Focus the segment that is actually selected after this update. A parent that sets
+     `value` later is handled by `settleTabPendingFocus`. */
+  void host.updateComplete.then(async () => {
+    await host.updateComplete;
+    const selected = tabSelectedIndex(host.items, host.selectedValue);
+    focusTabSegment(host.segmentAt(selected >= 0 ? selected : next));
   });
 }

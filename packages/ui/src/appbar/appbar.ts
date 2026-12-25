@@ -3,21 +3,14 @@ import { customElement, property, state } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
 import { isClient, isServer, canUseRaf } from "../internals/utils/env.js";
 import { getNearestScrollParent } from "../internals/utils/scroll-parent.js";
+import { StickyController } from "../internals/controllers/sticky-controller.js";
+import { getDeepActiveElement, isComposedWithin } from "../internals/utils/focus.js";
 import { appbarStyles } from "./appbar.style.js";
-import type {
-  VuAppbarPlacement,
-  VuAppbarSize,
-  VuAppbarTone,
-  VuAppbarVariant,
-} from "./appbar.types.js";
+import type { VuAppbarPlacement, VuAppbarSize } from "./appbar.types.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
+import { SlotPresenceController } from "../internals/controllers/slot-presence.js";
 
-export type {
-  VuAppbarPlacement,
-  VuAppbarSize,
-  VuAppbarTone,
-  VuAppbarVariant,
-} from "./appbar.types.js";
+export type { VuAppbarPlacement, VuAppbarSize } from "./appbar.types.js";
 
 /** Min scroll-delta (px) to react to — filters out trackpad jitter. */
 const SCROLL_DELTA_THRESHOLD = 8;
@@ -39,13 +32,11 @@ const SCROLL_HIDE_FLOOR = 80;
  * @slot - Center content; hidden when empty.
  * @slot end - Trailing content; hidden when empty.
  *
- * @property {VuAppbarVariant} variant - Surface paint recipe. Default: `"flat"`.
- * @property {VuAppbarTone} tone - Neutral surface weight. Default: `"normal"`.
  * @property {VuAppbarSize} size - Padding, gap, and bar height. Default: `"md"`.
  * @property {VuAppbarPlacement} placement - Pin to top or bottom when `sticky`. Default: `"top"`.
  * @property {boolean} sticky - Pins via `position: sticky`. Default: `false`.
- * @property {boolean} condense - Elevates the bar after scroll when `sticky`. Default: `false`.
- * @property {boolean} autohide - Hides on scroll-down, reveals on scroll-up (nearest scrollport or window). Default: `false`.
+ * @property {boolean} condense - When `sticky` and scrolled, shortens the bar one chrome step and adds the sticky shadow (same as vu-navbar / vu-menubar). Default: `false`.
+ * @property {boolean} autohide - Hides on scroll-down, reveals on scroll-up (nearest scrollport or window). Never hides while focus is inside, and reveals on `focusin`. Default: `false`.
  *
  * @csspart bar - Outer paint surface.
  * @csspart container - Inner layout row.
@@ -70,15 +61,9 @@ const SCROLL_HIDE_FLOOR = 80;
 @customElement("vu-appbar")
 @withComponentPresets
 export class VuAppbar extends LitElement {
+  /* Marks filled slots on the host so empty regions hide in every engine. */
+  private readonly slotPresence = new SlotPresenceController(this);
   static override styles = appbarStyles;
-
-  /** Surface paint recipe. */
-  @property({ type: String, reflect: true })
-  variant: VuAppbarVariant = "flat";
-
-  /** Neutral surface weight. */
-  @property({ type: String, reflect: true })
-  tone: VuAppbarTone = "normal";
 
   /** Padding, gap, and bar height. */
   @property({ type: String, reflect: true })
@@ -92,7 +77,7 @@ export class VuAppbar extends LitElement {
   @property({ type: Boolean, reflect: true })
   sticky = false;
 
-  /** Elevates the bar after scroll when `sticky` (nearest scrollport or viewport). */
+  /** When `sticky` and scrolled, shortens the bar one chrome step and adds the sticky shadow. */
   @property({ type: Boolean, reflect: true })
   condense = false;
 
@@ -100,16 +85,15 @@ export class VuAppbar extends LitElement {
   @property({ type: Boolean, reflect: true })
   autohide = false;
 
-  /** True once the IntersectionObserver reports the host has scrolled past its natural position. */
-  @state()
-  private _isStuck = false;
+  /** Stuck detection for `sticky condense` (pinned edge follows `placement`); mirrors host `[stuck]`. */
+  private readonly _sticky = new StickyController(this, {
+    enabled: () => this.sticky && this.condense,
+    edge: () => (this.placement === "bottom" ? "bottom" : "top"),
+  });
 
   /** True while autohide has slid the surface out of view; reset on scroll-up. */
   @state()
   private _isHidden = false;
-
-  /** Live observer for the 'is-stuck' detection; rebuilt when sticky/placement/condense flips. */
-  private _stickyObserver: IntersectionObserver | null = null;
 
   /** Nearest overflow scrollport, or null when the viewport / window is the scroll root. */
   private _scrollRoot: HTMLElement | null = null;
@@ -125,17 +109,18 @@ export class VuAppbar extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.addEventListener("focusin", this._onFocusIn);
     if (isServer) return;
     this._bindScrollListener();
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.removeEventListener("focusin", this._onFocusIn);
     if (isServer) return;
     this._unbindScrollListener();
     if (this._scrollFrame !== null) cancelAnimationFrame(this._scrollFrame);
     this._scrollFrame = null;
-    this._teardownStickyObserver();
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
@@ -144,16 +129,7 @@ export class VuAppbar extends LitElement {
     }
   }
 
-  override firstUpdated(changed: PropertyValues<this>): void {
-    super.firstUpdated(changed);
-    if (this.sticky && this.condense) this._setupStickyObserver();
-  }
-
   override updated(changed: PropertyValues<this>): void {
-    if (changed.has("sticky") || changed.has("condense") || changed.has("placement")) {
-      this._teardownStickyObserver();
-      if (this.sticky && this.condense) this._setupStickyObserver();
-    }
     if (changed.has("autohide") && isClient()) {
       this._bindScrollListener();
     }
@@ -182,36 +158,28 @@ export class VuAppbar extends LitElement {
     this._scrollTarget = null;
   }
 
-  /** Wires an IntersectionObserver that flips `_isStuck` when the host pins to its scrollport edge. */
-  private _setupStickyObserver(): void {
-    if (!isClient() || typeof IntersectionObserver === "undefined") return;
-    const root = getNearestScrollParent(this);
-    const rootMargin = this.placement === "bottom" ? "0px 0px -1px 0px" : "-1px 0px 0px 0px";
-    this._stickyObserver = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0];
-        if (!entry) return;
-        this._isStuck = entry.intersectionRatio < 1;
-      },
-      { threshold: [1], rootMargin, root },
-    );
-    this._stickyObserver.observe(this);
-  }
-
-  private _teardownStickyObserver(): void {
-    this._stickyObserver?.disconnect();
-    this._stickyObserver = null;
-    this._isStuck = false;
-  }
-
   private _onScroll = (): void => {
-    if (!this.autohide || !canUseRaf()) return;
-    if (this._scrollFrame !== null) return;
+    if (!this.autohide) return;
+    this._scheduleScrollFrame();
+  };
+
+  /** rAF-batched scroll work: autohide direction tracking. */
+  private _scheduleScrollFrame(): void {
+    if (!canUseRaf() || this._scrollFrame !== null) return;
     this._scrollFrame = requestAnimationFrame(() => {
       this._scrollFrame = null;
-      this._evaluateAutohide();
+      if (this.autohide) this._evaluateAutohide();
     });
+  }
+
+  /** WCAG 2.4.11: focus moving into a slid-out bar reveals it. */
+  private _onFocusIn = (): void => {
+    if (this._isHidden) this._isHidden = false;
   };
+
+  private _hasFocusWithin(): boolean {
+    return isComposedWithin(this, getDeepActiveElement(document));
+  }
 
   /** Direction-tracked autohide; ignores small jitter and floors at SCROLL_HIDE_FLOOR. */
   private _evaluateAutohide(): void {
@@ -219,7 +187,8 @@ export class VuAppbar extends LitElement {
     const dy = y - this._lastScrollY;
     if (Math.abs(dy) < SCROLL_DELTA_THRESHOLD) return;
     if (dy > 0 && y > SCROLL_HIDE_FLOOR) {
-      this._isHidden = true;
+      /* Never slide away a bar that holds focus. */
+      if (!this._hasFocusWithin()) this._isHidden = true;
     } else if (dy < 0) {
       this._isHidden = false;
     }
@@ -228,7 +197,7 @@ export class VuAppbar extends LitElement {
 
   override render() {
     const barClasses = classMap({
-      "is-stuck": this._isStuck,
+      "is-stuck": this._sticky.stuck,
       "is-hidden": this._effectivelyHidden,
     });
     return html`

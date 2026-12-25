@@ -1,4 +1,5 @@
 import { msg } from "../../internals/utils/localize.js";
+import type { HostLabel } from "../../internals/form/host-label.js";
 import type { VuColorAreaChannel } from "../color-area.types.js";
 import {
   capChannelLabel,
@@ -34,7 +35,7 @@ export function resolvedLabel(label: string): string {
 export function applyColorAreaA11y(
   host: HTMLElement,
   state: ColorAreaAxisState,
-  options: { label: string; disabled: boolean },
+  options: { label: string; externalLabel: string; hostLabel: HostLabel; disabled: boolean },
 ): void {
   if (!host.hasAttribute("role")) host.setAttribute("role", "application");
   if (!host.hasAttribute("aria-roledescription")) {
@@ -45,7 +46,10 @@ export function applyColorAreaA11y(
   }
   const { x, y } = effectiveColorAreaAxes(state);
   const valueText = `${capChannelLabel(axisLabel(state.colorSpace, x))} ${axisDisplayValue(state.colorSpace, x, readColorAreaIdle(state, x))}, ${capChannelLabel(axisLabel(state.colorSpace, y))} ${axisDisplayValue(state.colorSpace, y, readColorAreaIdle(state, y))}`;
-  host.setAttribute("aria-label", `${resolvedLabel(options.label)}: ${valueText}`);
+  const { hostLabel } = options;
+  const name =
+    options.label.trim() || hostLabel.authored(`: ${valueText}`) || options.externalLabel;
+  hostLabel.write(`${resolvedLabel(name)}: ${valueText}`);
   host.removeAttribute("aria-valuemin");
   host.removeAttribute("aria-valuemax");
   host.removeAttribute("aria-valuenow");

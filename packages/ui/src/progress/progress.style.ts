@@ -1,8 +1,42 @@
 import { css } from "lit";
 import { controlSizeMetricsTokens } from "../internals/styles/control-size-metrics.css.js";
+import { directionHost } from "../internals/styles/direction.css.js";
+import {
+  indeterminateBar,
+  loaderTokens,
+  progressRing,
+  spinnerArc,
+} from "../internals/styles/loader.css.js";
 
+/** Layer that slides inside a clipped track to `--progress-pct`; shared with `vu-meter`. */
+export const linearFill = css`
+  .linear-fill {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--progress-radius);
+    /* -100% → 0: the trailing edge (rounded) is the visible one; RTL slides the other way. */
+    translate: calc(var(--vu-dir) * (var(--progress-pct, 0%) - 100%)) 0;
+    transition: translate var(--vu-duration-normal) var(--vu-ease-out-cubic);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .linear-fill {
+      transition-duration: var(--vu-duration-instant);
+    }
+  }
+`;
+
+/*
+ * Linear: bar / buffer are full-width layers that slide with `translate` (never `inline-size`),
+ * driven by `--progress-pct` from the host. Indeterminate bar = the loader module's
+ * translate-only slide. Ring: an SVG arc whose `stroke-dashoffset` (an animatable property)
+ * eases between values; indeterminate ring = the shared spinner arc. Sizes and strokes come
+ * from the shared indicator scale (`--vu-indicator-size-*`, `max(2px, size / 8)`).
+ */
 export const progressStyles = css`
   ${controlSizeMetricsTokens}
+  ${directionHost}
+  ${loaderTokens}
 
   :host {
     display: inline-block;
@@ -11,7 +45,8 @@ export const progressStyles = css`
     font-family: var(--vu-font-sans);
     -webkit-tap-highlight-color: transparent;
 
-    --progress-track-size: var(--vu-space-3);
+    /* Bars are thin: 4 / 6 / 8px. */
+    --progress-track-size: var(--vu-space-1-5);
     --progress-radius: var(--vu-radius-full);
     --progress-track-bg: var(--vu-color-surface-tertiary);
     --progress-buffer-bg: color-mix(
@@ -21,13 +56,27 @@ export const progressStyles = css`
     );
     --progress-fill-bg: var(--vu-color-accent);
     --progress-indeterminate-width: 40%;
-    --progress-indeterminate-speed: 1s;
-    --progress-ring-size: var(--vu-csm-action-min-block-size);
-    --progress-ring-stroke: var(--vu-space-1-5);
+    --progress-indeterminate-speed: var(--vu-duration-pulse);
+    --progress-ring-size: var(--vu-csm-indicator-size);
+    --progress-ring-stroke: max(
+      var(--vu-border-width-emphasis),
+      calc(var(--progress-ring-size) / 8)
+    );
+
+    --loader-color: var(--progress-fill-bg);
+    --loader-track-color: var(--progress-track-bg);
+    --loader-pulse-period: var(--progress-indeterminate-speed);
   }
 
   :host([variant="ring"]) {
     inline-size: auto;
+  }
+
+  /* The ring (and its indeterminate spinner arc) follows the documented ring knobs. */
+  :host,
+  :host([size]) {
+    --loader-size: var(--progress-ring-size);
+    --loader-stroke: var(--progress-ring-stroke);
   }
 
   :host([variant="ring"][block]) {
@@ -36,37 +85,22 @@ export const progressStyles = css`
     inline-size: 100%;
   }
 
-  :host([variant="ring"][size="sm"]) {
-    --progress-ring-stroke: var(--vu-space-1);
-  }
-
-  :host([variant="ring"][size="lg"]) {
-    --progress-ring-stroke: var(--vu-space-2);
-  }
-
   :host([block]) {
     display: block;
     inline-size: 100%;
   }
 
   :host([size="sm"]) {
-    --progress-track-size: var(--vu-space-2);
+    --progress-track-size: var(--vu-space-1);
   }
 
   :host([size="lg"]) {
-    --progress-track-size: var(--vu-space-3-5);
+    --progress-track-size: var(--vu-space-2);
   }
 
-  :host([tone="subtle"]) {
-    --progress-track-bg: var(--vu-color-surface-secondary);
-  }
-
-  :host([tone="strong"]) {
-    --progress-track-bg: var(--vu-color-surface-tertiary);
-  }
-
+  /* Neutral fill: the default intent text colour (>= 4.5:1 on background, both modes). */
   :host([color="default"]) {
-    --progress-fill-bg: var(--vu-color-accent);
+    --progress-fill-bg: var(--vu-color-default-text);
   }
 
   :host([color="primary"]) {
@@ -93,32 +127,30 @@ export const progressStyles = css`
     background: var(--progress-track-bg);
     overflow: hidden;
     box-sizing: border-box;
-    /* Reserve outline stroke so default matches outline track metrics. */
+    /* Transparent hairline keeps the track metrics stable (and gives forced colours an edge). */
     border: var(--vu-border-width) solid transparent;
   }
 
-  :host([variant="outline"]) [part="container"] {
-    background: transparent;
-    border-color: var(--vu-color-border);
-    box-shadow: var(--vu-shadow-field, none);
+  /* ── Linear ─────────────────────────────────────────────────────────── */
+
+  ${linearFill}
+
+  [part="bar"].linear-fill {
+    background: var(--progress-fill-bg);
   }
 
-  :host([variant="underline"]) {
-    --progress-track-size: var(--vu-border-width-emphasis);
-    --progress-radius: 0;
+  [part="buffer"].linear-fill {
+    background: var(--progress-buffer-bg);
   }
 
-  :host([variant="underline"]) [part="container"] {
-    background: var(--vu-color-border);
-    border: 0;
-    border-radius: 0;
+  ${indeterminateBar('[part="indeterminate"].linear-sweep')}
+
+  [part="indeterminate"].linear-sweep {
+    scale: var(--progress-indeterminate-scale, 0.4) 1;
+    border-radius: var(--progress-radius);
   }
 
-  :host([variant="underline"]) [part="bar"],
-  :host([variant="underline"]) [part="buffer"],
-  :host([variant="underline"]) [part="indeterminate"] {
-    border-radius: 0;
-  }
+  /* ── Ring ───────────────────────────────────────────────────────────── */
 
   :host([variant="ring"]) [part="container"] {
     display: inline-flex;
@@ -132,147 +164,45 @@ export const progressStyles = css`
     border-radius: 0;
   }
 
-  :host([variant="ring"]) [part="ring"] {
-    position: relative;
+  [part="ring"] {
     display: block;
     inline-size: var(--progress-ring-size);
     block-size: var(--progress-ring-size);
+    /* Arcs start at 12 o'clock. */
+    rotate: -90deg;
+    overflow: visible;
   }
 
-  :host([variant="ring"]) [part="track"],
-  :host([variant="ring"]) [part="bar"],
-  :host([variant="ring"]) [part="buffer"],
-  :host([variant="ring"]) [part="indeterminate"] {
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    -webkit-mask: radial-gradient(
-      farthest-side,
-      transparent calc(100% - var(--progress-ring-stroke)),
-      #000 calc(100% - var(--progress-ring-stroke))
-    );
-    mask: radial-gradient(
-      farthest-side,
-      transparent calc(100% - var(--progress-ring-stroke)),
-      #000 calc(100% - var(--progress-ring-stroke))
-    );
+  [part="ring"] circle {
+    r: calc(50% - var(--loader-stroke) / 2);
+    cx: 50%;
+    cy: 50%;
   }
 
-  :host([variant="ring"]) [part="track"] {
-    background: var(--progress-track-bg);
+  ${progressRing('[part="track"]', '[part="bar"].ring-arc, [part="buffer"].ring-arc')}
+
+  [part="buffer"].ring-arc {
+    stroke: var(--progress-buffer-bg);
   }
 
-  :host([variant="ring"]) [part="bar"] {
-    z-index: 2;
-    background: conic-gradient(
-      var(--progress-fill-bg) var(--progress-ring-pct),
-      transparent 0
-    );
-    transform: rotate(-90deg);
-    transition: background var(--vu-duration-normal) var(--vu-ease-out-cubic);
+  /* pathLength=100: dasharray / offset are percentages of the circumference. */
+  .ring-arc {
+    stroke-dasharray: 100 100;
+    stroke-dashoffset: calc(100 - var(--progress-ring-value, 0));
+    transition: stroke-dashoffset var(--vu-duration-normal) var(--vu-ease-out-cubic);
   }
 
-  :host([variant="ring"]) [part="buffer"] {
-    z-index: 1;
-    background: conic-gradient(
-      var(--progress-buffer-bg) var(--progress-ring-pct),
-      transparent 0
-    );
-    transform: rotate(-90deg);
-    transition: background var(--vu-duration-normal) var(--vu-ease-out-cubic);
+  /* A zero-length round cap would still paint a dot. */
+  .ring-arc.is-empty {
+    stroke-opacity: 0;
   }
 
-  :host([variant="ring"]) [part="indeterminate"] {
-    z-index: 1;
-    background: conic-gradient(
-      var(--progress-fill-bg) var(--progress-indeterminate-width),
-      transparent 0
-    );
-    transform: rotate(-90deg);
-    transform-origin: 50% 50%;
-    animation: progress-ring-spin var(--progress-indeterminate-speed) linear infinite;
-  }
-
-  :host(:not([variant="ring"])) [part="bar"] {
-    position: relative;
-    z-index: 2;
-    block-size: 100%;
-    inline-size: 0%;
-    border-radius: var(--progress-radius);
-    background: var(--progress-fill-bg);
-    transition: inline-size var(--vu-duration-normal) var(--vu-ease-out-cubic);
-  }
-
-  :host(:not([variant="ring"])) [part="buffer"] {
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline-start: 0;
-    z-index: 1;
-    block-size: 100%;
-    inline-size: 0%;
-    border-radius: var(--progress-radius);
-    background: var(--progress-buffer-bg);
-    transition: inline-size var(--vu-duration-normal) var(--vu-ease-out-cubic);
-  }
-
-  :host(:not([variant="ring"])) [part="indeterminate"] {
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline-start: 0;
-    z-index: 1;
-    inline-size: var(--progress-indeterminate-width);
-    block-size: 100%;
-    border-radius: var(--progress-radius);
-    background: var(--progress-fill-bg);
-    animation-duration: var(--progress-indeterminate-speed);
-    animation-timing-function: linear;
-    animation-iteration-count: infinite;
-    will-change: transform;
-  }
-
-  @keyframes progress-indeterminate-ltr {
-    from {
-      transform: translateX(-100%);
-    }
-    to {
-      transform: translateX(350%);
-    }
-  }
-
-  @keyframes progress-indeterminate-rtl {
-    from {
-      transform: translateX(350%);
-    }
-    to {
-      transform: translateX(-100%);
-    }
-  }
-
-  @keyframes progress-ring-spin {
-    from {
-      transform: rotate(0deg);
-    }
-    to {
-      transform: rotate(360deg);
-    }
-  }
+  /* Indeterminate ring = the shared spinner arc on the progress track colour. */
+  ${spinnerArc('[part="indeterminate"].ring-spinner')}
 
   @media (prefers-reduced-motion: reduce) {
-    :host(:not([variant="ring"])) [part="bar"],
-    :host(:not([variant="ring"])) [part="buffer"] {
+    .ring-arc {
       transition-duration: var(--vu-duration-instant);
-    }
-
-    :host(:not([variant="ring"])) [part="indeterminate"] {
-      animation: none;
-      transform: translateX(25%);
-      inline-size: 50%;
-      opacity: 0.85;
-    }
-
-    :host([variant="ring"]) [part="indeterminate"] {
-      animation: none;
-      opacity: 0.85;
     }
   }
 
@@ -281,15 +211,8 @@ export const progressStyles = css`
       box-shadow: inset 0 0 0 var(--vu-border-width-emphasis) var(--vu-color-border);
     }
 
-    :host(:not([variant="ring"])) [part="buffer"] {
+    [part="buffer"].linear-fill {
       box-shadow: inset 0 0 0 1px var(--vu-color-border);
-    }
-  }
-
-  @media (prefers-reduced-transparency: reduce) {
-    :host(:not([variant="ring"])) [part="indeterminate"],
-    :host([variant="ring"]) [part="indeterminate"] {
-      opacity: 1;
     }
   }
 
@@ -300,29 +223,24 @@ export const progressStyles = css`
       box-shadow: inset 0 0 0 1px CanvasText;
     }
 
-    :host(:not([variant="ring"])) [part="bar"],
-    :host(:not([variant="ring"])) [part="indeterminate"] {
+    [part="bar"].linear-fill {
       forced-color-adjust: none;
       background: Highlight;
     }
 
-    :host(:not([variant="ring"])) [part="buffer"] {
+    [part="buffer"].linear-fill {
       forced-color-adjust: none;
       background: Canvas;
       box-shadow: inset 0 0 0 1px CanvasText;
     }
 
-    :host([variant="ring"]) [part="track"] {
-      background: Canvas;
+    [part="track"] {
+      stroke: CanvasText;
+      stroke-opacity: var(--vu-opacity-faint);
     }
 
-    :host([variant="ring"]) [part="bar"],
-    :host([variant="ring"]) [part="indeterminate"] {
-      background: conic-gradient(Highlight var(--progress-ring-pct, var(--progress-indeterminate-width)), transparent 0);
-    }
-
-    :host([variant="ring"]) [part="buffer"] {
-      background: conic-gradient(Canvas var(--progress-ring-pct), transparent 0);
+    [part="buffer"].ring-arc {
+      stroke: GrayText;
     }
   }
 `;

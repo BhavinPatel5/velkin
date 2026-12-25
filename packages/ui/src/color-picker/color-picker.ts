@@ -4,34 +4,27 @@ import { customElement, property, query, state } from "lit/decorators.js";
 import { when } from "lit/directives/when.js";
 import { PopoverController } from "../internals/controllers/popover-controller.js";
 import type { CloseReason } from "../internals/controllers/popover-controller.js";
-import {
-  FormControlBase,
-  type FormState,
-} from "../internals/form/form-control-base.js";
+import { FormControlBase, type FormState } from "../internals/form/form-control-base.js";
 import { FieldValidationController } from "../internals/form/field-validation-controller.js";
 import { requiredFieldValidator } from "../internals/form/field-validation.js";
 import { renderFieldErrors } from "../internals/form/field-validation-render.js";
 import { isClient } from "../internals/utils/env.js";
-import type {
-  VuColorAreaChannel,
-  VuColorAreaColorSpace,
-} from "../color-area/color-area.types.js";
+import { defaultTruePresenceConverter } from "../internals/utils/boolean-attribute.js";
+import type { VuColorAreaChannel, VuColorAreaColorSpace } from "../color-area/color-area.types.js";
 import type { VuColorSliderOrientation } from "../color-slider/color-slider.types.js";
 import { colorPickerStyles } from "./color-picker.style.js";
 import type {
-  VuColorPickerChangeDetail,
+  VuColorPickerAlign,
   VuColorPickerFormat,
   VuColorPickerPlacement,
+  VuColorPickerSize,
   VuColorPickerTrigger,
 } from "./color-picker.types.js";
-import {
-  ensureChildChunks,
-  syncChunkFlagsFromRegistry,
-} from "./internals/color-picker-chunks.js";
+import { ensureChildChunks, syncChunkFlagsFromRegistry } from "./internals/color-picker-chunks.js";
 import { createColorPickerHandlers } from "./internals/color-picker-handlers.js";
 import { colorPickerPopoverOptions } from "./internals/color-picker.popover.js";
 import {
-  formatCurrent,
+  committedText,
   ingestValue,
   type ColorPickerHsvaState,
 } from "./internals/color-picker-state.js";
@@ -42,20 +35,31 @@ import {
 } from "./internals/color-picker.render.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
-export type {
+import type {
   VuColorPickerChangeDetail,
-  VuColorPickerFormat,
-  VuColorPickerPlacement,
-  VuColorPickerTrigger,
   VuColorPickerPlaneChannel,
   VuColorPickerPlaneColorSpace,
   VuColorPickerSliderOrientation,
 } from "./color-picker.types.js";
+export type {
+  VuColorPickerAlign,
+  VuColorPickerChangeDetail,
+  VuColorPickerFormat,
+  VuColorPickerPlacement,
+  VuColorPickerSize,
+  VuColorPickerTrigger,
+  VuColorPickerPlaneChannel,
+  VuColorPickerPlaneColorSpace,
+  VuColorPickerSliderOrientation,
+};
 
 export type { ColorPickerHsvaState };
 
 const PLANE_COLOR_SPACES = new Set<VuColorAreaColorSpace>(["hsb", "hsl", "rgb"]);
 const SLIDER_ORIENTATIONS = new Set<VuColorSliderOrientation>(["horizontal", "vertical"]);
+
+/** Validator signature for `validations` (inherited from the form control base). */
+export type { VuFormValidation } from "../internals/form/form-control-base.js";
 
 /**
  * @element vu-color-picker
@@ -73,6 +77,7 @@ const SLIDER_ORIENTATIONS = new Set<VuColorSliderOrientation>(["horizontal", "ve
  * @uiVModel value vu-change
  *
  * @property {string} value - Selected color as hex, rgb(), hsl(), or a named CSS color. Default: `"#3b82f6"`.
+ * @property {VuColorPickerSize} size - Control scale, matching `<vu-input>` at the same size. Default: `"md"`.
  * @property {VuColorPickerFormat} format - Text field and emitted string format. Default: `"hex"`.
  * @property {boolean} showalpha - Renders the alpha slider (`showalpha` attr). Default: `false`.
  * @property {boolean} showformat - Renders the hex / rgb / hsl format `<select>` (`showformat` attr). Default: `true`.
@@ -81,7 +86,8 @@ const SLIDER_ORIENTATIONS = new Set<VuColorSliderOrientation>(["horizontal", "ve
  * @property {string} formatlabel - Accessible name for the format `<select>` (`formatlabel` prop).
  * @property {string} swatcheslabel - Accessible name for the preset swatch list (`swatcheslabel` prop).
  * @property {VuColorPickerTrigger} trigger - `inline` panel or `swatch` popover opener. Default: `"inline"`.
- * @property {VuColorPickerPlacement} placement - Popover placement when `trigger="swatch"`. Default: `"bottom-start"`.
+ * @property {VuColorPickerPlacement} placement - Side of the swatch the popover opens on (`top` | `bottom`) when `trigger="swatch"`. Default: `"bottom"`.
+ * @property {VuColorPickerAlign} align - Popover alignment along the swatch edge (`start` | `end`) when `trigger="swatch"`. Default: `"start"`.
  * @property {boolean} open - Popover open state when `trigger="swatch"`. Default: `false`.
  * @property {VuColorAreaColorSpace} planecolorspace - 2D pad color model (`planecolorspace` attr). Default: `"hsb"`.
  * @property {VuColorAreaChannel} planexchannel - Horizontal pad axis (`planexchannel` attr). Default: `"saturation"`.
@@ -103,7 +109,7 @@ const SLIDER_ORIENTATIONS = new Set<VuColorSliderOrientation>(["horizontal", "ve
  * @property {boolean} validationactive - Drives invalid styling after activation (`validationactive` attr). Default: `false`.
  * @property {boolean} invalid - True when last validation found errors (`invalid` attr). Default: `false`.
  *
- * @slot error - Replaces default validation message list when assigned.
+ * @slot error - Replaces the default messages while a validation fails.
  *
  * @csspart base - Picker body wrapper (area, sliders, input, swatches).
  * @csspart sliders - Hue and optional alpha slider group.
@@ -139,8 +145,8 @@ const SLIDER_ORIENTATIONS = new Set<VuColorSliderOrientation>(["horizontal", "ve
  * @method hide - Closes the swatch popover; no-op when `trigger="inline"`.
  * @method validateInput - Runs validators and syncs validity.
  */
-@localized()
 @customElement("vu-color-picker")
+@localized()
 @withComponentPresets
 export class VuColorPicker
   extends FormControlBase
@@ -152,6 +158,10 @@ export class VuColorPicker
   @property({ type: String, reflect: true })
   value = "#3b82f6";
 
+  /** Control scale of the text field, format select, preview and swatch trigger. */
+  @property({ type: String, reflect: true })
+  size: VuColorPickerSize = "md";
+
   /** Text input and emitted value format. */
   @property({ type: String, reflect: true })
   format: VuColorPickerFormat = "hex";
@@ -161,7 +171,7 @@ export class VuColorPicker
   showAlpha = false;
 
   /** Renders the format `<select>` (`showformat` attr). */
-  @property({ type: Boolean, reflect: true })
+  @property({ type: Boolean, reflect: true, converter: defaultTruePresenceConverter })
   showFormat = true;
 
   /** Preset palette entries as CSS color strings. */
@@ -184,9 +194,13 @@ export class VuColorPicker
   @property({ type: String, reflect: true })
   trigger: VuColorPickerTrigger = "inline";
 
-  /** Popover placement when `trigger="swatch"`. */
+  /** Side of the swatch the popover opens on when `trigger="swatch"`. */
   @property({ type: String, reflect: true })
-  placement: VuColorPickerPlacement = "bottom-start";
+  placement: VuColorPickerPlacement = "bottom";
+
+  /** Popover alignment along the swatch edge when `trigger="swatch"`. */
+  @property({ type: String, reflect: true })
+  align: VuColorPickerAlign = "start";
 
   /** Popover open state when `trigger="swatch"`. */
   @property({ type: Boolean, reflect: true })
@@ -209,19 +223,19 @@ export class VuColorPicker
   planeShowDots = false;
 
   /** Renders the 2D color pad (`showarea` attr). */
-  @property({ type: Boolean, reflect: true })
+  @property({ type: Boolean, reflect: true, converter: defaultTruePresenceConverter })
   showArea = true;
 
   /** Renders the hue slider (`showhueslider` attr). */
-  @property({ type: Boolean, reflect: true })
+  @property({ type: Boolean, reflect: true, converter: defaultTruePresenceConverter })
   showHueSlider = true;
 
   /** Renders the text color field (`showinput` attr). */
-  @property({ type: Boolean, reflect: true })
+  @property({ type: Boolean, reflect: true, converter: defaultTruePresenceConverter })
   showInput = true;
 
   /** Renders the live preview chip (`showpreview` attr). */
-  @property({ type: Boolean, reflect: true })
+  @property({ type: Boolean, reflect: true, converter: defaultTruePresenceConverter })
   showPreview = true;
 
   /** Hue and alpha slider axis (`sliderorientation` attr). */
@@ -267,7 +281,7 @@ export class VuColorPicker
   @query('[part="popover"]')
   _popoverEl!: HTMLElement | null;
 
-  _suppressIncoming = false;
+  _stateValue: string | null = null;
 
   private _popoverReady = false;
   private _syncingFromController = false;
@@ -302,10 +316,7 @@ export class VuColorPicker
     if (changed.has("planeColorSpace") && !PLANE_COLOR_SPACES.has(this.planeColorSpace)) {
       this.planeColorSpace = "hsb";
     }
-    if (
-      changed.has("sliderOrientation") &&
-      !SLIDER_ORIENTATIONS.has(this.sliderOrientation)
-    ) {
+    if (changed.has("sliderOrientation") && !SLIDER_ORIENTATIONS.has(this.sliderOrientation)) {
       this.sliderOrientation = "horizontal";
     }
     if (changed.has("disabled")) {
@@ -323,13 +334,15 @@ export class VuColorPicker
     ) {
       void ensureChildChunks(this);
     }
-    if (!this._suppressIncoming && (changed.has("value") || !this.hasUpdated)) {
+    if (this.value !== this._stateValue) {
       ingestValue(this, this.value);
     }
 
     if (changed.has("format")) {
-      this._inputDraft = formatCurrent(this);
+      this._inputDraft = committedText(this);
     }
+    /* Pick up chunks registered elsewhere before render reads the flags. */
+    syncChunkFlagsFromRegistry(this);
     super.willUpdate(changed);
   }
 
@@ -343,7 +356,7 @@ export class VuColorPicker
 
   override updated(changed: PropertyValues): void {
     if (this.trigger === "swatch") {
-      if (changed.has("placement") && this._popover.open) {
+      if ((changed.has("placement") || changed.has("align")) && this._popover.open) {
         this._popover.position();
       }
       if (changed.has("open")) {
@@ -368,8 +381,8 @@ export class VuColorPicker
     return this.value || null;
   }
 
-  protected override setValueFromFormState(state: FormState): void {
-    this.value = typeof state === "string" ? state : "";
+  protected override setValueFromFormState(formState: FormState): void {
+    this.value = typeof formState === "string" ? formState : "";
   }
 
   protected override getValidityAnchor(): HTMLElement | undefined {
@@ -386,9 +399,7 @@ export class VuColorPicker
   }
 
   private _fieldValidators() {
-    return [
-      requiredFieldValidator(this.required, () => this.isEmpty(), this.requiredMessage),
-    ];
+    return [requiredFieldValidator(this.required, () => this.isEmpty(), this.requiredMessage)];
   }
 
   /** Runs validators; `vu-form` aggregates `validationErrors`. */
@@ -421,10 +432,19 @@ export class VuColorPicker
 
   override connectedCallback(): void {
     super.connectedCallback();
-    ingestValue(this, this.value);
+    if (this.value !== this._stateValue) ingestValue(this, this.value);
     this.captureDefaultValue(this.value);
     syncChunkFlagsFromRegistry(this);
     void ensureChildChunks(this);
+    /* Back in the page after a move; `open` may have changed while it was out. */
+    if (this.hasUpdated) {
+      this._popoverReady = true;
+      if (this.trigger === "swatch" && this.open) {
+        void this.updateComplete.then(() => {
+          if (this.isConnected && this.open) this._applyOpenToController(false);
+        });
+      }
+    }
   }
 
   /** Open the picker popover. No-op when `trigger="inline"`. */
@@ -478,19 +498,17 @@ export class VuColorPicker
     if (this._popover.open) {
       try {
         void this._popover.closePopover("api");
-      } catch {
-
-      }
+      } catch {}
     }
     this._popoverReady = false;
     super.disconnectedCallback();
   }
 
   override render() {
-    const previewColor = formatCurrent(this);
+    const colorText = committedText(this);
     const pickerLabel = resolvedLabel(this);
     if (isClient()) {
-      this.style.setProperty("--color-picker-preview-color", previewColor);
+      this.style.setProperty("--color-picker-preview-color", colorText || "transparent");
     }
 
     if (this.trigger === "swatch") {
@@ -499,7 +517,7 @@ export class VuColorPicker
           <button
             part="trigger"
             type="button"
-            aria-label="${pickerLabel}: ${previewColor}"
+            aria-label=${colorText ? `${pickerLabel}: ${colorText}` : pickerLabel}
             aria-haspopup="dialog"
             aria-expanded=${this.open ? "true" : "false"}
             aria-invalid=${this._validation.showError ? "true" : "false"}

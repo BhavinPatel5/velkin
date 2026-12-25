@@ -3,7 +3,6 @@ import type {
   MaxWidthMode,
   PopoverAlign,
   PopoverPlacement,
-  PopoverPreset,
 } from "../internals/controllers/popover-controller.js";
 
 export type VuPopoverAnchorScope = "document" | "root";
@@ -12,7 +11,11 @@ export type VuPopoverPlacement = PopoverPlacement;
 
 export type VuPopoverAlign = PopoverAlign;
 
-export type VuPopoverPreset = PopoverPreset;
+/**
+ * Motion role: `menu` plays the menu motion, `sheet` the sheet motion, `none` opens and
+ * closes without animation.
+ */
+export type VuPopoverPreset = "menu" | "sheet" | "none";
 
 export type VuPopoverMaxWidthMode = MaxWidthMode;
 

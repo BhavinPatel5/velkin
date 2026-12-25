@@ -1,44 +1,35 @@
 <script lang="ts">
 export type {
-  VuFieldVariant,
   VuInputChangeDetail,
   VuInputClearDetail,
   VuInputFileDetail,
   VuInputInvalidDetail,
-  VuInputRadius,
   VuInputSize,
   VuInputValue,
-  VuSurfaceTone,
 } from "@velkin/ui/input";
 </script>
 <script setup lang="ts">
+import type { VuFormValidation } from "@velkin/ui/input";
 import { h, useSlots, reactive, useAttrs } from "vue";
 import { assignSlotNodes, Slots } from "@lit-labs/vue-utils/wrapper-utils.js";
 import "@velkin/ui/input";
 import {
-  VuFieldVariant,
   VuInputChangeDetail,
   VuInputClearDetail,
   VuInputFileDetail,
   VuInputInvalidDetail,
-  VuInputRadius,
   VuInputSize,
   VuInputValue,
-  VuSurfaceTone,
 } from "@velkin/ui/input";
 
 export interface Props {
-  variant?: VuFieldVariant;
-  tone?: VuSurfaceTone;
   size?: VuInputSize;
-  radius?: VuInputRadius;
   block?: boolean;
   value?: VuInputValue;
   placeholder?: string;
   label?: string;
   hint?: string;
   type?: string;
-  compact?: boolean;
   loading?: boolean;
   showErrors?: boolean;
   clearable?: boolean;
@@ -67,13 +58,42 @@ export interface Props {
   capture?: boolean;
   ariaLabel?: string;
   ariaLabelledby?: string | null;
-  id?: string;
   validationActive?: boolean;
   invalid?: boolean;
+  /** Inherited from `FormControlBase`. */
+  name?: string;
+  /** Inherited from `FormControlBase`. */
+  defaultValue?: string;
+  /** Inherited from `FormControlBase`. */
+  formId?: string | null;
+  /** Inherited from `FormControlBase`. */
+  disabled?: boolean;
+  /** Inherited from `FormControlBase`. */
+  readonly?: boolean;
+  /** Inherited from `FormControlBase`. */
+  requiredMessage?: string;
+  /** Inherited from `FormControlBase`. */
+  validations?: VuFormValidation[];
 }
 defineOptions({ name: "Input" });
 
-const vueProps = defineProps<Props>();
+const vueProps = withDefaults(defineProps<Props>(), {
+  block: undefined,
+  loading: undefined,
+  showErrors: undefined,
+  clearable: undefined,
+  showNumberButtons: undefined,
+  showPasswordToggle: undefined,
+  required: undefined,
+  spellcheck: undefined,
+  multiple: undefined,
+  autofocus: undefined,
+  capture: undefined,
+  validationActive: undefined,
+  invalid: undefined,
+  disabled: undefined,
+  readonly: undefined,
+});
 
 const attrs = useAttrs();
 const __velkinM0 = defineModel<Props["value"] | undefined>("value", { required: false });
@@ -86,7 +106,8 @@ const vDefaults = {
   },
 };
 
-let hasRendered = false;
+/** Props that the app has passed at least once. */
+const passed = new Set<string>();
 
 const emit = defineEmits<{
   (e: "vu-change", payload: CustomEvent<VuInputChangeDetail>): void;
@@ -100,11 +121,15 @@ const slots = useSlots() as Slots;
 const render = () => {
   const eventProps = {
     onVuChange: (event: CustomEvent<VuInputChangeDetail>) => {
-      const __d = (event as CustomEvent<Record<string, unknown>>).detail;
-      __velkinM0.value =
-        __d != null && typeof __d === "object" && Object.prototype.hasOwnProperty.call(__d, "value")
-          ? ((__d as Record<string, unknown>)["value"] as Props["value"])
-          : undefined;
+      if (event.target === event.currentTarget) {
+        const __d = (event as CustomEvent<Record<string, unknown>>).detail;
+        __velkinM0.value =
+          __d != null &&
+          typeof __d === "object" &&
+          Object.prototype.hasOwnProperty.call(__d, "value")
+            ? ((__d as Record<string, unknown>)["value"] as Props["value"])
+            : undefined;
+      }
       emit("vu-change", event as CustomEvent<VuInputChangeDetail>);
     },
     onVuClear: (event: CustomEvent<VuInputClearDetail>) =>
@@ -118,14 +143,14 @@ const render = () => {
 
   for (const p in vueProps) {
     const v = vueProps[p as keyof Props];
-    if (v !== undefined || hasRendered) {
+    if (v !== undefined) passed.add(p);
+    if (passed.has(p)) {
       (props[p as keyof Props] as unknown) = v ?? defaults[p as keyof Props];
     }
   }
 
-  hasRendered = true;
-
-  (props as unknown as Record<string, unknown>)["value"] = __velkinM0.value;
+  if (__velkinM0.value !== undefined)
+    (props as unknown as Record<string, unknown>)["value"] = __velkinM0.value;
 
   return h("vu-input", { ...attrs, ...props }, assignSlotNodes(slots));
 };

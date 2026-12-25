@@ -1,8 +1,5 @@
 /** Preferred expansion side before viewport flip. */
-export type VuSpeeddialDirection = "top" | "bottom" | "left" | "right";
-
-/** FAB intent color (Role A). */
-export type VuSpeeddialColor = "default" | "primary" | "success" | "warning" | "danger";
+export type VuSpeeddialPlacement = "top" | "bottom" | "left" | "right";
 
 /** FAB hit-target scale. */
 export type VuSpeeddialSize = "sm" | "md" | "lg";
@@ -11,5 +8,5 @@ export type VuSpeeddialSize = "sm" | "md" | "lg";
 export type VuSpeeddialOpenChangeDetail = {
   open: boolean;
   /** Resolved expansion side after viewport clamping. */
-  direction: VuSpeeddialDirection;
+  placement: VuSpeeddialPlacement;
 };

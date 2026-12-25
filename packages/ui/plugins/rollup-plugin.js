@@ -13,20 +13,7 @@ function coreRollupSideEffectsPlugin(options = {}) {
   const treeShake = options.treeShake !== false;
   return {
     name: "velkin",
-    options(inputOptions) {
-      if (!treeShake) return;
-      const prev = inputOptions.treeshake;
-      const prevSideEffects = typeof prev === "object" && prev !== null && prev.moduleSideEffects;
-      inputOptions.treeshake = {
-        ...typeof prev === "object" && prev !== null ? prev : {},
-        moduleSideEffects(id) {
-          if (isCoreModule(id)) return true;
-          if (typeof prevSideEffects === "function") return prevSideEffects(id, false);
-          if (Array.isArray(prevSideEffects)) return prevSideEffects.some((s) => id.includes(s));
-          return prevSideEffects !== false;
-        }
-      };
-    },
+    /* Only marks our own modules: the app keeps its own tree-shaking settings. */
     transform(_, id) {
       if (!treeShake) return null;
       if (isCoreModule(id)) return { moduleSideEffects: true };
@@ -67,7 +54,7 @@ function coreAutoImportRollupPlugin(options = {}) {
       const htmlPath = path.resolve(entryDir, "..", entryHtml);
       const pluginDir = path.dirname(fileURLToPath(import.meta.url));
       const autoImportPath = path.resolve(pluginDir, "..", "auto-import.js");
-      const { VELKIN_UI_TAG_NAMES } = await import(pathToFileURL(autoImportPath).href);
+      const { VELKIN_UI_TAG_NAMES, getCoreImportPath } = await import(pathToFileURL(autoImportPath).href);
       const used = /* @__PURE__ */ new Set();
       if (fs.existsSync(htmlPath)) {
         const html = fs.readFileSync(htmlPath, "utf-8");
@@ -77,7 +64,7 @@ function coreAutoImportRollupPlugin(options = {}) {
         const js = fs.readFileSync(entryPath, "utf-8");
         extractUsedTagNames(js, VELKIN_UI_TAG_NAMES).forEach((t) => used.add(t));
       }
-      const imports = [...used].sort().map((tag) => `import '${packageName}/${tag}';`).join("\n");
+      const imports = [...used].sort().map((tag) => `import '${getCoreImportPath(tag, packageName)}';`).join("\n");
       generatedImports = imports ? `/** Auto-imported by @velkin/ui */
 ${imports}
 ` : "";

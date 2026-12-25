@@ -1,15 +1,11 @@
 <script lang="ts">
 export type {
   VuDropdownAlign,
-  VuDropdownItemColor,
   VuDropdownOpenChangeDetail,
   VuDropdownPlacement,
-  VuDropdownRadius,
   VuDropdownSelectDetail,
   VuDropdownSize,
-  VuDropdownTone,
   VuDropdownTrigger,
-  VuDropdownVariant,
 } from "@velkin/ui/dropdown";
 </script>
 <script setup lang="ts">
@@ -18,15 +14,11 @@ import { assignSlotNodes, Slots } from "@lit-labs/vue-utils/wrapper-utils.js";
 import "@velkin/ui/dropdown";
 import {
   VuDropdownAlign,
-  VuDropdownItemColor,
   VuDropdownOpenChangeDetail,
   VuDropdownPlacement,
-  VuDropdownRadius,
   VuDropdownSelectDetail,
   VuDropdownSize,
-  VuDropdownTone,
   VuDropdownTrigger,
-  VuDropdownVariant,
 } from "@velkin/ui/dropdown";
 
 export interface Props {
@@ -36,23 +28,24 @@ export interface Props {
   open?: boolean;
   value?: string;
   width?: string;
-  variant?: VuDropdownVariant;
-  tone?: VuDropdownTone;
   size?: VuDropdownSize;
-  itemColor?: VuDropdownItemColor;
-  radius?: VuDropdownRadius;
-  maxHeight?: string;
   closeOnSelect?: boolean;
-  offset?: number;
   disabled?: boolean;
 }
 defineOptions({ name: "Dropdown" });
 
-const vueProps = defineProps<Props>();
+const vueProps = withDefaults(defineProps<Props>(), {
+  open: undefined,
+  closeOnSelect: undefined,
+  disabled: undefined,
+});
 
 const attrs = useAttrs();
 const __velkinM0 = defineModel<Props["value"] | undefined>("value", { required: false });
-const __velkinM1 = defineModel<Props["open"] | undefined>("open", { required: false });
+const __velkinM1 = defineModel<Props["open"] | undefined>("open", {
+  required: false,
+  default: undefined,
+});
 const defaults = reactive({} as Props);
 const vDefaults = {
   created(el: any) {
@@ -62,7 +55,8 @@ const vDefaults = {
   },
 };
 
-let hasRendered = false;
+/** Props that the app has passed at least once. */
+const passed = new Set<string>();
 
 const emit = defineEmits<{
   (e: "vu-open-change", payload: CustomEvent<VuDropdownOpenChangeDetail>): void;
@@ -76,19 +70,27 @@ const slots = useSlots() as Slots;
 const render = () => {
   const eventProps = {
     onVuOpenChange: (event: CustomEvent<VuDropdownOpenChangeDetail>) => {
-      const __d = (event as CustomEvent<Record<string, unknown>>).detail;
-      __velkinM1.value =
-        __d != null && typeof __d === "object" && Object.prototype.hasOwnProperty.call(__d, "open")
-          ? ((__d as Record<string, unknown>)["open"] as Props["open"])
-          : undefined;
+      if (event.target === event.currentTarget) {
+        const __d = (event as CustomEvent<Record<string, unknown>>).detail;
+        __velkinM1.value =
+          __d != null &&
+          typeof __d === "object" &&
+          Object.prototype.hasOwnProperty.call(__d, "open")
+            ? ((__d as Record<string, unknown>)["open"] as Props["open"])
+            : undefined;
+      }
       emit("vu-open-change", event as CustomEvent<VuDropdownOpenChangeDetail>);
     },
     onVuSelect: (event: CustomEvent<VuDropdownSelectDetail>) => {
-      const __d = (event as CustomEvent<Record<string, unknown>>).detail;
-      __velkinM0.value =
-        __d != null && typeof __d === "object" && Object.prototype.hasOwnProperty.call(__d, "value")
-          ? ((__d as Record<string, unknown>)["value"] as Props["value"])
-          : undefined;
+      if (event.target === event.currentTarget) {
+        const __d = (event as CustomEvent<Record<string, unknown>>).detail;
+        __velkinM0.value =
+          __d != null &&
+          typeof __d === "object" &&
+          Object.prototype.hasOwnProperty.call(__d, "value")
+            ? ((__d as Record<string, unknown>)["value"] as Props["value"])
+            : undefined;
+      }
       emit("vu-select", event as CustomEvent<VuDropdownSelectDetail>);
     },
     onVuOpen: (event: CustomEvent<void>) => emit("vu-open", event as CustomEvent<void>),
@@ -98,15 +100,16 @@ const render = () => {
 
   for (const p in vueProps) {
     const v = vueProps[p as keyof Props];
-    if (v !== undefined || hasRendered) {
+    if (v !== undefined) passed.add(p);
+    if (passed.has(p)) {
       (props[p as keyof Props] as unknown) = v ?? defaults[p as keyof Props];
     }
   }
 
-  hasRendered = true;
-
-  (props as unknown as Record<string, unknown>)["value"] = __velkinM0.value;
-  (props as unknown as Record<string, unknown>)["open"] = __velkinM1.value;
+  if (__velkinM0.value !== undefined)
+    (props as unknown as Record<string, unknown>)["value"] = __velkinM0.value;
+  if (__velkinM1.value !== undefined)
+    (props as unknown as Record<string, unknown>)["open"] = __velkinM1.value;
 
   return h("vu-dropdown", { ...attrs, ...props }, assignSlotNodes(slots));
 };

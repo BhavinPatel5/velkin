@@ -36,9 +36,6 @@ export type VuNavPanelItem = {
 /** Row density preset. */
 export type VuNavPanelSize = "sm" | "md" | "lg";
 
-/** Active-row accent when selected. */
-export type VuNavPanelColor = "default" | "primary" | "success" | "warning" | "danger";
-
 /** How icon-rail rows expose labels to sighted users. */
 export type VuNavPanelCollapsedHints = "tooltip" | "native" | "none";
 

@@ -83,9 +83,7 @@ function cssPx(value: string): number {
 /** True when the indicator already has a visible box we can animate from. */
 function hasVisibleThumbGeometry(indicator: HTMLElement): boolean {
   const cs = getComputedStyle(indicator);
-  return (
-    cssPx(cs.opacity) > 0.01 && cssPx(cs.width) > 1 && cssPx(cs.height) > 1
-  );
+  return cssPx(cs.opacity) > 0.01 && cssPx(cs.width) > 1 && cssPx(cs.height) > 1;
 }
 
 /** Coalesces indicator layout work to the next animation frame. */
@@ -140,11 +138,7 @@ export function positionTabThumb(host: TabThumbHost): void {
     activeRect.width === 0 ||
     activeRect.height === 0
   ) {
-    if (
-      host.initialRenderComplete &&
-      host.isConnected &&
-      state.zeroSizeRetries < 8
-    ) {
+    if (host.initialRenderComplete && host.isConnected && state.zeroSizeRetries < 8) {
       state.zeroSizeRetries += 1;
       scheduleTabThumbUpdate(host);
     }
@@ -152,12 +146,13 @@ export function positionTabThumb(host: TabThumbHost): void {
   }
   state.zeroSizeRetries = 0;
 
-  const computed = getComputedStyle(wrap);
-  const padLeft = Number.parseFloat(computed.paddingLeft || "0");
-  const padTop = Number.parseFloat(computed.paddingTop || "0");
+  /* The indicator is pinned to the track's padding-box top-left corner (`top: 0; left: 0`), so
+     offsets are measured from just inside the border in both writing directions (RTL included). */
+  const padLeft = wrap.clientLeft || 0;
+  const padTop = wrap.clientTop || 0;
 
-  const localWidth = wrap.clientWidth || wrapRect.width;
-  const localHeight = wrap.clientHeight || wrapRect.height;
+  const localWidth = wrap.offsetWidth || wrapRect.width;
+  const localHeight = wrap.offsetHeight || wrapRect.height;
   const scaleX = localWidth ? wrapRect.width / localWidth : 1;
   const scaleY = localHeight ? wrapRect.height / localHeight : 1;
 
@@ -168,13 +163,10 @@ export function positionTabThumb(host: TabThumbHost): void {
   const indicatorWidth = Math.max(1, activeRect.width / (scaleX || 1));
   const indicatorHeight = Math.max(1, activeRect.height / (scaleY || 1));
   const targetTransform = `translate(${xLocal}px, ${yLocal}px)`;
-  const targetWidth = `${indicatorWidth}px`;
-  const targetHeight = `${indicatorHeight}px`;
 
+  /* Current visual box (mid-slide included) in track-local px: the FLIP "first". */
   const from = getComputedStyle(indicator);
-  const fromTransform = from.transform && from.transform !== "none"
-    ? from.transform
-    : "translate(0, 0)";
+  const prev = previousThumbBox(wrap, indicator, wrapRect, padLeft, padTop, scaleX, scaleY, from);
   const snapFirstLayout = !hasVisibleThumbGeometry(indicator);
 
   state.animation?.cancel();
@@ -185,29 +177,59 @@ export function positionTabThumb(host: TabThumbHost): void {
     return;
   }
 
+  /* The slide animates translate AND the real width/height (not scale): a non-uniform scale
+     squashes the capsule's rounded ends whenever neighbouring segments differ in size, so the
+     thumb never stays a true shape mid-flight. The box is one small absolutely-positioned element,
+     so the layout cost is negligible, and the interrupt path (previousThumbBox) reads the live box. */
   const scope = host instanceof Element ? host : null;
   const duration = motionDurationMs(readMotionDurationMs(scope, "normal"));
   const easing = readMotionEasing(scope, "interactive");
   const keyframes: Keyframe[] = [
     {
-      transform: fromTransform,
-      width: from.width,
-      height: from.height,
+      transform: `translate(${prev.x}px, ${prev.y}px)`,
+      width: `${prev.w > 0 ? prev.w : indicatorWidth}px`,
+      height: `${prev.h > 0 ? prev.h : indicatorHeight}px`,
       opacity: cssPx(from.opacity),
     },
     {
       transform: targetTransform,
-      width: targetWidth,
-      height: targetHeight,
+      width: `${indicatorWidth}px`,
+      height: `${indicatorHeight}px`,
       opacity: 1,
     },
   ];
 
-  state.animation = indicator.animate(keyframes, {
-    duration,
-    easing,
-    fill: "forwards",
-  });
+  state.animation = indicator.animate(keyframes, { duration, easing });
+}
+
+type ThumbBox = { x: number; y: number; w: number; h: number };
+
+/** The indicator's current visual box in track-local px (reads the rect while it animates). */
+function previousThumbBox(
+  wrap: HTMLElement,
+  indicator: HTMLElement,
+  wrapRect: DOMRect,
+  padLeft: number,
+  padTop: number,
+  scaleX: number,
+  scaleY: number,
+  from: CSSStyleDeclaration,
+): ThumbBox {
+  const r = indicator.getBoundingClientRect();
+  if (r.width > 0 && r.height > 0) {
+    return {
+      x: (r.left - wrapRect.left) / (scaleX || 1) - padLeft,
+      y: (r.top - wrapRect.top) / (scaleY || 1) - padTop,
+      w: r.width / (scaleX || 1),
+      h: r.height / (scaleY || 1),
+    };
+  }
+  return {
+    x: cssPx(wrap.style.getPropertyValue(INDICATOR_VARS.x)),
+    y: cssPx(wrap.style.getPropertyValue(INDICATOR_VARS.y)),
+    w: cssPx(from.width),
+    h: cssPx(from.height),
+  };
 }
 
 /** Wires ResizeObserver, IntersectionObserver, and window resize to indicator updates. */

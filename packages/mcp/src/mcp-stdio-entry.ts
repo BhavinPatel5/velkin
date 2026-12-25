@@ -9,10 +9,12 @@ if (args.includes("--help") || args.includes("-h")) {
   console.log(`velkin-mcp — Velkin MCP server (@velkin/mcp)
 
 Usage:
-  npx velkin-mcp                         Start stdio MCP server
-  npx velkin-mcp --health                Print runtime / docs health JSON
-  npx velkin-mcp init [--client cursor|vscode|claude|windsurf|cline|antigravity|gemini|codex|zed|all] [--stdio] [--force]
-                                         Write MCP config (remote + stdio) + AGENTS.md (+ agent skills)
+  npx -y @velkin/mcp                     Start stdio MCP server
+  npx -y @velkin/mcp --health            Print runtime / docs health JSON
+  npx -y @velkin/mcp init [--client cursor|vscode|claude|windsurf|cline|antigravity|gemini|codex|zed|all]
+                          [--remote | --stdio | --transport remote|stdio|both] [--force]
+                                         Write MCP config (remote + stdio) + AGENTS.md (+ agent skills).
+                                         --force adds Velkin to files that exist and keeps their other settings.
 
 Remote (no install): https://mcp.velkinui.com/mcp
 Local stdio:         npx -y @velkin/mcp

@@ -40,12 +40,14 @@ export type InputRenderHost = {
   pattern: string | null;
   minlength: number | null;
   maxlength: number | null;
-  list: string | null;
+  /** Shadow-local id of the mirrored `<datalist>` (light-DOM ids cannot be referenced from the shadow input). */
+  listId: string | null;
+  /** Options mirrored from the consumer's `<datalist id=list>`. */
+  listOptions: ReadonlyArray<{ value: string; label: string | null }>;
   nativeSize: number | null;
   autofocus: boolean;
   capture: boolean;
   ariaLabel: string;
-  ariaLabelledby: string | null;
   selectedFileName: string;
   totalFileSize: number;
   selectedFileCount: number;
@@ -67,11 +69,14 @@ export type InputRenderHost = {
   isNumberInput: boolean;
   isPickerType: boolean;
   showFileInfo: boolean;
+  /** The clear button is mounted (clearable + editable); `showClear` only flips its visibility. */
+  clearAvailable: boolean;
   showClear: boolean;
   fileSizeLabel: string;
   onContainerClick(event: Event): void;
   onContainerKeydown(event: KeyboardEvent): void;
   onInput(event: Event): void;
+  onTextKeydown(event: KeyboardEvent): void;
   onFocus(event: Event): void;
   onBlur(event: Event): void;
   onFileChange(event: Event): void;
@@ -180,12 +185,13 @@ export function renderInput(host: InputRenderHost): TemplateResult {
               `,
             )}
             ${when(
-              host.showClear,
+              host.clearAvailable,
               () => html`
                 <button
                   type="button"
                   class="input-action"
                   part="clear-button"
+                  ?data-visible=${host.showClear}
                   aria-label=${msg("Clear", {
                     desc: "Accessible name for clearing the input value.",
                   })}
@@ -197,7 +203,12 @@ export function renderInput(host: InputRenderHost): TemplateResult {
             )}
             ${when(
               host.loading,
-              () => html` <span class="loading-indicator" part="loading-indicator"></span> `,
+              () =>
+                html`<vu-spinner
+                  class="loading-indicator"
+                  part="loading-indicator"
+                  aria-hidden="true"
+                ></vu-spinner>`,
             )}
           </div>
 
@@ -255,10 +266,10 @@ function renderTextControl(host: InputRenderHost): TemplateResult {
       .autocomplete=${host.autocomplete}
       .autocapitalize=${host.autocapitalize}
       ?spellcheck=${host.spellcheck}
-      .dir=${host.dir}
+      dir=${host.dir || nothing}
       inputmode=${ifDefined(host.inputmode ?? undefined)}
       enterkeyhint=${ifDefined(host.enterkeyhint ?? undefined)}
-      list=${ifDefined(host.list ?? undefined)}
+      list=${host.listId || nothing}
       pattern=${ifDefined(host.pattern ?? undefined)}
       minlength=${ifDefined(host.minlength ?? undefined)}
       maxlength=${ifDefined(host.maxlength ?? undefined)}
@@ -268,14 +279,23 @@ function renderTextControl(host: InputRenderHost): TemplateResult {
       max=${ifDefined(host.max ?? undefined)}
       ?autofocus=${host.autofocus}
       @input=${host.onInput}
+      @keydown=${host.onTextKeydown}
       @focus=${host.onFocus}
       @blur=${host.onBlur}
       aria-invalid=${host.isInvalid ? "true" : "false"}
       aria-required=${host.required ? "true" : "false"}
       aria-describedby=${host.ariaDescribedBy}
       aria-label=${host.inputAriaLabel}
-      aria-labelledby=${ifDefined(host.ariaLabelledby ?? undefined)}
     />
+    ${
+      host.listId
+        ? html`<datalist id=${host.listId}>
+            ${host.listOptions.map(
+              (o) => html`<option value=${o.value} label=${o.label ?? nothing}></option>`,
+            )}
+          </datalist>`
+        : nothing
+    }
   `;
 }
 
@@ -294,6 +314,7 @@ function renderTextareaControl(host: InputRenderHost): TemplateResult {
       .autocomplete=${host.autocomplete}
       .autocapitalize=${host.autocapitalize}
       ?spellcheck=${host.spellcheck}
+      dir=${host.dir || nothing}
       inputmode=${ifDefined(host.inputmode ?? undefined)}
       enterkeyhint=${ifDefined(host.enterkeyhint ?? undefined)}
       minlength=${ifDefined(host.minlength ?? undefined)}
@@ -306,7 +327,6 @@ function renderTextareaControl(host: InputRenderHost): TemplateResult {
       aria-required=${host.required ? "true" : "false"}
       aria-describedby=${host.ariaDescribedBy}
       aria-label=${host.inputAriaLabel}
-      aria-labelledby=${ifDefined(host.ariaLabelledby ?? undefined)}
     ></textarea>
   `;
 }
@@ -332,7 +352,6 @@ function renderFileControl(host: InputRenderHost): TemplateResult {
       aria-required=${host.required ? "true" : "false"}
       aria-describedby=${host.ariaDescribedBy}
       aria-label=${host.inputAriaLabel}
-      aria-labelledby=${ifDefined(host.ariaLabelledby ?? undefined)}
     />
   `;
 }

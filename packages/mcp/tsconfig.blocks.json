@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": [],
+    "rootDir": "blocks",
+    "noEmit": true,
+    "noUncheckedSideEffectImports": false
+  },
+  "include": ["blocks/*.tsx"]
+}

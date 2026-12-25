@@ -1,18 +1,7 @@
 import type { VuFormValidation } from "../internals/form/form-control-base.js";
-import type { VuFieldVariant } from "../internals/utils/field-variant.js";
-import type { VuSurfaceTone } from "../internals/utils/surface-tone.js";
 
 /** Field chrome scale (Role E); mirrors `vu-counter`. */
 export type VuInputSize = "sm" | "md" | "lg";
-
-/** Explicit corner preset; `full` is capsule ends, `none` is square. */
-export type VuInputRadius = "none" | "sm" | "md" | "lg" | "full";
-
-/** Neutral surface weight for field chrome. */
-export type VuInputTone = VuSurfaceTone;
-
-/** Field chrome recipe (Role E). */
-export type VuInputVariant = VuFieldVariant;
 
 /** Supported control modes; native `type` when not `textarea` or `file`. */
 export type VuInputType = string;

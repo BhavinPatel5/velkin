@@ -4,5 +4,5 @@ export type VuAvatarColor = "default" | "primary" | "success" | "warning" | "dan
 /** Size token controlling overall dimension and fallback typography. */
 export type VuAvatarSize = "sm" | "md" | "lg";
 
-/** Corner radius token; `full` is the avatar default (circular). */
-export type VuAvatarRadius = "none" | "sm" | "md" | "lg" | "full";
+/** Corner radius: `full` (circle, people — default) or `md` (rounded square, apps / organisations). */
+export type VuAvatarRadius = "full" | "md";

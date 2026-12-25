@@ -44,9 +44,7 @@ export type ComponentPresetsConfig = {
   /** Applied when the instance does not set the prop (no matching attribute). */
   defaults?: Partial<Record<ComponentPresetKey, ComponentPropBag>>;
   /** Named bundles selected via `preset="name"` on the instance. */
-  presets?: Partial<
-    Record<ComponentPresetKey, Record<string, ComponentPropBag>>
-  >;
+  presets?: Partial<Record<ComponentPresetKey, Record<string, ComponentPropBag>>>;
 };
 
 /**
@@ -91,10 +89,7 @@ function mergeAliasBags(
 }
 
 function mergeAliasNamedMaps(
-  section:
-    | Partial<Record<string, Record<string, ComponentPropBag>>>
-    | null
-    | undefined,
+  section: Partial<Record<string, Record<string, ComponentPropBag>>> | null | undefined,
   key: string,
 ): Record<string, ComponentPropBag> {
   if (!section) return {};
@@ -150,6 +145,9 @@ const lastPresetApplied = new WeakMap<HTMLElement, Map<string, unknown>>();
  */
 const builtInPropSnapshots = new WeakMap<HTMLElement, Map<string, unknown>>();
 
+/** Snapshot keys filled on connect: they may hold a consumer's value, not a default. */
+const lateSnapshotKeys = new WeakMap<HTMLElement, Set<string>>();
+
 const PRESET_SKIP_KEYS = new Set(["preset", ...RESERVED_BAG_KEYS]);
 
 /**
@@ -174,9 +172,8 @@ export function captureBuiltInPropSnapshot(host: HTMLElement): void {
   if (builtInPropSnapshots.has(host)) return;
   const snap = new Map<string, unknown>();
   const record = host as HTMLElement & Record<string, unknown>;
-  const meta = (
-    host.constructor as { elementProperties?: Map<PropertyKey, unknown> }
-  ).elementProperties;
+  const meta = (host.constructor as { elementProperties?: Map<PropertyKey, unknown> })
+    .elementProperties;
   if (meta) {
     for (const prop of meta.keys()) {
       if (typeof prop !== "string" || PRESET_SKIP_KEYS.has(prop)) continue;
@@ -199,33 +196,62 @@ export function finalizeBuiltInPropSnapshot(host: HTMLElement): void {
   }
   const snap = builtInPropSnapshots.get(host)!;
   const record = host as HTMLElement & Record<string, unknown>;
+  const late = lateSnapshotKeys.get(host) ?? new Set<string>();
   for (const [key, value] of snap) {
     if (value === undefined && record[key] !== undefined) {
       snap.set(key, record[key]);
+      late.add(key);
     }
+  }
+  if (late.size) lateSnapshotKeys.set(host, late);
+}
+
+/**
+ * Puts public text, list and object props set to `null` / `undefined` back to their built-in
+ * default. Names in the host's static `nullableProps` list keep the missing value.
+ */
+export function restoreMissingProps(host: HTMLElement, names?: Iterable<PropertyKey>): void {
+  const snap = builtInPropSnapshots.get(host);
+  if (!snap) return;
+  const ctor = host.constructor as {
+    elementProperties?: Map<PropertyKey, { state?: boolean }>;
+    nullableProps?: readonly string[];
+  };
+  const record = host as HTMLElement & Record<string, unknown>;
+  const late = lateSnapshotKeys.get(host);
+  for (const prop of names ?? snap.keys()) {
+    if (typeof prop !== "string" || record[prop] != null) continue;
+    if (late?.has(prop)) continue;
+    const builtIn = snap.get(prop);
+    if (builtIn == null || (typeof builtIn !== "string" && typeof builtIn !== "object")) continue;
+    if (ctor.elementProperties?.get(prop)?.state || ctor.nullableProps?.includes(prop)) continue;
+    record[prop] = builtIn;
   }
 }
 
 /**
  * Merge attributes that appeared after connect (late framework bindings)
  * into the user-owned snapshot. Skip Lit reflections of constructor defaults
- * so `variant="solid"` from `@property({ reflect: true })` does not block presets.
+ * so `variant="solid"` from `@property({ reflect: true })` does not block presets,
+ * and reflections of the value a preset wrote last so a later config can replace it.
  */
 export function refreshUserAttributes(host: HTMLElement): void {
   const set = initialUserAttrs.get(host) ?? new Set<string>();
   const snap = builtInPropSnapshots.get(host);
+  const applied = lastPresetApplied.get(host);
   const record = host as HTMLElement & Record<string, unknown>;
   for (const name of host.getAttributeNames()) {
     if (set.has(name)) continue;
-    let builtInReflect = false;
+    let ownReflect = false;
     if (snap) {
       for (const [prop, builtIn] of snap) {
         if (camelToKebab(prop) !== name && prop !== name) continue;
-        if (record[prop] === builtIn) builtInReflect = true;
+        ownReflect =
+          record[prop] === builtIn || (!!applied?.has(prop) && record[prop] === applied.get(prop));
         break;
       }
     }
-    if (!builtInReflect) set.add(name);
+    if (!ownReflect) set.add(name);
   }
   initialUserAttrs.set(host, set);
 }
@@ -253,10 +279,7 @@ export function isUserSetProp(host: HTMLElement, prop: string): boolean {
   if (initial?.has(kebab) || (kebab !== prop && initial?.has(prop))) {
     return true;
   }
-  if (
-    !initial &&
-    (host.hasAttribute(kebab) || (kebab !== prop && host.hasAttribute(prop)))
-  ) {
+  if (!initial && (host.hasAttribute(kebab) || (kebab !== prop && host.hasAttribute(prop)))) {
     return true;
   }
   // Framework CE bindings (Vue/React) set properties, not attributes.
@@ -273,10 +296,7 @@ export function isUserSetProp(host: HTMLElement, prop: string): boolean {
 /**
  * Permanently mark props a framework changed before our first write for that key.
  */
-function detectPreApplyFrameworkProps(
-  host: HTMLElement,
-  layer: ComponentPropBag,
-): void {
+function detectPreApplyFrameworkProps(host: HTMLElement, layer: ComponentPropBag): void {
   const snap = builtInPropSnapshots.get(host);
   if (!snap?.size) return;
   const applied = lastPresetApplied.get(host);
@@ -382,9 +402,7 @@ export function isVuCompositeInternal(host: HTMLElement): boolean {
  * Walk ancestors for `<vu-config-provider>` and deep-merge outer → inner.
  * Used when Lit context has not delivered a value yet (or as a reliable fallback).
  */
-export function findNearestPresetsConfig(
-  host: HTMLElement,
-): ComponentPresetsConfig | null {
+export function findNearestPresetsConfig(host: HTMLElement): ComponentPresetsConfig | null {
   const layers: ComponentPresetsConfig[] = [];
   let el: HTMLElement | null = host.parentElement;
   while (el) {
@@ -424,13 +442,10 @@ export function getPresetLayer(
 ): ComponentPropBag {
   const defaults = mergeAliasBags(config?.defaults, componentKey);
   const namedMap = mergeAliasNamedMaps(config?.presets, componentKey);
-  const named =
-    presetName && namedMap[presetName] ? namedMap[presetName]! : null;
+  const named = presetName && namedMap[presetName] ? namedMap[presetName]! : null;
 
   const merged =
-    named && named.$inheritDefaults === false
-      ? { ...named }
-      : { ...defaults, ...(named ?? {}) };
+    named && named.$inheritDefaults === false ? { ...named } : { ...defaults, ...(named ?? {}) };
 
   for (const key of RESERVED_BAG_KEYS) delete merged[key];
   return merged;
@@ -465,10 +480,7 @@ export function applyPresetLayer(
   detectPreApplyFrameworkProps(host, layer);
   detectDivergedUserProps(host);
 
-  const skip = new Set([
-    ...PRESET_SKIP_KEYS,
-    ...(options?.skipKeys ?? []),
-  ]);
+  const skip = new Set([...PRESET_SKIP_KEYS, ...(options?.skipKeys ?? [])]);
   const restore = presetRestoreValues.get(host) ?? new Map<string, unknown>();
   const applied = lastPresetApplied.get(host) ?? new Map<string, unknown>();
   let changed = false;
@@ -476,10 +488,7 @@ export function applyPresetLayer(
 
   // Drop / revert keys no longer provided by the layer.
   for (const key of [...restore.keys()]) {
-    if (
-      Object.prototype.hasOwnProperty.call(layer, key) &&
-      layer[key] !== undefined
-    ) {
+    if (Object.prototype.hasOwnProperty.call(layer, key) && layer[key] !== undefined) {
       continue;
     }
     if (!isUserSetProp(host, key) && restore.has(key)) {
@@ -545,8 +554,7 @@ export function resolveComponentProps<T extends Record<string, unknown>>(
 ): T {
   const { host, componentKey, presetName, config, values, keys } = options;
   const layer = getPresetLayer(config, componentKey, presetName);
-  const keysToApply =
-    keys ?? (Object.keys(layer) as Array<keyof T & string>);
+  const keysToApply = keys ?? (Object.keys(layer) as Array<keyof T & string>);
 
   const out = { ...values };
   for (const key of keysToApply) {

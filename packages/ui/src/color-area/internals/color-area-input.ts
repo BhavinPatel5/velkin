@@ -11,7 +11,12 @@ import {
   usesColorAreaRgbAxes,
   type ColorAreaAxisState,
 } from "./color-area-axes.js";
-import { commitRgb, rgbFromProps, type ColorAreaChannelPatch } from "./color-area-model.js";
+import {
+  commitHsAxes,
+  commitRgb,
+  rgbFromProps,
+  type ColorAreaChannelPatch,
+} from "./color-area-model.js";
 
 export interface ColorAreaInputHost {
   disabled: boolean;
@@ -34,8 +39,21 @@ export function applyPlaneFromPointer(
   const { x, y } = effectiveColorAreaAxes(state);
   const xv = colorAreaPctToNative(x, xPct);
   const yv = colorAreaPctToNative(y, yPct);
-  const rgb = composeColorAreaRgb(state, x, y, xv, yv);
-  return commitRgb(state, rgb);
+  return commitAxes(state, x, y, xv, yv);
+}
+
+/** HSB / HSL planes write axis channels directly; only RGB-cube planes go through RGB. */
+function commitAxes(
+  state: ColorAreaAxisState,
+  x: VuColorAreaChannel,
+  y: VuColorAreaChannel,
+  xv: number,
+  yv: number,
+): ColorAreaChannelPatch {
+  if (usesColorAreaRgbAxes(state)) {
+    return commitRgb(state, composeColorAreaRgb(state, x, y, xv, yv));
+  }
+  return commitHsAxes(state, x, y, xv, yv);
 }
 
 export function applyDeltaToAxes(
@@ -88,8 +106,7 @@ export function applyDeltaToAxes(
   const yv0 = readColorAreaIdle(state, ych) + dy;
   const nx = isColorAreaRgbChannel(xch) ? clamp(xv0, 0, 255) : clampHs(xch, xv0);
   const ny = isColorAreaRgbChannel(ych) ? clamp(yv0, 0, 255) : clampHs(ych, yv0);
-  const rgb = composeColorAreaRgb(state, xch, ych, nx, ny);
-  return commitRgb(state, rgb);
+  return commitAxes(state, xch, ych, nx, ny);
 }
 
 export function snapAxisMinMax(
@@ -106,8 +123,7 @@ export function snapAxisMinMax(
   };
   const xv = which === "x" ? snap(x) : readColorAreaIdle(state, x);
   const yv = which === "y" ? snap(y) : readColorAreaIdle(state, y);
-  const rgb = composeColorAreaRgb(state, x, y, xv, yv);
-  return commitRgb(state, rgb);
+  return commitAxes(state, x, y, xv, yv);
 }
 
 export function updateFromPointer(host: ColorAreaInputHost, event: PointerEvent): void {
@@ -149,8 +165,22 @@ export function onColorAreaPointerUp(host: ColorAreaInputHost, event: PointerEve
 
 export function onColorAreaPointerCancel(host: ColorAreaInputHost, event: PointerEvent): void {
   if (event.pointerId !== host._dragPointerId) return;
+  const wasDragging = host._isDragging;
   host._isDragging = false;
   host._dragPointerId = null;
+  /* The color already changed through vu-input; commit it so vu-change listeners see it. */
+  if (wasDragging) host._emit("vu-change");
+}
+
+function channelsDiffer(a: ColorAreaAxisState, b: ColorAreaAxisState): boolean {
+  return (
+    a.hue !== b.hue ||
+    a.saturation !== b.saturation ||
+    a.brightness !== b.brightness ||
+    a.red !== b.red ||
+    a.green !== b.green ||
+    a.blue !== b.blue
+  );
 }
 
 export function onColorAreaKeydown(host: ColorAreaInputHost, event: KeyboardEvent): void {
@@ -182,20 +212,20 @@ export function onColorAreaKeydown(host: ColorAreaInputHost, event: KeyboardEven
       dy = -colorAreaDeltaNative(y, baseStep * 10);
       break;
     case "Home":
-      host._applyChannelPatch(snapAxisMinMax(state, "x", false));
-      return;
     case "End":
-      host._applyChannelPatch(snapAxisMinMax(state, "x", true));
-      return;
+      break;
     default:
       handled = false;
   }
   if (!handled) return;
   event.preventDefault();
-  const prev = rgbFromProps(state);
-  host._applyChannelPatch(applyDeltaToAxes(state, x, y, dx, dy));
-  const next = rgbFromProps(host._axisState());
-  if (prev.r !== next.r || prev.g !== next.g || prev.b !== next.b) {
+  if (event.key === "Home" || event.key === "End") {
+    host._applyChannelPatch(snapAxisMinMax(state, "x", event.key === "End"));
+  } else {
+    host._applyChannelPatch(applyDeltaToAxes(state, x, y, dx, dy));
+  }
+  /* Compare native channels, not RGB: hue / saturation moves on achromatic colors leave RGB unchanged. */
+  if (channelsDiffer(state, host._axisState())) {
     host._emit("vu-input");
     host._emit("vu-change");
   }

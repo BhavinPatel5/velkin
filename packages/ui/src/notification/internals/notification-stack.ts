@@ -33,6 +33,9 @@ type StackFrame = {
 /** Manages stack fan layout for `<vu-notification layout="stack">`. */
 export class NotificationStackLayout {
   private _bound = false;
+  /** List element + listeners added by `_bindHover`, removed again in `disconnect`. */
+  private _boundList: HTMLElement | null = null;
+  private _boundListeners: Array<[string, EventListener]> = [];
   private _expanded = false;
   private _clickPinned = false;
   private _lastFrontNatural = 0;
@@ -67,6 +70,12 @@ export class NotificationStackLayout {
     this._rafId = null;
     this._enterRafId = null;
     this._ro?.disconnect();
+    // The shadow list survives a re-attach; drop our listeners so rebinding does not stack them.
+    for (const [type, listener] of this._boundListeners) {
+      this._boundList?.removeEventListener(type, listener);
+    }
+    this._boundListeners = [];
+    this._boundList = null;
     this._bound = false;
     this._expanded = false;
     this._clickPinned = false;
@@ -86,17 +95,30 @@ export class NotificationStackLayout {
 
   private _config(): StackConfig {
     const style = getComputedStyle(this.getHost());
+    /* Length knobs are theme tokens (`var(--vu-space-*)`), which a custom property does not
+       resolve to px. The stack list carries them on real properties (padding = inset,
+       row-gap = hover gap, column-gap = peek; no layout effect, every child is absolute), so the
+       computed values come back in px. Fallbacks match the default space steps. */
+    const list = this.getRoot()?.querySelector('[part="list"]');
+    const listStyle = list instanceof HTMLElement ? getComputedStyle(list) : null;
+    const px = (fromList: string | undefined, knob: string, fallback: number): number => {
+      const resolved = Number.parseFloat(fromList ?? "");
+      if (Number.isFinite(resolved) && resolved >= 0 && /px$/.test((fromList ?? "").trim())) {
+        return resolved;
+      }
+      const raw = Number.parseFloat(style.getPropertyValue(knob));
+      return Number.isFinite(raw) ? raw : fallback;
+    };
     return {
-      hoverGap: Number.parseFloat(style.getPropertyValue("--nt-stack-hover-gap")) || 8,
+      hoverGap: px(listStyle?.rowGap, "--nt-stack-hover-gap", 8),
       fanLimit: Number.parseInt(style.getPropertyValue("--nt-stack-fan-limit"), 10) || 3,
-      peek: Number.parseFloat(style.getPropertyValue("--nt-stack-peek")) || 12,
+      peek: px(listStyle?.columnGap, "--nt-stack-peek", 12),
       scaleStep: Number.parseFloat(style.getPropertyValue("--nt-stack-scale-step")) || 0.05,
-      transitionMs:
-        motionDurationMs(
-          parseDurationMs(style.getPropertyValue("--nt-stack-transition-ms")) ||
-            MOTION_DURATION_MS.slow,
-        ),
-      inset: Number.parseFloat(style.getPropertyValue("--nt-stack-inset")) || 18,
+      transitionMs: motionDurationMs(
+        parseDurationMs(style.getPropertyValue("--nt-stack-transition-ms")) ||
+          MOTION_DURATION_MS.slow,
+      ),
+      inset: px(listStyle?.paddingBlockStart, "--nt-stack-inset", 18),
     };
   }
 
@@ -108,10 +130,11 @@ export class NotificationStackLayout {
     return notificationMotionEdge(this.getPosition()) === "top";
   }
 
+  /** Collapsed peek (lift) and expanded fan (offset) are both translate only (no inset moves). */
   private _frameTranslate(frame: StackFrame): { x: number; y: number } {
-    if (!this._expanded) return { x: 0, y: 0 };
-    const delta = this._peekSign() * frame.offset;
-    return { x: 0, y: delta };
+    const distance = this._expanded ? frame.offset : frame.lift;
+    if (!distance) return { x: 0, y: 0 };
+    return { x: 0, y: this._peekSign() * distance };
   }
 
   private _frameTransform(frame: StackFrame): string {
@@ -124,22 +147,27 @@ export class NotificationStackLayout {
     const list = this.getRoot()?.querySelector('[part="list"]');
     if (!(list instanceof HTMLElement)) return;
     this._bound = true;
+    this._boundList = list;
     const expand = () => this._fanOut(true);
     const collapse = () => {
       this._clickPinned = false;
       this._fanOut(false);
     };
-    list.addEventListener("mouseenter", expand);
-    list.addEventListener("mousemove", expand);
-    list.addEventListener("mouseleave", collapse);
-    list.addEventListener("click", () => {
+    const on = (type: string, listener: EventListener) => {
+      list.addEventListener(type, listener);
+      this._boundListeners.push([type, listener]);
+    };
+    on("mouseenter", expand);
+    on("mousemove", expand);
+    on("mouseleave", collapse);
+    on("click", () => {
       if (!this.getExpandOnClick()) return;
       this._clickPinned = true;
       this._fanOut(true);
     });
-    list.addEventListener("focusin", expand);
-    list.addEventListener("focusout", (event) => {
-      const next = event.relatedTarget;
+    on("focusin", expand);
+    on("focusout", (event) => {
+      const next = (event as FocusEvent).relatedTarget;
       if (next instanceof Node && list.contains(next)) return;
       collapse();
     });
@@ -237,19 +265,6 @@ export class NotificationStackLayout {
     return height;
   }
 
-  private _applyAnchorInset(el: HTMLElement, frame: StackFrame): void {
-    const { inset } = this._config();
-    const edge = inset + frame.lift;
-
-    if (this._isTopStack()) {
-      el.style.insetBlockStart = `${edge}px`;
-      el.style.insetBlockEnd = "";
-    } else {
-      el.style.insetBlockEnd = `${edge}px`;
-      el.style.insetBlockStart = "";
-    }
-  }
-
   private _applyFrame(
     el: HTMLElement,
     index: number,
@@ -259,6 +274,12 @@ export class NotificationStackLayout {
     enterBase: { x: number; y: number },
   ): void {
     const transform = this._frameTransform(frame);
+
+    /* Held by a swipe, which owns the opacity and moves without a transition. */
+    if (el.style.translate) {
+      el.style.transform = transform;
+      return;
+    }
 
     if (entering) {
       el.style.transition = "none";
@@ -329,7 +350,6 @@ export class NotificationStackLayout {
       frame.hidden &&
       (el.classList.contains("is-overflow-fading") || crossingOverflow);
 
-    this._applyAnchorInset(el, frame);
     this._applyFrame(el, index, frame, transition, entering, enterBase);
 
     if (!entering) {
@@ -496,11 +516,7 @@ export class NotificationStackLayout {
         requestAnimationFrame(() => this.schedule());
       } else {
         const nextSize = this._expanded ? expandedHeight : collapsedHeight;
-        const animateSize =
-          this._expanded &&
-          listEl.getBoundingClientRect().height > 0 &&
-          prevIds.length > items.length;
-        this._setListBlockSize(listEl, nextSize, animateSize);
+        this._setListBlockSize(listEl, nextSize);
         listEl.style.setProperty("--nt-front-height", `${effectiveFront}px`);
       }
 
@@ -531,24 +547,12 @@ export class NotificationStackLayout {
     );
   }
 
-  private _setListBlockSize(listEl: HTMLElement, nextPx: number, animate: boolean): void {
-    if (!animate || nextPx <= 0) {
-      listEl.style.blockSize = nextPx > 0 ? `${nextPx}px` : "";
-      listEl.style.height = nextPx > 0 ? `${nextPx}px` : "";
-      return;
-    }
-
-    const prevPx = listEl.getBoundingClientRect().height;
-    if (Math.abs(prevPx - nextPx) < 0.5) {
-      listEl.style.blockSize = `${nextPx}px`;
-      listEl.style.height = `${nextPx}px`;
-      return;
-    }
-
-    listEl.style.blockSize = `${prevPx}px`;
-    listEl.style.height = `${prevPx}px`;
-    void listEl.offsetHeight;
-    listEl.style.blockSize = `${nextPx}px`;
-    listEl.style.height = `${nextPx}px`;
+  /**
+   * Sizes the (invisible) list box once per layout pass. It never transitions: items are anchored
+   * to the viewport edge by a fixed inset and move with transform, so a snap here is not visible.
+   */
+  private _setListBlockSize(listEl: HTMLElement, nextPx: number): void {
+    listEl.style.blockSize = nextPx > 0 ? `${nextPx}px` : "";
+    listEl.style.height = "";
   }
 }

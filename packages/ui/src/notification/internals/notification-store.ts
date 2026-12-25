@@ -3,11 +3,7 @@ import type {
   VuNotificationColor,
   VuNotificationItem,
   VuNotificationTextAlign,
-  VuNotificationVariant,
 } from "../notification.types.js";
-
-export const NOTIFICATION_REMOVAL_MS = 400;
-export const NOTIFICATION_CLEAR_STAGGER_MS = 80;
 
 const DEFAULT_COLOR: VuNotificationColor = "default";
 const DEFAULT_ALIGN: VuNotificationTextAlign = "start";
@@ -17,7 +13,7 @@ export function notificationMatchesDuplicate(
   item: VuNotificationItem,
   input: VuNotificationAddInput,
 ): boolean {
-  if (item.removing || item.state === "loading" || item.custom) return false;
+  if (item.removing || item.state === "loading" || item.custom || input.content) return false;
   return (
     item.title === (input.title ?? "") &&
     item.message === (input.message ?? "") &&
@@ -33,14 +29,13 @@ export function notificationMatchesDuplicate(
 export function createNotificationItem(
   id: number,
   input: VuNotificationAddInput,
-  defaults: { removable: boolean; variant: VuNotificationVariant },
+  defaults: { closable: boolean },
 ): VuNotificationItem {
   return {
     id,
     title: input.title ?? "",
     message: input.message ?? "",
     color: input.color ?? DEFAULT_COLOR,
-    variant: input.variant ?? defaults.variant,
     duration: input.duration,
     image: input.image,
     imageAlt: input.imageAlt,
@@ -51,7 +46,7 @@ export function createNotificationItem(
     count: 1,
     custom: Boolean(input.content),
     actionLabel: input.action?.label,
-    removable: input.removable ?? defaults.removable,
+    closable: input.closable ?? defaults.closable,
     itemClass: input.itemClass,
     itemStyle: input.itemStyle,
     durationMs: null,

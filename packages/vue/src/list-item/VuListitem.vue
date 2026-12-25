@@ -2,6 +2,8 @@
 export type {
   VuListitemActivateDetail,
   VuListitemSize,
+  VuListitemSwipeChangeDetail,
+  VuListitemSwipeSide,
   VuListSelectionMode,
 } from "@velkin/ui/list-item";
 </script>
@@ -12,6 +14,8 @@ import "@velkin/ui/list-item";
 import {
   VuListitemActivateDetail,
   VuListitemSize,
+  VuListitemSwipeChangeDetail,
+  VuListitemSwipeSide,
   VuListSelectionMode,
 } from "@velkin/ui/list-item";
 
@@ -27,14 +31,15 @@ export interface Props {
   rel?: string;
   size?: VuListitemSize | undefined;
   selected?: boolean;
-  dense?: boolean;
   disabled?: boolean;
+  swipeOpen?: "" | VuListitemSwipeSide;
   itemTabIndex?: number;
+  listSize?: "" | VuListitemSize;
   listSelectionMode?: "" | VuListSelectionMode;
 }
 defineOptions({ name: "ListItem" });
 
-const vueProps = defineProps<Props>();
+const vueProps = withDefaults(defineProps<Props>(), { selected: undefined, disabled: undefined });
 
 const attrs = useAttrs();
 const defaults = reactive({} as Props);
@@ -46,10 +51,12 @@ const vDefaults = {
   },
 };
 
-let hasRendered = false;
+/** Props that the app has passed at least once. */
+const passed = new Set<string>();
 
 const emit = defineEmits<{
   (e: "vu-activate", payload: CustomEvent<VuListitemActivateDetail>): void;
+  (e: "vu-swipe-change", payload: CustomEvent<VuListitemSwipeChangeDetail>): void;
 }>();
 
 const slots = useSlots() as Slots;
@@ -58,17 +65,18 @@ const render = () => {
   const eventProps = {
     onVuActivate: (event: CustomEvent<VuListitemActivateDetail>) =>
       emit("vu-activate", event as CustomEvent<VuListitemActivateDetail>),
+    onVuSwipeChange: (event: CustomEvent<VuListitemSwipeChangeDetail>) =>
+      emit("vu-swipe-change", event as CustomEvent<VuListitemSwipeChangeDetail>),
   };
   const props = eventProps as typeof eventProps & Props;
 
   for (const p in vueProps) {
     const v = vueProps[p as keyof Props];
-    if (v !== undefined || hasRendered) {
+    if (v !== undefined) passed.add(p);
+    if (passed.has(p)) {
       (props[p as keyof Props] as unknown) = v ?? defaults[p as keyof Props];
     }
   }
-
-  hasRendered = true;
 
   return h("vu-listitem", { ...attrs, ...props }, assignSlotNodes(slots));
 };

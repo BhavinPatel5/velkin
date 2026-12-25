@@ -65,9 +65,7 @@ export function measureNavbarOverflow(host: NavbarOverflowMeasureHost): void {
       }
 
       const measureSlot = (name: string) => {
-        const slot = root.querySelector(
-          `slot[name="${name}"]`,
-        ) as HTMLSlotElement | null;
+        const slot = root.querySelector(`slot[name="${name}"]`) as HTMLSlotElement | null;
         if (!slot) return 0;
         const els = slot.assignedElements({ flatten: true });
         if (!els.length) return 0;

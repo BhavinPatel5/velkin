@@ -16,4 +16,4 @@ npm install
 npm run dev
 ```
 
-Generated projects include universal `AGENTS.md`, multi-client MCP configs (Cursor, VS Code, Claude, Antigravity, Windsurf), and agent playbooks/skills. You can also run `npx velkin-mcp init` on an existing application.
+Generated projects include universal `AGENTS.md`, multi-client MCP configs (Cursor, VS Code, Claude, Antigravity, Windsurf), and agent playbooks/skills. You can also run `npx -y @velkin/mcp init` on an existing application.

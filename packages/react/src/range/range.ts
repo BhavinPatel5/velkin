@@ -7,7 +7,7 @@ import {
   VuRangeInvalidDetail,
 } from "@velkin/ui/range";
 
-export const VuRange = createComponent({
+const component = createComponent({
   displayName: "Range",
   react: React,
   tagName: "vu-range",
@@ -18,4 +18,10 @@ export const VuRange = createComponent({
     onVuClear: "vu-clear" as EventName<CustomEvent<VuRangeClearDetail>>,
   },
 });
+
+/** Adds the props @lit/react omits because they share a name with a native HTMLElement member. */
+export const VuRange = component as React.ForwardRefExoticComponent<
+  React.ComponentPropsWithRef<typeof component> &
+    Partial<Pick<VuRangeElement, "prefix" | "ariaLabel">>
+>;
 export type * from "@velkin/ui/range";

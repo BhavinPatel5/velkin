@@ -1,8 +1,7 @@
 import { html, LitElement, type PropertyValues } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { customElement, property, state } from "lit/decorators.js";
 import { skeletonLoaderStyles } from "./skeleton-loader.style.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
-
 
 export type { VuSkeletonLoaderSlot } from "./skeleton-loader.types.js";
 
@@ -33,9 +32,16 @@ export class VuSkeletonLoader extends LitElement {
   /** Shows the `placeholder` slot and sets `aria-busy` when true. */
   @property({ type: Boolean, reflect: true }) loading = false;
 
+  /** True once `loading` has changed after first render: enables the swap fade. */
+  @state() private _swapped = false;
+
   override connectedCallback(): void {
     super.connectedCallback();
     this._syncAriaBusy();
+  }
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("loading") && this.hasUpdated) this._swapped = true;
   }
 
   override updated(changed: PropertyValues<this>): void {
@@ -50,7 +56,7 @@ export class VuSkeletonLoader extends LitElement {
 
   override render() {
     return html`
-      <div part="container">
+      <div part="container" class=${this._swapped ? "swapped" : ""}>
         <div part="placeholder" ?hidden=${!this.loading}>
           <slot name="placeholder"></slot>
         </div>

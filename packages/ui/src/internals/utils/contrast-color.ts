@@ -7,7 +7,7 @@
  *
  * Always declare a CSS fallback first; wrap the enhance rule in `@supports`.
  *
- * 
+ *
  */
 
 export type RgbChannels = { r: number; g: number; b: number };
@@ -39,9 +39,7 @@ export function parseCssRgb(color: string): RgbChannels | null {
     return null;
   }
 
-  const m = trimmed.match(
-    /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i,
-  );
+  const m = trimmed.match(/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i);
   if (!m) return null;
   return {
     r: Math.min(255, Math.max(0, Number(m[1]))),
@@ -73,10 +71,7 @@ export function relativeLuminance(rgb: RgbChannels): number {
 
 export type LuminanceMode = "perceived" | "wcag";
 
-function luminanceOf(
-  rgb: RgbChannels,
-  mode: LuminanceMode = "perceived",
-): number {
+function luminanceOf(rgb: RgbChannels, mode: LuminanceMode = "perceived"): number {
   return mode === "wcag" ? relativeLuminance(rgb) : perceivedLuminance(rgb);
 }
 
@@ -111,10 +106,7 @@ export type ContrastOnFillOptions = {
  * Pick an opaque FG string for canvas / SVG paints against a solid fill.
  * Defaults: black on light fills, white on dark fills.
  */
-export function contrastOnFill(
-  color: string,
-  options: ContrastOnFillOptions = {},
-): string {
+export function contrastOnFill(color: string, options: ContrastOnFillOptions = {}): string {
   const {
     onLight = "#000000",
     onDark = "#ffffff",
@@ -130,10 +122,7 @@ export function contrastOnFill(
 /**
  * Semi-transparent overlay for patterns / ripples on a solid fill.
  */
-export function contrastOverlay(
-  color: string,
-  options: ContrastOnFillOptions = {},
-): string {
+export function contrastOverlay(color: string, options: ContrastOnFillOptions = {}): string {
   return contrastOnFill(color, {
     onLight: "rgba(0,0,0,0.55)",
     onDark: "rgba(255,255,255,0.6)",
@@ -147,10 +136,7 @@ export function contrastOverlay(
  * Theme preview ink: primary on light swatches, inverse on dark.
  * Unparseable / non-hex CSS values fall back to `onLight` (theme text).
  */
-export function contrastThemeInk(
-  color: string,
-  options: ContrastOnFillOptions = {},
-): string {
+export function contrastThemeInk(color: string, options: ContrastOnFillOptions = {}): string {
   return contrastOnFill(color, {
     onLight: "var(--vu-color-foreground)",
     onDark: "var(--vu-color-foreground)",
@@ -224,10 +210,7 @@ export function cssOnFill(options: CssOnFillOptions): string {
 
   const fill = asCssVarRef(fillVar);
   const enhanceSelector = `${selector}${enhanceSuffix}`;
-  const fallbackRule =
-    fallback === false
-      ? ""
-      : `${selector} {\n  ${property}: ${fallback};\n}\n`;
+  const fallbackRule = fallback === false ? "" : `${selector} {\n  ${property}: ${fallback};\n}\n`;
 
   return `${fallbackRule}@supports ${CONTRAST_COLOR_SUPPORT_QUERY} {
   ${enhanceSelector} {

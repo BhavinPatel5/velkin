@@ -1,5 +1,8 @@
 import { css } from "lit";
 import { overlaySurfaceGuard } from "../internals/styles/overlay-surface-guard.css.js";
+import { directionHost } from "../internals/styles/direction.css.js";
+import { chromeItem, chromeItemTokens } from "../internals/styles/chrome-item.css.js";
+import { rowStateTokens, rowStates } from "../internals/styles/row-states.css.js";
 import {
   menuOverlayCohesionHost,
   menuOverlayCohesionSize,
@@ -11,6 +14,9 @@ import {
 
 export const breadcrumbStyles = css`
   ${overlaySurfaceGuard}
+  ${directionHost}
+  ${chromeItemTokens}
+  ${rowStateTokens}
 
   :host {
     display: block;
@@ -21,16 +27,28 @@ export const breadcrumbStyles = css`
     --bc-overflow-radius: var(--menu-overlay-radius);
     --menu-panel-radius: var(--bc-overflow-radius);
     --menu-panel-pad: var(--bc-overflow-pad);
-    /* Ellipsis hit target — tracks size so it aligns with crumb link height. */
+    /* Ellipsis hit target — tracks size so it aligns with crumb link height (>= 24px target). */
     --bc-ellipsis-size: calc(var(--vu-spacing) * 6);
+    /* Overflow rows use the menu row hover (menu cohesion). */
+    --row-hover-bg: var(--menu-overlay-hover);
     ${menuPanelRadiusTokens}
   }
 
   ${menuOverlayCohesionSize}
 
+  /* Ellipsis trigger = a square chrome item sized like a crumb link (>= 24px target). */
+  :host,
+  :host([size]) {
+    --chrome-item-block-size: var(--bc-ellipsis-size);
+    --chrome-item-px: var(--vu-space-0);
+    --chrome-item-radius: var(--vu-control-radius-sm);
+  }
+
+  /* Items and the ellipsis are made non-interactive by the group relay (rule 20: never
+     pointer-events on the host). */
   :host([disabled]) {
-    pointer-events: none;
     opacity: var(--vu-opacity-disabled-control);
+    cursor: var(--vu-cursor-disabled);
   }
   /* Avoid stacking with link/ellipsis opacity under the host dim. */
   :host([disabled]) [part="ellipsis-button"] {
@@ -43,8 +61,7 @@ export const breadcrumbStyles = css`
   }
 
   /* The flex container — flex-wrap lets long trails wrap onto subsequent lines
-     instead of overflowing horizontally. 'order' on slotted items powers the
-     ellipsis-in-the-middle layout. */
+     instead of overflowing horizontally. */
   [part="list"] {
     display: flex;
     flex-wrap: wrap;
@@ -58,7 +75,7 @@ export const breadcrumbStyles = css`
 
   :host([size="sm"]) {
     --breadcrumb-item-gap: var(--vu-spacing);
-    --bc-ellipsis-size: calc(var(--vu-spacing) * 5);
+    --bc-ellipsis-size: var(--vu-target-min);
     --breadcrumb-size-icon: 1em;
     font-size: var(--vu-font-size-xs);
   }
@@ -74,7 +91,6 @@ export const breadcrumbStyles = css`
   }
 
   ::slotted(vu-breadcrumb-item) {
-    /* The 'order' value is set inline by the parent when collapsing. */
     min-inline-size: 0;
   }
 
@@ -109,11 +125,12 @@ export const breadcrumbStyles = css`
     display: inline-flex;
     align-items: center;
     color: var(--vu-color-foreground);
-    opacity: 0.45;
+    opacity: var(--vu-opacity-muted);
     user-select: none;
   }
-  [part="ellipsis-separator"]::before {
-    content: var(--breadcrumb-separator, "/");
+  /* Chevron separator; chevron-forward mirrors itself in RTL (vu-icon), so it points toward the leaf. */
+  [part="ellipsis-separator"] vu-icon {
+    font-size: 0.875em;
   }
 
   [part="ellipsis-button"] {
@@ -122,34 +139,24 @@ export const breadcrumbStyles = css`
     justify-content: center;
     inline-size: var(--bc-ellipsis-size);
     block-size: var(--bc-ellipsis-size);
-    padding: 0;
     border: none;
     background: transparent;
-    color: var(--vu-color-foreground);
-    border-radius: var(--vu-radius-sm);
+    /* Same muted tone as inactive crumb links (opacity token, not a raw 0.65). */
+    color: color-mix(in oklab, var(--vu-color-foreground) 72%, transparent);
     cursor: pointer;
     user-select: none;
     -webkit-tap-highlight-color: transparent;
-    opacity: 0.65;
-    transition:
-      background var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      color var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      opacity var(--vu-duration-normal) var(--vu-ease-out-cubic);
   }
+
+  ${chromeItem({ item: '[part="ellipsis-button"]' })}
+
   @media (hover: hover) {
     [part="ellipsis-button"]:hover {
-      background: var(--vu-color-hover-tint);
-      opacity: 1;
+      color: var(--vu-color-foreground);
     }
   }
-  [part="ellipsis-button"]:active {
-    background: var(--vu-color-active-tint);
-    opacity: 1;
-  }
-  [part="ellipsis-button"]:focus-visible {
-    outline: none;
-    box-shadow: var(--vu-focus-ring);
-    opacity: 1;
+  [part="ellipsis-button"]:is(:active, [aria-expanded="true"], :focus-visible) {
+    color: var(--vu-color-foreground);
   }
   [part="ellipsis-button"][hidden] {
     display: none;
@@ -176,9 +183,7 @@ export const breadcrumbStyles = css`
         background: var(--vu-color-surface-hover);
       }
     }
-    [part="ellipsis-button"]:focus-visible,
-    [part="overflow-item"]:focus-visible,
-    [part="overflow-expand"]:focus-visible {
+    [part="ellipsis-button"]:focus-visible {
       box-shadow: none;
       outline: var(--vu-border-width-emphasis) solid currentColor;
       outline-offset: var(--vu-space-half);
@@ -195,13 +200,16 @@ export const breadcrumbStyles = css`
     }
   }
 
-  /* Overflow dropdown — bordered overlay with elevation shadow (shadcn Popover). */
+  /* Overflow dropdown — bordered overlay with elevation shadow. */
   [part="overflow-menu"] {
     position: fixed;
-    left: var(--vu-bc-left, var(--vu-spacing));
-    top: var(--vu-bc-top, var(--vu-spacing));
-    width: var(--vu-bc-width, max-content);
-    min-inline-size: min(100vw, calc(var(--vu-spacing) * 44));
+    /* Clear the UA [popover] inset:0 — with right:0 still set, RTL resolves the over-constrained
+       box from the right edge and ignores left, stranding the menu at the viewport edge. */
+    inset: auto;
+    left: var(--breadcrumb-menu-left, var(--vu-spacing));
+    top: var(--breadcrumb-menu-top, var(--vu-spacing));
+    width: var(--breadcrumb-menu-width, max-content);
+    min-inline-size: min(100vw, var(--menu-overlay-min-inline-size));
     max-block-size: calc(var(--vu-spacing) * 35);
     overflow-x: hidden;
     overflow-y: auto;
@@ -223,40 +231,21 @@ export const breadcrumbStyles = css`
     inline-size: 100%;
     box-sizing: border-box;
     text-align: start;
-    min-block-size: var(--menu-overlay-row-min-block-size);
+    --row-height: var(--menu-overlay-row-min-block-size);
     padding-block: var(--menu-overlay-row-pad-block);
     padding-inline: var(--menu-overlay-row-pad-inline);
     margin: 0;
     border: none;
     ${menuPanelItemCorners}
-    background: transparent;
-    color: inherit;
     font: inherit;
     font-weight: var(--vu-font-weight-medium);
     cursor: pointer;
     user-select: none;
     -webkit-tap-highlight-color: transparent;
-    transition:
-      background var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      color var(--vu-duration-normal) var(--vu-ease-out-cubic);
   }
 
-  @media (hover: hover) {
-    [part="overflow-item"]:hover:not(:disabled) {
-      background: var(--menu-overlay-hover);
-    }
-  }
-  [part="overflow-item"]:active:not(:disabled) {
-    background: var(--menu-overlay-hover);
-  }
-  [part="overflow-item"]:focus-visible {
-    outline: none;
-    box-shadow: var(--vu-focus-ring);
-  }
-  [part="overflow-item"]:disabled {
-    cursor: not-allowed;
-    opacity: var(--vu-opacity-disabled-control);
-  }
+  /* Menu rows: hover / press / inset focus (the panel scrolls) / disabled from rowStates. */
+  ${rowStates({ row: '[part="overflow-item"], [part="overflow-expand"]', indicator: false })}
 
   [part="overflow-divider"] {
     --divider-margin: calc(var(--vu-spacing) * 0.75) 0;
@@ -268,41 +257,24 @@ export const breadcrumbStyles = css`
     inline-size: 100%;
     box-sizing: border-box;
     text-align: start;
-    padding-block: calc(var(--vu-spacing) * 1);
-    padding-inline: calc(var(--vu-spacing) * 1.5);
+    padding-block: var(--menu-overlay-row-pad-block);
+    padding-inline: var(--menu-overlay-row-pad-inline);
     margin: 0;
-    margin-block-start: calc(var(--vu-spacing) * 0.25);
+    margin-block-start: var(--vu-space-1);
     border: none;
     ${menuPanelItemCorners}
-    background: transparent;
-    color: var(--vu-color-accent);
     font: inherit;
     font-size: var(--vu-font-size-xs);
     font-weight: var(--vu-font-weight-semibold);
     cursor: pointer;
     user-select: none;
     -webkit-tap-highlight-color: transparent;
-    transition: background var(--vu-duration-normal) var(--vu-ease-out-cubic);
-  }
-  @media (hover: hover) {
-    [part="overflow-expand"]:hover {
-      background: var(--menu-overlay-hover);
-    }
-  }
-  [part="overflow-expand"]:active {
-    background: var(--menu-overlay-hover);
-  }
-  [part="overflow-expand"]:focus-visible {
-    outline: none;
-    box-shadow: var(--vu-focus-ring);
+    --row-fg: var(--vu-color-accent-text);
   }
 
   @media (forced-colors: active) {
-    [part="ellipsis-button"]:focus-visible,
-    [part="overflow-item"]:focus-visible,
-    [part="overflow-expand"]:focus-visible {
-      outline: var(--vu-border-width-emphasis) solid CanvasText;
-      box-shadow: none;
+    [part="ellipsis-separator"] {
+      color: CanvasText;
     }
   }
 `;

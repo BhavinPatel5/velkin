@@ -1,20 +1,19 @@
 <script lang="ts">
-export type { VuDividerDirection, VuDividerSize } from "@velkin/ui/divider";
+export type { VuDividerOrientation } from "@velkin/ui/divider";
 </script>
 <script setup lang="ts">
 import { h, useSlots, reactive, useAttrs } from "vue";
 import { assignSlotNodes, Slots } from "@lit-labs/vue-utils/wrapper-utils.js";
 import "@velkin/ui/divider";
-import { VuDividerDirection, VuDividerSize } from "@velkin/ui/divider";
+import { VuDividerOrientation } from "@velkin/ui/divider";
 
 export interface Props {
-  direction?: VuDividerDirection;
+  orientation?: VuDividerOrientation;
   inset?: boolean;
-  size?: VuDividerSize;
 }
 defineOptions({ name: "Divider" });
 
-const vueProps = defineProps<Props>();
+const vueProps = withDefaults(defineProps<Props>(), { inset: undefined });
 
 const attrs = useAttrs();
 const defaults = reactive({} as Props);
@@ -26,7 +25,8 @@ const vDefaults = {
   },
 };
 
-let hasRendered = false;
+/** Props that the app has passed at least once. */
+const passed = new Set<string>();
 
 const slots = useSlots() as Slots;
 
@@ -36,12 +36,11 @@ const render = () => {
 
   for (const p in vueProps) {
     const v = vueProps[p as keyof Props];
-    if (v !== undefined || hasRendered) {
+    if (v !== undefined) passed.add(p);
+    if (passed.has(p)) {
       (props[p as keyof Props] as unknown) = v ?? defaults[p as keyof Props];
     }
   }
-
-  hasRendered = true;
 
   return h("vu-divider", { ...attrs, ...props }, assignSlotNodes(slots));
 };

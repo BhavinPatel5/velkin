@@ -12,5 +12,3 @@ export type VuListChangeDetail = {
 
 /** Density preset forwarded to items when they omit their own `size`. */
 export type VuListSize = "sm" | "md" | "lg";
-
-export type { VuSurfaceTone as VuListTone } from "../internals/utils/surface-tone.js";

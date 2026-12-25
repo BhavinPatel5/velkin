@@ -47,27 +47,84 @@ export function resolveSliderColorSpace(
   return "hsb";
 }
 
+/**
+ * Channel state that cannot be recovered from quantized RGB: hue (lost on grays),
+ * HSV saturation (lost on black), HSL saturation (lost on black / white), and the
+ * last native value written for the edited channel (so sub-RGB-step moves and
+ * hue 360 survive).
+ */
+export interface SliderChannelMemory {
+  h: number;
+  sv: number;
+  sl: number;
+  /** Native value last written for `nativeChannel`, or null when derived from RGB. */
+  native: number | null;
+  nativeChannel: VuColorSliderChannel | null;
+}
+
+export function createSliderMemory(): SliderChannelMemory {
+  return { h: 0, sv: 0, sl: 0, native: null, nativeChannel: null };
+}
+
+/**
+ * Hue written explicitly in an `hsl()` / `hsla()` string (e.g. `hsl(200 0% 100%)`), or null.
+ * Lets hosts such as `vu-color-picker` hand the slider an exact hue even when the color is achromatic.
+ */
+export function explicitHueFromCss(value: string): number | null {
+  const m = /^\s*hsla?\(\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)(deg|grad|rad|turn)?[\s,]/i.exec(
+    value,
+  );
+  if (!m) return null;
+  const n = Number(m[1]);
+  if (!Number.isFinite(n)) return null;
+  const unit = (m[2] ?? "deg").toLowerCase();
+  const deg =
+    unit === "grad"
+      ? n * 0.9
+      : unit === "rad"
+        ? (n * 180) / Math.PI
+        : unit === "turn"
+          ? n * 360
+          : n;
+  if (deg === 360) return 360;
+  return ((deg % 360) + 360) % 360;
+}
+
+/** Re-derives memory from an externally supplied color; keeps hue / saturation where RGB is achromatic. */
+export function nextSliderMemory(
+  parsed: ParsedColor,
+  prior: SliderChannelMemory,
+  keepHue = false,
+  explicitHue: number | null = null,
+): SliderChannelMemory {
+  const hsv = rgbToHsv(parsed.rgb);
+  const hsl = rgbToHsl(parsed.rgb);
+  return {
+    h: explicitHue ?? (keepHue || isGrayRgb(parsed.rgb) ? prior.h : hsv.h),
+    sv: hsv.v === 0 ? prior.sv : hsv.s,
+    sl: hsl.l === 0 || hsl.l === 100 ? prior.sl : hsl.s,
+    native: null,
+    nativeChannel: null,
+  };
+}
+
 export function readSliderNative(
   parsed: ParsedColor,
   space: VuColorSliderColorSpace,
   ech: VuColorSliderChannel,
-  hueMemory: number,
+  mem: SliderChannelMemory,
 ): number {
+  if (mem.native !== null && mem.nativeChannel === ech) return mem.native;
   const { rgb, alpha } = parsed;
-  const hsv = rgbToHsv(rgb);
-  const hsl = rgbToHsl(rgb);
   switch (ech) {
     case "hue":
-      if (space === "hsl") {
-        return isGrayRgb(rgb) ? hueMemory : hsl.h;
-      }
-      return isGrayRgb(rgb) ? hueMemory : hsv.h;
+      return mem.h;
     case "saturation":
-      return space === "hsl" ? hsl.s : hsv.s;
+      return space === "hsl" ? mem.sl : mem.sv;
     case "brightness":
-      return hsv.v;
+      return rgbToHsv(rgb).v;
     case "lightness":
-      return hsl.l;
+      return rgbToHsl(rgb).l;
     case "alpha":
       return alpha;
     case "red":
@@ -77,58 +134,71 @@ export function readSliderNative(
     case "blue":
       return rgb.b;
     default:
-      return hsv.h;
+      return mem.h;
   }
 }
 
+/**
+ * Writes `native` into `ech`. Hue / saturation come from `mem` (never re-derived
+ * from the quantized RGB), so achromatic colors keep their hue and saturation.
+ */
 export function writeSliderNative(
   parsed: ParsedColor,
   space: VuColorSliderColorSpace,
   ech: VuColorSliderChannel,
   native: number,
-): ParsedColor {
+  mem: SliderChannelMemory,
+): { parsed: ParsedColor; memory: SliderChannelMemory } {
   const { rgb, alpha } = parsed;
   const hsv = rgbToHsv(rgb);
   const hsl = rgbToHsl(rgb);
   const n = native;
+  const keep = (next: ParsedColor, patch: Partial<SliderChannelMemory>) => ({
+    parsed: next,
+    memory: {
+      ...nextSliderMemory(next, mem, true),
+      ...patch,
+      native: n,
+      nativeChannel: ech,
+    },
+  });
   switch (ech) {
     case "hue": {
-      const nh = ((clamp(n, 0, 360) % 360) + 360) % 360;
-      if (space === "hsl") {
-        return { rgb: hslToRgb(nh, hsl.s, hsl.l), alpha };
-      }
-      return { rgb: hsvToRgb(nh, hsv.s, hsv.v), alpha };
+      const nh = clamp(n, 0, 360);
+      const next =
+        space === "hsl"
+          ? { rgb: hslToRgb(nh % 360, mem.sl, hsl.l), alpha }
+          : { rgb: hsvToRgb(nh % 360, mem.sv, hsv.v), alpha };
+      return keep(next, { h: nh, sv: mem.sv, sl: mem.sl });
     }
     case "saturation": {
       const ns = clamp(n, 0, 100);
       if (space === "hsl") {
-        return { rgb: hslToRgb(hsl.h, ns, hsl.l), alpha };
+        return keep({ rgb: hslToRgb(mem.h, ns, hsl.l), alpha }, { sl: ns });
       }
-      return { rgb: hsvToRgb(hsv.h, ns, hsv.v), alpha };
+      return keep({ rgb: hsvToRgb(mem.h, ns, hsv.v), alpha }, { sv: ns });
     }
     case "brightness":
-      return { rgb: hsvToRgb(hsv.h, hsv.s, clamp(n, 0, 100)), alpha };
+      return keep({ rgb: hsvToRgb(mem.h, mem.sv, clamp(n, 0, 100)), alpha }, { sv: mem.sv });
     case "lightness":
-      return { rgb: hslToRgb(hsl.h, hsl.s, clamp(n, 0, 100)), alpha };
+      return keep({ rgb: hslToRgb(mem.h, mem.sl, clamp(n, 0, 100)), alpha }, { sl: mem.sl });
     case "alpha":
-      return { rgb, alpha: clamp(n, 0, 1) };
+      return keep({ rgb, alpha: clamp(n, 0, 1) }, { sv: mem.sv, sl: mem.sl });
     case "red":
-      return {
-        rgb: { r: Math.round(clamp(n, 0, 255)), g: rgb.g, b: rgb.b },
-        alpha,
-      };
     case "green":
-      return {
-        rgb: { r: rgb.r, g: Math.round(clamp(n, 0, 255)), b: rgb.b },
+    case "blue": {
+      const v = Math.round(clamp(n, 0, 255));
+      const next = {
+        rgb: { ...rgb, [ech === "red" ? "r" : ech === "green" ? "g" : "b"]: v },
         alpha,
       };
-    case "blue":
       return {
-        rgb: { r: rgb.r, g: rgb.g, b: Math.round(clamp(n, 0, 255)) },
-        alpha,
+        parsed: next,
+        memory: { ...nextSliderMemory(next, mem), native: v, nativeChannel: ech },
       };
+    }
     default:
-      return parsed;
+      return { parsed, memory: mem };
   }
 }
 
@@ -179,33 +249,32 @@ export function sliderToPercent(
   parsed: ParsedColor,
   space: VuColorSliderColorSpace,
   channelNorm: VuColorSliderChannel,
-  hueMemory: number,
+  mem: SliderChannelMemory,
 ): number {
   const ech = effectiveSliderChannel(space, channelNorm);
   const [lo, hi] = sliderNativeRange(ech);
-  const v = readSliderNative(parsed, space, ech, hueMemory);
+  const v = readSliderNative(parsed, space, ech, mem);
   return clamp(((v - lo) / (hi - lo)) * 100, 0, 100);
 }
 
 export function sliderFromPercent(
-  parsed: ParsedColor,
   space: VuColorSliderColorSpace,
   channelNorm: VuColorSliderChannel,
   pct: number,
-  hueMemory: number,
 ): number {
   const ech = effectiveSliderChannel(space, channelNorm);
   const [lo, hi] = sliderNativeRange(ech);
-  void hueMemory;
   return lo + (clamp(pct, 0, 100) / 100) * (hi - lo);
 }
 
 export function buildSliderColorObject(
   parsed: ParsedColor,
   space: VuColorSliderColorSpace,
+  mem: SliderChannelMemory,
 ): VuColorSliderColor {
-  const hsv = rgbToHsv(parsed.rgb);
-  const hsl = rgbToHsl(parsed.rgb);
+  /* Hue / saturation come from memory so achromatic colors report the remembered values. */
+  const hsv = { ...rgbToHsv(parsed.rgb), h: mem.h, s: mem.sv };
+  const hsl = { ...rgbToHsl(parsed.rgb), h: mem.h, s: mem.sl };
   return {
     colorSpace: space,
     hue: hsv.h,
@@ -225,11 +294,6 @@ export function quantizeSliderChannel(ech: VuColorSliderChannel, raw: number): n
   if (ech === "hue") return Math.round(raw);
   if (ech === "alpha") return Math.round(raw * 100) / 100;
   return Math.round(raw);
-}
-
-export function nextHueMemory(parsed: ParsedColor, prior: number): number {
-  if (isGrayRgb(parsed.rgb)) return prior;
-  return rgbToHsv(parsed.rgb).h;
 }
 
 export { normalizeSliderChannel };

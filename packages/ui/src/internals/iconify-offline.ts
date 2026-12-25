@@ -17,9 +17,13 @@
  *   registerOfflineIcons(combined, (prefix, data) => VuIcon.registerLocalSet(prefix, data));
  */
 
+import { iconAliasChain } from "../icon/internals/icon-alias.js";
 import type { IconifySetData } from "../icon/icon.types.js";
 
-const ICONIFY_API_BASE = 'https://api.iconify.design';
+const ICONIFY_API_BASE = "https://api.iconify.design";
+
+/** Max icon names per API request (long `icons=` lists hit 414 / proxy limits). */
+const OFFLINE_FETCH_CHUNK = 100;
 
 /** Matches quoted "prefix:icon-name" (prefix must start with a letter so "1:3" etc. are ignored). */
 const QUOTED_ICON_PATTERN = /(["'`])([a-z][a-z0-9-]*:[a-zA-Z0-9_.-]+)\1/g;
@@ -47,7 +51,7 @@ export interface FetchIconsForOfflineOptions {
  * @returns Array of unique icon names (e.g. ["ion:home", "mdi:bell"])
  */
 export function extractIconNames(codePageString: string): string[] {
-  if (!codePageString || typeof codePageString !== 'string') {
+  if (!codePageString || typeof codePageString !== "string") {
     return [];
   }
   const seen = new Set<string>();
@@ -56,7 +60,7 @@ export function extractIconNames(codePageString: string): string[] {
   QUOTED_ICON_PATTERN.lastIndex = 0;
   while ((match = QUOTED_ICON_PATTERN.exec(codePageString)) !== null) {
     const full = match[2];
-    if (full && full.includes(':') && !seen.has(full)) {
+    if (full && full.includes(":") && !seen.has(full)) {
       seen.add(full);
       result.push(full);
     }
@@ -72,18 +76,20 @@ export function extractIconNames(codePageString: string): string[] {
  * @param options - Optional baseUrl for the Iconify API
  * @returns Combined object: { "ion": { prefix, icons, width, height }, "mdi": { ... }, ... }
  *          Use with VuIcon.registerLocalSet(prefix, combined[prefix]) for each prefix.
+ *          Names are requested in chunks of 100; a failed request never rejects the
+ *          whole call — its names land in that set's `_notFound` and the error in `_errors`.
  */
 export async function fetchIconsForOffline(
   iconNames: string[],
-  options: FetchIconsForOfflineOptions = {}
+  options: FetchIconsForOfflineOptions = {},
 ): Promise<CombinedOfflineIcons> {
-  const baseUrl = (options.baseUrl || ICONIFY_API_BASE).replace(/\/$/, '');
+  const baseUrl = (options.baseUrl || ICONIFY_API_BASE).replace(/\/$/, "");
   const byPrefix = new Map<string, string[]>();
 
   for (const full of iconNames) {
     const trimmed = full.trim();
-    if (!trimmed || !trimmed.includes(':')) continue;
-    const [prefix, name] = trimmed.split(':');
+    if (!trimmed || !trimmed.includes(":")) continue;
+    const [prefix, name] = trimmed.split(":");
     const iconName = name?.trim();
     if (!prefix || !iconName) continue;
     // Ignore non-icon patterns (e.g. "1:3"); Iconify prefixes start with a letter
@@ -98,37 +104,72 @@ export async function fetchIconsForOffline(
   }
 
   const combined: CombinedOfflineIcons = {};
+  const errors: Record<string, string> = {};
 
-  await Promise.all(
-    Array.from(byPrefix.entries()).map(async ([prefix, names]) => {
-      const iconsParam = names.join(',');
-      const url = `${baseUrl}/${prefix}.json?icons=${encodeURIComponent(iconsParam)}`;
+  /* One request per prefix chunk keeps URLs short (no 414s); a failing chunk or
+     prefix only loses its own names (reported in `_notFound` / `_errors`). */
+  const requests: Array<{ prefix: string; names: string[] }> = [];
+  for (const [prefix, names] of byPrefix) {
+    for (let i = 0; i < names.length; i += OFFLINE_FETCH_CHUNK) {
+      requests.push({ prefix, names: names.slice(i, i + OFFLINE_FETCH_CHUNK) });
+    }
+  }
+
+  const results = await Promise.allSettled(
+    requests.map(async ({ prefix, names }) => {
+      const url = `${baseUrl}/${encodeURIComponent(prefix)}.json?icons=${encodeURIComponent(names.join(","))}`;
       const res = await fetch(url);
       if (!res.ok) {
         throw new Error(`Iconify API error for ${prefix}: ${res.status} ${res.statusText}`);
       }
-      const json = (await res.json()) as IconifyOfflineSetData;
-      const returnedIcons = json.icons || {};
-      const notFound = names.filter((name) => !returnedIcons[name]);
-      const setData: IconifyOfflineSetData = {
-        prefix,
-        icons: returnedIcons,
-        width: json.width,
-        height: json.height,
-        left: json.left,
-        top: json.top,
-      };
-      if (notFound.length > 0) {
-        setData._notFound = notFound;
-      }
-      combined[prefix] = setData;
-    })
+      return (await res.json()) as IconifyOfflineSetData;
+    }),
   );
 
-  const hasAnyNotFound = Object.values(combined).some((set) => set._notFound && set._notFound.length > 0);
+  results.forEach((result, i) => {
+    const { prefix, names } = requests[i]!;
+    const setData: IconifyOfflineSetData = (combined[prefix] ??= { prefix, icons: {} });
+    const notFound: string[] = [];
+    if (result.status === "fulfilled") {
+      const json = result.value;
+      setData.width ??= json.width;
+      setData.height ??= json.height;
+      setData.left ??= json.left;
+      setData.top ??= json.top;
+      for (const name of names) {
+        const chain = iconAliasChain(json, name);
+        if (!chain) {
+          notFound.push(name);
+          continue;
+        }
+        const iconName = chain.pop()!;
+        setData.icons![iconName] = json.icons![iconName]!;
+        for (const alias of chain) (setData.aliases ??= {})[alias] = json.aliases![alias]!;
+      }
+    } else {
+      errors[prefix] =
+        result.reason instanceof Error ? result.reason.message : String(result.reason);
+      notFound.push(...names);
+    }
+    if (notFound.length > 0) setData._notFound = [...(setData._notFound ?? []), ...notFound];
+  });
+
+  for (const [prefix, set] of Object.entries(combined)) {
+    for (const key of ["width", "height", "left", "top"] as const) {
+      if (set[key] === undefined) delete set[key];
+    }
+    if (Object.keys(set.icons ?? {}).length === 0 && errors[prefix]) delete combined[prefix];
+  }
+
+  const hasAnyNotFound = Object.values(combined).some(
+    (set) => set._notFound && set._notFound.length > 0,
+  );
   if (hasAnyNotFound) {
-    (combined as Record<string, unknown>)['_comment_notFound'] =
-      'Icons listed in _notFound (per set) were not in the API response; add manually if needed.';
+    (combined as Record<string, unknown>)["_comment_notFound"] =
+      "Icons listed in _notFound (per set) were not in the API response; add manually if needed.";
+  }
+  if (Object.keys(errors).length > 0) {
+    (combined as Record<string, unknown>)["_errors"] = errors;
   }
 
   return combined;
@@ -146,11 +187,11 @@ type SetDataForRegister = IconifySetData;
  */
 export function registerOfflineIcons(
   combined: CombinedOfflineIcons & Record<string, unknown>,
-  register: (prefix: string, data: SetDataForRegister) => void
+  register: (prefix: string, data: SetDataForRegister) => void,
 ): void {
   for (const [key, set] of Object.entries(combined)) {
-    if (key.startsWith('_')) continue;
-    if (!set || typeof set !== 'object' || !('icons' in set)) continue;
+    if (key.startsWith("_")) continue;
+    if (!set || typeof set !== "object" || !("icons" in set)) continue;
     const { _notFound: _unused, ...data } = set as IconifyOfflineSetData;
     register(key, data as SetDataForRegister);
   }

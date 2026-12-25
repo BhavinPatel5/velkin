@@ -1,5 +1,11 @@
 import { css } from "lit";
 
+/*
+ * Loading: the host shows a neutral surface until the image decodes, then the image fades in
+ * (opacity only). Empty (no src) and error (no fallback slotted) states show the same
+ * surface with a muted image glyph, so a missing image is never an invisible box.
+ * Consumer `background` on the host still wins (outer styles beat :host).
+ */
 export const imageStyles = css`
   :host {
     display: inline-block;
@@ -7,10 +13,20 @@ export const imageStyles = css`
     max-inline-size: 100%;
     overflow: hidden;
     vertical-align: middle;
+    /* Fill scale (same as vu-skeleton): surface-secondary equals the grouped page colour in
+       light mode, so an empty / broken image vanished on the page; a translucent fill reads on
+       the grey page, white cards and dark surfaces alike. */
+    --image-placeholder-bg: var(--vu-color-fill-secondary);
+    --image-placeholder-fg: var(--vu-color-muted);
+  }
+
+  :host(:not([loaded])) {
+    background-color: var(--image-placeholder-bg);
   }
 
   img,
-  [part="placeholder"] {
+  [part="placeholder"],
+  [part="fallback"] {
     display: block;
     inline-size: 100%;
     block-size: 100%;
@@ -20,6 +36,12 @@ export const imageStyles = css`
   img {
     object-fit: cover;
     object-position: center;
+    opacity: 0;
+    transition: opacity var(--vu-duration-normal) var(--vu-ease-out-fluid);
+  }
+
+  :host([loaded]) img {
+    opacity: 1;
   }
 
   :host([fit="contain"]) img {
@@ -38,29 +60,55 @@ export const imageStyles = css`
     object-fit: scale-down;
   }
 
-  [part="placeholder"] {
-    background: inherit;
+  [part="placeholder"],
+  [part="fallback"] {
+    display: grid;
+    place-items: center;
+    min-block-size: var(--vu-control-height-md);
+    min-inline-size: var(--vu-control-height-md);
+    color: var(--image-placeholder-fg);
+    /* The glyph scales with the frame, so a large empty frame is not a speck. */
+    container-type: size;
   }
 
-  @media (prefers-contrast: more) {
-    [part="placeholder"] {
-      outline: 1px solid var(--vu-color-foreground, currentColor);
-      outline-offset: -1px;
+  .glyph {
+    font-size: clamp(var(--vu-font-size-xl), 22cqmin, var(--vu-space-12));
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    img {
+      transition-duration: var(--vu-duration-instant);
     }
   }
 
+  /* No translucent mid-fade frames; the placeholder surface is already opaque. */
   @media (prefers-reduced-transparency: reduce) {
-    [part="placeholder"] {
-      background: var(--vu-color-surface, Canvas);
+    img {
+      transition: none;
+    }
+  }
+
+  @media (prefers-contrast: more) {
+    [part="placeholder"],
+    [part="fallback"] {
+      outline: var(--vu-border-width) solid var(--vu-color-foreground);
+      outline-offset: calc(-1 * var(--vu-border-width));
     }
   }
 
   @media (forced-colors: active) {
-    [part="placeholder"] {
+    /* The reserved frame stays visible while the image loads. */
+    :host(:not([loaded])) {
+      outline: var(--vu-border-width) solid CanvasText;
+      outline-offset: calc(-1 * var(--vu-border-width));
+    }
+    [part="placeholder"],
+    [part="fallback"] {
       forced-color-adjust: none;
       background: Canvas;
-      outline: 1px solid CanvasText;
-      outline-offset: -1px;
+      color: GrayText;
+      outline: var(--vu-border-width) solid CanvasText;
+      outline-offset: calc(-1 * var(--vu-border-width));
     }
   }
 `;

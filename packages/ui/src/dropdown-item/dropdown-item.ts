@@ -1,5 +1,5 @@
-import { html, LitElement, nothing } from "lit";
-import { customElement, property, query } from "lit/decorators.js";
+import { LitElement, nothing, type PropertyValues } from "lit";
+import { customElement, property, query, state } from "lit/decorators.js";
 import { VuIcon } from "../icon/icon.js";
 import { dropdownItemStyles } from "./dropdown-item.style.js";
 import {
@@ -20,10 +20,7 @@ import type {
   VuDropdownItemSelectDetail,
   VuDropdownItemSize,
 } from "./dropdown-item.types.js";
-import type {
-  DropdownItemSubmenuHost,
-  SubmenuFlyout,
-} from "./internals/dropdown-item.submenu.js";
+import type { DropdownItemSubmenuHost, SubmenuFlyout } from "./internals/dropdown-item.submenu.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
 export type {
@@ -33,6 +30,10 @@ export type {
   VuDropdownItemSize,
 } from "./dropdown-item.types.js";
 import { reflectString } from "../internals/utils/reflect-string.js";
+import { devWarnInvalidPropValue } from "../internals/utils/dev-warn.js";
+import { SlotPresenceController } from "../internals/controllers/slot-presence.js";
+
+const DROPDOWN_ITEM_COLORS: readonly VuDropdownItemColor[] = ["default", "danger"];
 
 /**
  * @element vu-dropdown-item
@@ -71,7 +72,7 @@ import { reflectString } from "../internals/utils/reflect-string.js";
  * @property {string} startIcon - Iconify id for the leading icon.
  * @property {string} endIcon - Iconify id for the trailing icon.
  * @property {string} shortcut - Shortcut hint in the trailing cluster.
- * @property {string} badge - Badge text in the trailing cluster (tone follows `color`).
+ * @property {string} badge - Badge text in the trailing cluster (danger tint when `color="danger"`).
  * @property {string} href - When set, renders an anchor row (`role="menuitem"`).
  * @property {string} target - Anchor target (`_blank`, `_self`, …).
  * @property {string} rel - Anchor `rel` (auto `noopener noreferrer` for `_blank`).
@@ -79,7 +80,7 @@ import { reflectString } from "../internals/utils/reflect-string.js";
  * @property {boolean} checked - Checked state for `checkbox` / `radio` rows.
  * @property {boolean} disabled - Non-interactive row (`aria-disabled`; still focusable in menus).
  * @property {boolean} selected - Selected/active visual (parent-owned state).
- * @property {VuDropdownItemColor} color - Intent for label and hover fill. Default: `default`.
+ * @property {VuDropdownItemColor} color - Row role: `default` or `danger` (destructive). Other values fall back to `default`. Default: `default`.
  * @property {VuDropdownItemSize} size - Row density. Default: `md`.
  *
  * @method getLabel - Returns the effective label string.
@@ -94,6 +95,8 @@ import { reflectString } from "../internals/utils/reflect-string.js";
 @customElement("vu-dropdown-item")
 @withComponentPresets
 export class VuDropdownItem extends LitElement {
+  /* Marks filled slots on the host so empty regions hide in every engine. */
+  private readonly slotPresence = new SlotPresenceController(this);
   static override styles = dropdownItemStyles;
 
   static dependencies: Record<string, CustomElementConstructor> = {
@@ -156,7 +159,7 @@ export class VuDropdownItem extends LitElement {
   @property({ type: Boolean, reflect: true })
   selected = false;
 
-  /** Intent for label and hover fill. */
+  /** Row role: `default` or `danger` (destructive action). */
   @property({ type: String, reflect: true })
   color: VuDropdownItemColor = "default";
 
@@ -167,6 +170,17 @@ export class VuDropdownItem extends LitElement {
   /** @internal Roving tabindex from `<vu-dropdown>`; only one row uses `0`. */
   @property({ type: Number })
   menuTabIndex = -1;
+
+  /**
+   * @internal The pointer is over another enabled row of the same panel. A menu shows one
+   * highlight at a time, so the keyboard-focus fill steps back until the pointer leaves that row.
+   */
+  @state()
+  _peerHovered = false;
+
+  /** @internal Set by the menu when a sibling row has a leading icon, so all labels line up. */
+  @state()
+  _reserveStart = false;
 
   @query('slot[name="submenu"]')
   private _submenuSlot!: HTMLSlotElement;
@@ -229,15 +243,17 @@ export class VuDropdownItem extends LitElement {
     return undefined;
   }
 
-  private _badgeTone(): "neutral" | "success" | "warning" | "danger" {
-    if (
-      this.color === "success" ||
-      this.color === "warning" ||
-      this.color === "danger"
-    ) {
-      return this.color;
-    }
-    return "neutral";
+  private _badgeTone(): "neutral" | "danger" {
+    return this.color === "danger" ? "danger" : "neutral";
+  }
+
+  /** @internal True when this row draws something in the leading column. */
+  hasLeading(): boolean {
+    return (
+      this.kind !== "default" ||
+      !!this.startIcon ||
+      [...this.children].some((el) => el.slot === "start")
+    );
   }
 
   /** Returns the effective label string. */
@@ -260,13 +276,31 @@ export class VuDropdownItem extends LitElement {
     this._submenuFlyout?.hide();
   }
 
+  override willUpdate(changed: PropertyValues<this>): void {
+    super.willUpdate(changed);
+    if (changed.has("color") && !DROPDOWN_ITEM_COLORS.includes(this.color)) {
+      devWarnInvalidPropValue(this, "color", this.color, DROPDOWN_ITEM_COLORS, "default");
+      this.color = "default";
+    }
+  }
+
+  /** The row's `aria-expanded` reads the flyout's `open`: re-render when the flyout toggles. */
+  private readonly _onFlyoutOpenChange = (event: Event): void => {
+    if (event.target === this._submenuFlyout) this.requestUpdate();
+  };
+
   override connectedCallback(): void {
     super.connectedCallback();
+    this.addEventListener("vu-open-change", this._onFlyoutOpenChange);
     promoteDropdownItemSubmenuFlyouts(this._submenuHost);
+    // Re-attach after a DOM move: `disconnectedCallback` unwired the flyout and neither
+    // firstUpdated nor slotchange runs again.
+    if (this.hasUpdated) onDropdownItemSubmenuSlotChange(this._submenuHost);
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.removeEventListener("vu-open-change", this._onFlyoutOpenChange);
     clearDropdownItemSubmenuHoverTimers(this._submenuHost);
     unwireDropdownItemSubmenu(this._submenuHost);
   }
@@ -309,7 +343,17 @@ export class VuDropdownItem extends LitElement {
     );
   }
 
+  /**
+   * The submenu flyout is slotted inside this row's `[part=base]`, so activation from one of
+   * its rows bubbles (composed) through here: that event belongs to the nested row, not to us.
+   */
+  private _fromSubmenu(e: Event): boolean {
+    const flyout = this._submenuFlyout;
+    return !!flyout && e.composedPath().includes(flyout);
+  }
+
   private _onActivate = (e: Event): void => {
+    if (this._fromSubmenu(e)) return;
     if (this.disabled) {
       e.preventDefault();
       e.stopPropagation();
@@ -335,6 +379,7 @@ export class VuDropdownItem extends LitElement {
   };
 
   private _onKeyDown = (e: KeyboardEvent): void => {
+    if (this._fromSubmenu(e)) return;
     if (this.disabled) return;
     if (this._isLink) {
       if (e.key === " ") e.preventDefault();
@@ -361,14 +406,26 @@ export class VuDropdownItem extends LitElement {
     onDropdownItemSubmenuSlotChange(this._submenuHost);
   }
 
-  private _onSubmenuSlotChange = (): void =>
-    onDropdownItemSubmenuSlotChange(this._submenuHost);
+  private _onSubmenuSlotChange = (): void => onDropdownItemSubmenuSlotChange(this._submenuHost);
 
-  private _onRowPointerEnter = (): void =>
+  /** Flags the other rows of this panel (same parent) while the pointer is over this row. */
+  private _markPeersHovered(on: boolean): void {
+    const parent = this.parentElement;
+    if (!parent) return;
+    for (const row of parent.children) {
+      if (row !== this && row instanceof VuDropdownItem) row._peerHovered = on;
+    }
+  }
+
+  private _onRowPointerEnter = (): void => {
+    if (!this.disabled) this._markPeersHovered(true);
     onDropdownItemRowPointerEnter(this._submenuHost);
+  };
 
-  private _onRowPointerLeave = (): void =>
+  private _onRowPointerLeave = (): void => {
+    this._markPeersHovered(false);
     onDropdownItemRowPointerLeave(this._submenuHost);
+  };
 
   override render() {
     const checkedAttr =

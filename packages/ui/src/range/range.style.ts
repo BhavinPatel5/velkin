@@ -2,11 +2,31 @@ import { css } from "lit";
 import { fieldChromeVariantStyles } from "../internals/form/field-chrome.style.js";
 import { fieldValidationStyles } from "../internals/form/field-validation.style.js";
 import { controlSizeMetricsTokens } from "../internals/styles/control-size-metrics.css.js";
+import { directionHost } from "../internals/styles/direction.css.js";
+import { forcedColorsIndicator } from "../internals/styles/forced-colors.css.js";
+import {
+  valueThumb,
+  valueThumbGeometry,
+  valueThumbTokens,
+} from "../internals/styles/value-thumb.css.js";
 
+/**
+ * Track anatomy (all layers span the full track width W, so they share one geometry):
+ * - `.range-rail` — clipped rail; `.range-clip` ends at `to`, `.range-highlight` starts at `from`.
+ * - `.range-thumb-rail--from` / `--to` — carry the visual thumbs (each sets its own `--value-p`).
+ * - `.range-thumb-input--from` / `--to` — native ranges; only their thumbs take pointer input.
+ *
+ * Fill edges, visual thumb centres and native thumb centres all sit at `tw/2 + p·(W − tw)`
+ * (`valueThumbGeometry`, `--value-thumb-w` = native thumb width = `--range-hit`), so the thumb
+ * you see is the thumb you press. Track presses seek the nearest thumb in JS.
+ * `[dragging]` carries `from` / `to` while a thumb is dragged.
+ */
 export const rangeStyles = css`
   ${fieldValidationStyles}
   ${fieldChromeVariantStyles}
   ${controlSizeMetricsTokens}
+  ${directionHost}
+  ${valueThumbTokens}
 
   :host {
     display: inline-block;
@@ -22,32 +42,30 @@ export const rangeStyles = css`
     --range-from-pct: 0%;
     --range-to-pct: 100%;
     --range-highlight-size: 0%;
-    --range-track-size: var(--vu-space-3);
-    --range-thumb-height: var(--range-track-size);
-    --range-thumb-width: calc(var(--range-thumb-height) * 2);
+    /* A 4px rail at every size; the thumb carries the size (20 / 24 / 28). */
+    --range-track-size: var(--vu-space-1);
+    --value-thumb-size: var(--vu-space-6);
+    --range-thumb-size: var(--value-thumb-size);
+    /* Native thumb = pointer target: never under the 24px minimum, centred on the visual. */
+    --range-hit: max(var(--range-thumb-size), var(--vu-target-min));
+    --value-thumb-w: var(--range-hit);
     --range-field-gap: var(--vu-csm-field-gap);
-    --range-py: var(--vu-csm-field-py);
-    --range-px: var(--vu-csm-field-px);
-
-    --range-bg: var(--fc-bg);
-    --range-fg: var(--fc-fg);
-    --range-border: var(--fc-border);
-    --range-shadow: var(--fc-shadow);
-    --range-radius: var(--fc-radius);
 
     --range-track-bg: var(--vu-color-surface-tertiary);
     --range-fill-bg: var(--vu-color-accent);
-    --range-thumb-bg: #ffffff;
-    --range-thumb-shadow: var(--vu-shadow-overlay);
+    --range-rail-radius: var(--vu-radius-full);
+    --range-rail-edge: transparent;
   }
 
-  :host([variant="underline"]) {
-    --range-radius: 0;
-    --fc-radius: 0;
+  :host([size="sm"]) {
+    --value-thumb-size: var(--vu-space-5);
+  }
+
+  :host([size="lg"]) {
+    --value-thumb-size: var(--vu-space-7);
   }
 
   :host([disabled]) {
-    pointer-events: none;
     opacity: var(--vu-opacity-disabled-control);
   }
 
@@ -60,53 +78,6 @@ export const rangeStyles = css`
     inline-size: 100%;
   }
 
-  :host([compact]) {
-    --range-field-gap: var(--vu-space-1);
-  }
-
-  :host([tone="subtle"]) {
-    --range-track-bg: var(--vu-color-surface-secondary);
-  }
-
-  :host([tone="strong"]) {
-    --range-track-bg: color-mix(
-      in oklab,
-      var(--vu-color-foreground) 22%,
-      var(--vu-color-background)
-    );
-  }
-
-  :host([size="sm"]) {
-    --range-track-size: var(--vu-space-2);
-  }
-
-  :host([size="lg"]) {
-    --range-track-size: var(--vu-space-3-5);
-  }
-
-  :host([radius="none"]) {
-    --range-radius: 0;
-    --fc-radius: 0;
-    }
-
-  :host([radius="sm"]) {
-    --range-radius: var(--vu-control-radius-sm);
-      --fc-radius: var(--vu-control-radius-sm);
-  }
-  :host([radius="md"]) {
-    --range-radius: var(--vu-control-radius-md);
-      --fc-radius: var(--vu-control-radius-md);
-  }
-  :host([radius="lg"]) {
-    --range-radius: var(--vu-control-radius-lg);
-      --fc-radius: var(--vu-control-radius-lg);
-  }
-  :host([radius="full"]) {
-    --range-radius: var(--vu-radius-full);
-      --fc-radius: var(--vu-radius-full);
-  }
-
-
   .range-field {
     display: flex;
     flex-direction: column;
@@ -118,7 +89,7 @@ export const rangeStyles = css`
   .range-label {
     display: block;
     color: var(--vu-color-foreground);
-    font-weight: var(--vu-font-weight-medium);
+    font-weight: var(--vu-font-weight-normal);
     font-size: inherit;
     line-height: var(--vu-line-height-snug);
     text-align: start;
@@ -130,6 +101,9 @@ export const rangeStyles = css`
   }
 
   :host:not(:has([slot="label"])) .range-label:not(:has([part="text"])) {
+    display: none;
+  }
+  :host([data-vu-slots]:not([data-vu-slots~="label"])) .range-label:not(:has([part="text"])) {
     display: none;
   }
 
@@ -145,11 +119,24 @@ export const rangeStyles = css`
     gap: var(--vu-space-2);
     inline-size: 100%;
   }
-  :host:not(:has([slot="label"])) .range-header {
+  /* Hidden only when it holds nothing: no label (string or slotted) and no value summary,
+  so a
+     string label stays visible with showvalue="false". */
+  :host:not(:has([slot="label"])) .range-header:not(:has([part="text"], [part="value"])) {
     display: none;
   }
-  :host([showvalue]) .range-header {
-    display: flex;
+  so
+    a
+    string
+    label
+    stays
+    visible
+    with
+    showvalue="false".
+    */
+    :host([data-vu-slots]:not([data-vu-slots~="label"]))
+    .range-header:not(:has([part="text"], [part="value"])) {
+    display: none;
   }
 
   .range-value {
@@ -157,6 +144,8 @@ export const rangeStyles = css`
     font-size: inherit;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+    /* "20 – 80 mo" style summaries stay in reading order inside an RTL page. */
+    unicode-bidi: plaintext;
   }
 
   .range-affix {
@@ -164,80 +153,53 @@ export const rangeStyles = css`
     font-size: inherit;
   }
 
+  /* Track box: one 24px row at every size (the hit row), rail centred inside. */
   .range-track {
     position: relative;
     box-sizing: border-box;
     inline-size: 100%;
-    min-block-size: var(--range-track-size);
+    block-size: var(--range-hit);
+    padding: 0;
     border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
+    cursor: pointer;
+    touch-action: none;
   }
 
-  /* Unselected rail */
-  .range-track::before {
-    content: "";
+  :host([readonly]) .range-track {
+    cursor: default;
+  }
+
+  :host([disabled]) .range-track {
+    cursor: var(--vu-cursor-disabled);
+  }
+
+  .range-rail {
     position: absolute;
     inset-inline: 0;
     inset-block-start: 50%;
-    z-index: 0;
+    box-sizing: border-box;
     block-size: var(--range-track-size);
-    transform: translateY(-50%);
-    border-radius: var(--vu-radius-full);
-    background: var(--range-track-bg);
+    translate: 0 -50%;
+    border-radius: var(--range-rail-radius);
+    background-color: var(--range-track-bg);
+    /* Outline edge drawn as an inset ring so the fill keeps the full track width. */
+    box-shadow: inset 0 0 0 var(--vu-border-width) var(--range-rail-edge);
+    overflow: hidden;
     pointer-events: none;
   }
 
   .range-highlight {
-    position: absolute;
-    inset-block-start: 50%;
-    inset-inline-start: var(--range-from-pct);
+    background-color: var(--range-fill-bg);
+  }
+
+  /* Where both native thumbs overlap, the host raises the one that can still move. */
+  .range-thumb-input--front {
     z-index: 1;
-    inline-size: var(--range-highlight-size);
-    block-size: var(--range-track-size);
-    transform: translateY(-50%);
-    border-radius: var(--vu-radius-full);
-    background: var(--range-fill-bg);
-    overflow: visible;
-    pointer-events: none;
-    transition:
-      inset-inline-start var(--vu-duration-fast) var(--vu-ease-out-cubic),
-      inline-size var(--vu-duration-fast) var(--vu-ease-out-cubic);
-  }
-
-  /* Visible thumbs sit on highlight edges; native pseudo-thumbs are separate drag targets. */
-  .range-thumb-visual {
-    position: absolute;
-    inset-block-start: 50%;
-    z-index: 1;
-    box-sizing: border-box;
-    width: var(--range-thumb-width);
-    height: var(--range-thumb-height);
-    min-width: var(--range-thumb-width);
-    min-height: var(--range-thumb-height);
-    border-radius: var(--vu-radius-full);
-    background: var(--range-thumb-bg);
-    box-shadow: var(--range-thumb-shadow);
-    transform: translateY(-50%);
-    pointer-events: none;
-    transition: box-shadow var(--vu-duration-fast) var(--vu-ease-out-cubic);
-  }
-
-  .range-thumb-visual--from {
-    inset-inline-start: 0;
-    inset-inline-end: auto;
-  }
-
-  .range-thumb-visual--to {
-    inset-inline-start: auto;
-    inset-inline-end: 0;
   }
 
   .range-thumb-input {
     position: absolute;
     inset: 0;
-    z-index: 3;
     inline-size: 100%;
     block-size: 100%;
     margin: 0;
@@ -245,36 +207,33 @@ export const rangeStyles = css`
     appearance: none;
     -webkit-appearance: none;
     background: transparent;
+    /* Only the native thumb takes pointer input; the track seeks in JS. */
     pointer-events: none;
-    cursor: default;
-  }
-
-  .range-thumb-input--to {
-    z-index: 4;
+    cursor: inherit;
   }
 
   .range-thumb-input::-webkit-slider-runnable-track {
     -webkit-appearance: none;
     appearance: none;
-    height: var(--range-track-size);
+    block-size: var(--range-hit);
     background: transparent;
     border: 0;
   }
 
   .range-thumb-input::-moz-range-track {
-    height: var(--range-track-size);
+    block-size: var(--range-hit);
     background: transparent;
     border: 0;
   }
 
-  /* Transparent native thumbs — drag targets only; visuals are .range-thumb-visual elements. */
+  /* Transparent native thumb = the pointer target, exactly the size the geometry assumes. */
   .range-thumb-input::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
     pointer-events: auto;
-    width: var(--range-thumb-width);
-    height: var(--range-thumb-height);
-    margin-top: calc((var(--range-track-size) - var(--range-thumb-height)) / 2);
+    inline-size: var(--range-hit);
+    block-size: var(--range-hit);
+    margin: 0;
     border: 0;
     border-radius: var(--vu-radius-full);
     background: transparent;
@@ -284,8 +243,8 @@ export const rangeStyles = css`
 
   .range-thumb-input::-moz-range-thumb {
     pointer-events: auto;
-    width: var(--range-thumb-width);
-    height: var(--range-thumb-height);
+    inline-size: var(--range-hit);
+    block-size: var(--range-hit);
     border: 0;
     border-radius: var(--vu-radius-full);
     background: transparent;
@@ -293,137 +252,85 @@ export const rangeStyles = css`
     cursor: grab;
   }
 
-  .range-thumb-input:focus {
+  /* Focus is drawn on the visual thumb (valueThumb focus selector below). */
+  .range-thumb-input:focus,
+  .range-thumb-input:focus-visible {
     outline: none;
   }
 
+  /* Separate rules: an unknown vendor pseudo-element would invalidate a shared list. */
   .range-thumb-input:active::-webkit-slider-thumb {
     cursor: grabbing;
   }
 
-  @media (hover: hover) {
-    :host(:not([disabled]):not([readonly])) .range-track:hover .range-thumb-visual {
-      box-shadow:
-        var(--range-thumb-shadow),
-        0 0 0 var(--vu-border-width) color-mix(in oklab, var(--vu-color-accent) 28%, transparent);
-    }
+  .range-thumb-input:active::-moz-range-thumb {
+    cursor: grabbing;
   }
 
-  /* Default + underline: thumb ring only. Outline uses the field shell ring (like vu-input). */
-  :host(:not([variant="outline"])) .range-track:has(.range-thumb-input--from:focus-visible) .range-thumb-visual--from {
-    box-shadow: var(--range-thumb-shadow), var(--vu-focus-ring);
+  :host([dragging]) .range-track {
+    cursor: grabbing;
   }
 
-  :host(:not([variant="outline"])) .range-track:has(.range-thumb-input--to:focus-visible) .range-thumb-visual--to {
-    box-shadow: var(--range-thumb-shadow), var(--vu-focus-ring);
+  :host([readonly]) .range-thumb-input::-webkit-slider-thumb {
+    cursor: default;
   }
 
-  :host([validationactive]:is(:invalid, [invalid])) .range-highlight {
-    background: var(--fc-interaction-color);
+  :host([readonly]) .range-thumb-input::-moz-range-thumb {
+    cursor: default;
   }
 
-  :host([variant="outline"]) .range-track {
-    border: 0;
-    background: transparent;
+  :host([disabled]) .range-thumb-input::-webkit-slider-thumb {
+    cursor: var(--vu-cursor-disabled);
   }
 
-  /* Outline: one field shell (::before) — no inner rail pseudo; highlight + thumbs sit on the shell. */
-  :host([variant="outline"]) .range-track::before {
-    inset: 0;
-    inset-block-start: 0;
-    block-size: auto;
-    height: 100%;
-    transform: none;
-    border-radius: var(--range-radius);
-    background: var(--range-bg);
-    border: var(--range-border);
-    box-shadow: var(--range-shadow);
-    transition:
-      background-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      border-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      box-shadow var(--vu-duration-normal) var(--vu-ease-out-cubic);
+  :host([disabled]) .range-thumb-input::-moz-range-thumb {
+    cursor: var(--vu-cursor-disabled);
   }
 
-  :host([variant="outline"]) .range-track:focus-within:has(:focus-visible)::before {
-    outline: none;
-    box-shadow: var(--range-shadow), var(--vu-focus-ring);
+  ${valueThumbGeometry({
+    rail: ".range-thumb-rail",
+    rangeClip: ".range-clip",
+    rangeFill: ".range-highlight",
+    animate: true,
+  })}
+
+  /* Anchor each thumb layer by its inline END on the thumb centre (the layer lies before the
+     thumb) instead of its start: the full-track box then never reaches past the track end, so a
+     wide range cannot give the page a horizontal scrollbar. The overflow falls on the start side,
+     which is not scrollable in either direction, and nothing is clipped (rings stay whole). */
+  .range-thumb-rail {
+    justify-content: flex-end;
+    translate: calc(
+        var(--vu-dir, 1) *
+          (
+            var(--value-thumb-w, var(--value-thumb-size)) / 2 + var(--value-p, 0) *
+              (100% - var(--value-thumb-w, var(--value-thumb-size))) - 100%
+          )
+      )
+      0;
   }
 
-  :host([validationactive]:is(:invalid, [invalid])[variant="outline"]) .range-track::before {
-    border-color: var(--fc-interaction-color);
+  .range-thumb-rail > * {
+    margin-inline-start: 0;
+    margin-inline-end: calc(var(--value-thumb-size) / -2);
   }
 
-  :host([variant="underline"]) {
-    --range-underline-rail: var(--vu-border-width);
-    --range-underline-highlight: var(--vu-border-width-emphasis);
-    --range-thumb-height: var(--vu-space-5);
-    --range-thumb-width: var(--vu-space-2);
+  ${valueThumb({
+    thumb: ".range-thumb-visual",
+    /* Per thumb, so focus (and its forced-colours outline) marks only one. */
+    focus:
+      ".range-track:has(.range-thumb-input--from:focus-visible) .range-thumb-visual--from, .range-track:has(.range-thumb-input--to:focus-visible) .range-thumb-visual--to",
+    hover: ":host(:not([disabled]):not([readonly])) .range-track:hover .range-thumb-visual",
+    active:
+      ':host(:not([disabled]):not([readonly])) .range-track:has(.range-thumb-input--from:active) .range-thumb-visual--from, :host(:not([disabled]):not([readonly])) .range-track:has(.range-thumb-input--to:active) .range-thumb-visual--to, :host([dragging="from"]) .range-thumb-visual--from, :host([dragging="to"]) .range-thumb-visual--to',
+  })}
+
+  .range-thumb-visual {
+    pointer-events: none;
   }
 
-  :host([variant="underline"]) .range-track {
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    min-block-size: calc(var(--range-thumb-height) + var(--range-underline-rail));
-  }
-
-  :host([variant="underline"]) .range-track::before {
-    inset-block-start: auto;
-    inset-block-end: 0;
-    block-size: var(--range-underline-rail);
-    transform: none;
-    border-radius: 0;
-    background: var(--vu-color-border);
-  }
-
-  :host([variant="underline"]) .range-highlight {
-    inset-block-start: auto;
-    inset-block-end: 0;
-    block-size: var(--range-underline-highlight);
-    transform: none;
-    border-radius: 0;
-  }
-
-  :host([variant="underline"]) .range-thumb-visual {
-    inset-block-start: auto;
-    inset-block-end: 0;
-    transform: none;
-    border-radius: var(--vu-radius-full) var(--vu-radius-full) 0 0;
-  }
-
-  /* Native corridor matches the visual thumb stack — rail stays 1px via ::before. */
-  :host([variant="underline"]) .range-thumb-input::-webkit-slider-runnable-track {
-    height: var(--range-thumb-height);
-  }
-
-  :host([variant="underline"]) .range-thumb-input::-moz-range-track {
-    height: var(--range-thumb-height);
-  }
-
-  :host([variant="underline"]) .range-thumb-input::-webkit-slider-thumb {
-    margin-top: calc(var(--range-underline-rail) / 2);
-    border-radius: var(--vu-radius-full) var(--vu-radius-full) 0 0;
-  }
-
-  :host([variant="underline"]) .range-thumb-input::-moz-range-thumb {
-    margin-top: calc(var(--range-underline-rail) / 2);
-    border-radius: var(--vu-radius-full) var(--vu-radius-full) 0 0;
-  }
-
-  :host([variant="underline"][validationactive]:is(:invalid, [invalid])) .range-track::before {
-    background: color-mix(in oklab, var(--fc-interaction-color) 45%, var(--vu-color-border));
-  }
-
-  .range-thumb-input:disabled {
-    cursor: not-allowed;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .range-highlight,
-    .range-thumb-visual {
-      transition-duration: var(--vu-duration-instant);
-    }
+  :host([validationactive][showerrors]:is(:invalid, [invalid])) .range-highlight {
+    background-color: var(--fc-interaction-color);
   }
 
   @media (prefers-reduced-transparency: reduce) {
@@ -434,49 +341,18 @@ export const rangeStyles = css`
   }
 
   @media (prefers-contrast: more) {
-    :host([variant="outline"]) .range-track::before {
-      border-width: var(--vu-border-width-emphasis);
-    }
-
-    :host([variant="underline"]) .range-track::before {
-      block-size: var(--vu-border-width-emphasis);
-    }
-
-    :host([variant="underline"]) .range-highlight {
-      block-size: calc(var(--vu-border-width-emphasis) * 2);
-    }
-
-    .range-thumb-visual {
-      box-shadow: var(--range-thumb-shadow), 0 0 0 1px CanvasText;
+    :host {
+      --value-thumb-ring-width: var(--vu-border-width-emphasis);
     }
   }
 
   @media (forced-colors: active) {
-    :host(:not([variant="outline"])) .range-track::before {
-      background: Canvas;
-      border: var(--vu-border-width) solid CanvasText;
-    }
-
-    :host([variant="outline"]) .range-track::before {
-      background: Canvas;
-      border: var(--vu-border-width) solid CanvasText;
-    }
-
-    .range-highlight {
-      background: Highlight;
-    }
-
-    .range-thumb-visual {
-      background: Canvas;
-      border: var(--vu-border-width-emphasis) solid CanvasText;
-      box-shadow: none;
-    }
-
-    :host(:not([variant="outline"])) .range-track:has(.range-thumb-input:focus-visible) .range-thumb-visual,
-    :host([variant="outline"]) .range-track:focus-within:has(:focus-visible)::before {
-      outline: var(--vu-border-width-emphasis) solid CanvasText;
-      outline-offset: var(--vu-space-half);
-      box-shadow: none;
+    .range-rail {
+      background-color: Canvas;
+      outline: var(--vu-border-width) solid CanvasText;
+      outline-offset: calc(-1 * var(--vu-border-width));
     }
   }
+
+  ${forcedColorsIndicator(".range-highlight")}
 `;

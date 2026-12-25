@@ -1,0 +1,108 @@
+body {
+  margin: 0;
+}
+
+/* The bar and the page share both edges. */
+.pricing {
+  --pricing-width: 68rem;
+}
+
+.pricing vu-navbar {
+  --navbar-max-width: calc(var(--pricing-width) + var(--vu-space-6));
+}
+
+.pricing-name {
+  color: var(--vu-color-foreground);
+  font: var(--vu-text-title-sm);
+  text-decoration: none;
+}
+
+.pricing-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--vu-space-12);
+  max-inline-size: var(--pricing-width);
+  margin-inline: auto;
+  padding: var(--vu-space-12) var(--vu-space-4);
+}
+
+.pricing h1,
+.pricing h2,
+.pricing p,
+.pricing ul {
+  margin: 0;
+}
+
+.pricing-intro {
+  display: grid;
+  gap: var(--vu-space-4);
+  justify-items: center;
+  text-align: center;
+}
+
+.pricing-intro h1 {
+  max-inline-size: 18ch;
+  font: var(--vu-text-display);
+  text-wrap: balance;
+}
+
+.pricing-intro p {
+  color: var(--vu-color-muted);
+  font: var(--vu-text-body-md);
+}
+
+.pricing-plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+  gap: var(--vu-space-4);
+}
+
+.pricing-plan-name {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pricing-plan-name h2,
+.pricing-section h2 {
+  font: var(--vu-text-title-lg);
+}
+
+.pricing-plan {
+  display: grid;
+  gap: var(--vu-space-5);
+  color: var(--vu-color-muted);
+  font: var(--vu-text-body-md);
+}
+
+.pricing-price {
+  color: var(--vu-color-foreground);
+  font: var(--vu-text-display);
+}
+
+.pricing-plan ul {
+  display: grid;
+  gap: var(--vu-space-2);
+  padding: 0;
+  color: var(--vu-color-foreground);
+  list-style: none;
+}
+
+.pricing-plan li {
+  display: flex;
+  align-items: center;
+  gap: var(--vu-space-2);
+}
+
+.pricing-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--vu-space-4);
+}
+
+.pricing-questions {
+  inline-size: 100%;
+  max-inline-size: 44rem;
+  margin-inline: auto;
+}

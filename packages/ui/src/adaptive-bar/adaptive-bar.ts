@@ -1,16 +1,19 @@
-import { LitElement, html, type PropertyValues } from "lit";
+import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { PopoverController } from "../internals/controllers/popover-controller.js";
+import { OVERLAY_PRESET_DEFAULTS } from "../internals/controllers/popover-presets.js";
+import { motionDurationMs, readMotionDurationMs } from "../internals/utils/motion.js";
+import { cssVarToPx } from "../internals/utils/size-resolver.js";
 import { ICONS } from "../internals/icon.js";
 import { canUseRaf, canUseResizeObserver, isServer } from "../internals/utils/env.js";
+import { getDeepActiveElement, isElementWithin } from "../internals/utils/focus.js";
+import { queryFocusableIn } from "../internals/utils/focus-trap.js";
 import {
   createMenuTypeaheadState,
   findFocusableDescendant,
   focusMenuRowAt,
   handleMenuKeydown,
   isMenuRowDisabled,
-  menuOrientationFromPlacement,
-  menuRowLabel,
   resetMenuTypeahead,
   type MenuTypeaheadState,
 } from "../internals/utils/menu.js";
@@ -23,22 +26,43 @@ import type {
   VuAdaptiveBarOpenChangeDetail,
   VuAdaptiveBarPlacement,
   VuAdaptiveBarSize,
-  VuAdaptiveBarTone,
-  VuAdaptiveBarVariant,
 } from "./adaptive-bar.types.js";
 import type { VuAdaptiveItemSize } from "../adaptive-item/adaptive-item.types.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
-import { reflectString } from "../internals/utils/reflect-string.js";
-
+import { ignoreNestedOpenEvents } from "../internals/utils/nested-open-events.js";
 
 export type {
   VuAdaptiveBarJustify,
   VuAdaptiveBarOpenChangeDetail,
   VuAdaptiveBarPlacement,
   VuAdaptiveBarSize,
-  VuAdaptiveBarTone,
-  VuAdaptiveBarVariant,
 } from "./adaptive-bar.types.js";
+
+/** `vu-button` puts this role on its inner button, where assistive tech looks for it. */
+type RoleRelay = HTMLElement & { innerRole: string | null };
+
+/**
+ * The control of an item: a native one, or a component with a control in its shadow root (such as
+ * `vu-button`). Components come before their own content.
+ */
+function itemControl(item: HTMLElement): HTMLElement | null {
+  for (const el of [item, ...item.querySelectorAll<HTMLElement>("*")]) {
+    if (el instanceof VuAdaptiveItem) continue;
+    if ("innerRole" in el || (el.shadowRoot && queryFocusableIn(el.shadowRoot))) return el;
+    if (findFocusableDescendant(el) === el) return el;
+  }
+  return null;
+}
+
+function setMenuRole(control: HTMLElement | null, on: boolean): void {
+  if (!control) return;
+  const role =
+    "innerRole" in control ? (control as RoleRelay).innerRole : control.getAttribute("role");
+  if (!on && role !== "menuitem") return;
+  if ("innerRole" in control) (control as RoleRelay).innerRole = on ? "menuitem" : null;
+  else if (on) control.setAttribute("role", "menuitem");
+  else control.removeAttribute("role");
+}
 
 const ITEM_SELECTOR = "vu-adaptive-item, [data-adaptive-item]";
 
@@ -59,11 +83,8 @@ const ITEM_SELECTOR = "vu-adaptive-item, [data-adaptive-item]";
  * @slot - Default slot for bar items. Use `<vu-adaptive-item>` or any element with `data-adaptive-item`.
  * @slot overflow - Receives items that no longer fit in the main bar (assigned automatically).
  *
- * @property {VuAdaptiveBarVariant} variant - Bar surface treatment. Default: `"flat"`.
- * @property {VuAdaptiveBarTone} tone - Neutral bar surface weight. Default: `"normal"`.
  * @property {VuAdaptiveBarSize} size - Bar padding, gap, and minimum height. Default: `"md"`.
  * @property {VuAdaptiveBarJustify} justify - Inline alignment of visible items. Default: `"start"`.
- * @property {VuAdaptiveItemSize | ""} itemSize - Optional override for `<vu-adaptive-item>` children without their own `size`. When omitted, follows `size`.
  * @property {boolean} menuOpen - Whether the overflow menu is open.
  * @property {boolean} fullyOverflowed - Read-only — true when every item is in the overflow menu.
  * @property {number} gapThreshold - Extra px buffer subtracted during measurement (padding/gaps are computed automatically). Default: `0`.
@@ -78,7 +99,7 @@ const ITEM_SELECTOR = "vu-adaptive-item, [data-adaptive-item]";
  *
  * @csspart bar - Outer paint surface (background, border, shadow).
  * @csspart container - Inner flex row (padding, gap, item alignment).
- * @csspart items - Visible-item list wrapper (`role="list"`).
+ * @csspart items - Visible-item list wrapper (`role="list"` unless a plain `[data-adaptive-item]` is itself the interactive control, which cannot also be a listitem).
  * @csspart overflow-button - The overflow toggle button.
  * @csspart menu - The dropdown menu container.
  * @csspart menu-inner - Wrapper inside the dropdown menu.
@@ -105,14 +126,6 @@ export class VuAdaptiveBar extends LitElement {
   private static _idCounter = 0;
   private readonly _autoId = `vu-adapt-bar-${VuAdaptiveBar._idCounter++}`;
 
-  /** Bar surface treatment. */
-  @property({ type: String, reflect: true })
-  variant: VuAdaptiveBarVariant = "flat";
-
-  /** Neutral bar surface weight. */
-  @property({ type: String, reflect: true })
-  tone: VuAdaptiveBarTone = "normal";
-
   /** Bar padding, gap, and minimum height. */
   @property({ type: String, reflect: true })
   size: VuAdaptiveBarSize = "md";
@@ -120,10 +133,6 @@ export class VuAdaptiveBar extends LitElement {
   /** Inline alignment of visible items. */
   @property({ type: String, reflect: true })
   justify: VuAdaptiveBarJustify = "start";
-
-  /** Optional item size override; when unset, items follow `size`. */
-  @property(reflectString)
-  itemSize: VuAdaptiveItemSize | "" = "";
 
   /** Whether the overflow menu is open. */
   @property({ type: Boolean })
@@ -144,6 +153,13 @@ export class VuAdaptiveBar extends LitElement {
   /** @internal */
   @state()
   private _fullyOverflowed = false;
+
+  /** @internal False when a plain item is its own control and therefore cannot carry `role="listitem"`. */
+  @state()
+  private _listSemantics = true;
+
+  /** @internal Plain items whose `role="listitem"` this bar set (never touches consumer roles). */
+  private readonly _ownedListitems = new WeakSet<HTMLElement>();
 
   /** True when every tracked item is in the overflow menu. */
   get fullyOverflowed(): boolean {
@@ -180,29 +196,34 @@ export class VuAdaptiveBar extends LitElement {
 
   /** @internal */
   private dropdownPopover = new PopoverController(this, {
-    getAnchor: () => this,
+    /* Anchored to the "…" trigger (never the whole bar), end-aligned, content-sized. */
+    getAnchor: () => this.shadowRoot?.querySelector<HTMLElement>(".overflow-btn") ?? this,
     getPopover: () => this.overflowMenuEl,
-    cssVarLeft: "--vu-dd-left",
-    cssVarTop: "--vu-dd-top",
-    cssVarWidth: "--vu-dd-width",
+    cssVarLeft: "--adaptive-menu-left",
+    cssVarTop: "--adaptive-menu-top",
+    cssVarWidth: "--adaptive-menu-width",
     getPlacement: () => this.placement,
-    getAlign: () => "start",
-    getGap: () => 6,
-    getPadding: () => 8,
-    getMatchAnchorWidth: () => true,
+    getAlign: () => "end",
+    getGap: () => cssVarToPx(this, "--adaptive-menu-gap-offset", 6),
+    getPadding: () => cssVarToPx(this, "--adaptive-menu-viewport-pad", 8),
+    getMatchAnchorWidth: () => false,
     getMaxWidthToViewport: () => true,
     getMaxWidthMode: () => "cap",
     getFlip: () => true,
     getFlipOrder: () => [],
+    getPreset: () => OVERLAY_PRESET_DEFAULTS.chromeMenu,
     getAnimateReposition: () => true,
-    getRepositionMs: () => 160,
+    getRepositionMs: () => motionDurationMs(readMotionDurationMs(this, "fast")),
     getCloseOnEscape: () => true,
     getCloseOnOutside: () => true,
     getRestoreFocusOnClose: () => true,
     focusOnOpen: () => this._focusOverflowItemAt(0),
     onOpenChange: (open) => {
       if (this.menuOpen !== open) this.menuOpen = open;
-      if (!open) resetMenuTypeahead(this._menuTypeahead);
+      if (!open) {
+        resetMenuTypeahead(this._menuTypeahead);
+        this._restoreFocusToTrigger();
+      }
       this.dispatchEvent(
         new CustomEvent<VuAdaptiveBarOpenChangeDetail>("vu-open-change", {
           detail: { open },
@@ -222,9 +243,39 @@ export class VuAdaptiveBar extends LitElement {
 
   /** @protected */
   override updated(changed: PropertyValues<this>): void {
-    if (changed.has("itemSize") || changed.has("size")) this._relayItemSize();
+    if (changed.has("size")) this._relayItemSize();
     if (changed.has("placement")) this.dropdownPopover.refreshTargets();
     if (changed.has("size") || changed.has("gapThreshold")) this._scheduleMeasure();
+    if (changed.has("menuOpen") && this.menuOpen !== this.dropdownPopover.open) {
+      if (this.menuOpen) this.dropdownPopover.openPopover();
+      else void this.dropdownPopover.closePopover();
+    }
+  }
+
+  /**
+   * The popover anchor is the (non-focusable) host, so the controller cannot restore
+   * focus itself; move it to the overflow trigger when it sat on an overflow row.
+   * @internal
+   */
+  private _restoreFocusToTrigger(): void {
+    const btn = this.shadowRoot?.querySelector<HTMLElement>(".overflow-btn");
+    if (!btn) return;
+    const root = this.getRootNode();
+    const active = getDeepActiveElement(
+      root instanceof Document || root instanceof ShadowRoot ? root : document,
+    );
+    if (!active) return;
+    const inMenu =
+      isElementWithin(this.overflowMenuEl, active) ||
+      this._itemElements.some(
+        (item) => item.getAttribute("slot") === "overflow" && isElementWithin(item, active),
+      );
+    if (inMenu) btn.focus();
+  }
+
+  constructor() {
+    super();
+    ignoreNestedOpenEvents(this);
   }
 
   /** @protected */
@@ -264,17 +315,18 @@ export class VuAdaptiveBar extends LitElement {
 
   /** @internal */
   private _onItemSizeChange = () => {
+    /* `_measure` re-slots items, which makes them report `vu-resize` synchronously;
+       re-scheduling from those would re-run `_measure` every frame. */
+    if (this._measuring) return;
     this._scheduleMeasure();
   };
 
   /** @internal */
-  private _effectiveItemSize(): VuAdaptiveItemSize {
-    return this.itemSize || this.size;
-  }
+  private _measuring = false;
 
   /** @internal */
   private _relayItemSize() {
-    const next = this._effectiveItemSize();
+    const next: VuAdaptiveItemSize = this.size;
     for (const item of Array.from(this.querySelectorAll<VuAdaptiveItem>("vu-adaptive-item"))) {
       if (!item.hasAttribute("size")) {
         item.size = next;
@@ -284,8 +336,41 @@ export class VuAdaptiveBar extends LitElement {
 
   /** @internal */
   private _collectItems() {
-    this._itemElements = Array.from(this.querySelectorAll<HTMLElement>(ITEM_SELECTOR));
+    const next = Array.from(this.querySelectorAll<HTMLElement>(ITEM_SELECTOR));
+    for (const prev of this._itemElements) {
+      if (!next.includes(prev)) this._clearPlainItemListRole(prev);
+    }
+    this._itemElements = next;
+    this._syncPlainItemListRoles();
     this._scheduleMeasure();
+  }
+
+  /** @internal Plain `[data-adaptive-item]` children in the main row become listitems (`vu-adaptive-item` does this itself). */
+  private _syncPlainItemListRoles() {
+    let listOk = true;
+    for (const el of this._itemElements) {
+      if (el instanceof VuAdaptiveItem) continue;
+      if (el.getAttribute("slot") === "overflow") {
+        this._clearPlainItemListRole(el);
+        continue;
+      }
+      if (this._ownedListitems.has(el)) continue;
+      if (el.hasAttribute("role") || itemControl(el) === el) {
+        /* A consumer role or an interactive element itself (`<button data-adaptive-item>`) cannot be a listitem. */
+        if (el.getAttribute("role") !== "listitem") listOk = false;
+        continue;
+      }
+      el.setAttribute("role", "listitem");
+      this._ownedListitems.add(el);
+    }
+    if (this._listSemantics !== listOk) this._listSemantics = listOk;
+  }
+
+  /** @internal */
+  private _clearPlainItemListRole(el: HTMLElement) {
+    if (!this._ownedListitems.has(el)) return;
+    this._ownedListitems.delete(el);
+    if (el.getAttribute("role") === "listitem") el.removeAttribute("role");
   }
 
   /** @internal */
@@ -300,6 +385,16 @@ export class VuAdaptiveBar extends LitElement {
 
   /** @internal */
   private _measure() {
+    this._measuring = true;
+    try {
+      this._measureNow();
+    } finally {
+      this._measuring = false;
+    }
+  }
+
+  /** @internal */
+  private _measureNow() {
     if (this._itemElements.length === 0) {
       this._fullyOverflowed = false;
       return;
@@ -344,6 +439,7 @@ export class VuAdaptiveBar extends LitElement {
       el.setAttribute("slot", "overflow");
       this._applyPlainItemOverflowRole(el);
     }
+    this._syncPlainItemListRoles();
 
     this._fullyOverflowed = fullyOverflowed;
 
@@ -352,23 +448,26 @@ export class VuAdaptiveBar extends LitElement {
 
   /** @internal */
   private _applyPlainItemOverflowRole(el: HTMLElement) {
-    const focusable = findFocusableDescendant(el);
-    if (focusable) focusable.setAttribute("role", "menuitem");
+    setMenuRole(itemControl(el), true);
   }
 
   /** @internal */
   private _clearPlainItemOverflowRole(el: HTMLElement) {
-    const focusable = findFocusableDescendant(el);
-    if (focusable?.getAttribute("role") === "menuitem") focusable.removeAttribute("role");
+    setMenuRole(itemControl(el), false);
   }
 
   /** @internal */
   private get _overflowFocusables(): HTMLElement[] {
     const assigned = this.overflowSlotEl?.assignedElements({ flatten: true }) ?? [];
-    return assigned
-      .filter((el): el is HTMLElement => el instanceof HTMLElement)
-      .map((el) => findFocusableDescendant(el) ?? el)
-      .filter((el) => !isMenuRowDisabled(el));
+    return (
+      assigned
+        .filter((el): el is HTMLElement => el instanceof HTMLElement)
+        /* A disabled `vu-adaptive-item` makes its content inert; skip it like any disabled row. */
+        .filter((el) => !(el instanceof VuAdaptiveItem && el.disabled))
+        /* No control: a disabled native button, or plain content. Neither can take the focus. */
+        .map((el) => itemControl(el))
+        .filter((el): el is HTMLElement => !!el && !isMenuRowDisabled(el))
+    );
   }
 
   /** @internal */
@@ -378,21 +477,29 @@ export class VuAdaptiveBar extends LitElement {
 
   /** @internal */
   private _activeMenuElement(): Element | null {
-    const active = document.activeElement;
+    const root = this.getRootNode();
+    const active =
+      root instanceof Document || root instanceof ShadowRoot
+        ? root.activeElement
+        : document.activeElement;
     if (!(active instanceof HTMLElement) || !this.contains(active)) return null;
     return active;
   }
 
   /** @internal */
   private _onMenuKeydown = (event: KeyboardEvent): void => {
+    if (event.key === "Tab" && !event.defaultPrevented) {
+      // APG: focus parks on the trigger, then the browser's own Tab moves on from there.
+      this.shadowRoot?.querySelector<HTMLElement>(".overflow-btn")?.focus();
+      this.dropdownPopover.closeForTab();
+      return;
+    }
     handleMenuKeydown(
       event,
       this._overflowFocusables,
       this._activeMenuElement(),
       this._menuTypeahead,
       (index) => this._focusOverflowItemAt(index),
-      menuRowLabel,
-      menuOrientationFromPlacement(this.placement),
     );
   };
 
@@ -423,6 +530,11 @@ export class VuAdaptiveBar extends LitElement {
 
   /** @internal */
   private _onOverflowKeydown = (e: KeyboardEvent) => {
+    // The menu is still opening and has not taken the focus yet: Tab closes it as it does inside.
+    if (e.key === "Tab" && this.menuOpen) {
+      this.dropdownPopover.closeForTab();
+      return;
+    }
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       this.dropdownPopover.toggle();
@@ -436,7 +548,7 @@ export class VuAdaptiveBar extends LitElement {
     return html`
       <div part="bar">
         <div class="main-container" part="container">
-          <div class="main-items" role="list" part="items">
+          <div class="main-items" role=${this._listSemantics ? "list" : nothing} part="items">
             <slot></slot>
           </div>
 
@@ -448,7 +560,7 @@ export class VuAdaptiveBar extends LitElement {
             part="overflow-button"
             aria-label=${this.moreLabel}
             aria-haspopup="menu"
-            .aria-expanded=${String(this.menuOpen)}
+            aria-expanded=${String(this.menuOpen)}
             aria-controls=${this._menuId}
             @click=${this._onOverflowClick}
             @keydown=${this._onOverflowKeydown}
@@ -467,7 +579,7 @@ export class VuAdaptiveBar extends LitElement {
         part="menu"
         role="menu"
         ?inert=${!this.menuOpen}
-        aria-label="Overflow menu items"
+        aria-label=${this.moreLabel}
       >
         <div class="overflow-inner" part="menu-inner">
           <slot name="overflow"></slot>

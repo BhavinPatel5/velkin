@@ -2,11 +2,11 @@ import { html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { vuAnimate } from "../../internals/utils/lit-animate.js";
 import type { VuBreadcrumbItem } from "../../breadcrumb-item/breadcrumb-item.js";
+import { ICONS } from "../../internals/icon.js";
 
 export type BreadcrumbOverflowRenderParams = {
   layoutAnimateHost: Element | null;
   collapsed: boolean;
-  ellipsisOrder: number;
   hiddenCount: number;
   menuMode: boolean;
   menuOpen: boolean;
@@ -14,9 +14,12 @@ export type BreadcrumbOverflowRenderParams = {
   ellipsisAriaLabel: string;
   hiddenItems: VuBreadcrumbItem[];
   showExpandAction: boolean;
+  /** Group `disabled`: the ellipsis control is disabled too. */
+  disabled?: boolean;
   ellipsisIcon: TemplateResult;
   overflowItemLabel: (item: VuBreadcrumbItem) => string;
   onEllipsisClick: () => void;
+  onEllipsisKeydown: (event: KeyboardEvent) => void;
   onOverflowToggle: (event: Event) => void;
   onMenuKeydown: (event: KeyboardEvent) => void;
   onOverflowItemClick: (item: VuBreadcrumbItem) => void;
@@ -28,16 +31,17 @@ export function renderBreadcrumbOverflow(params: BreadcrumbOverflowRenderParams)
   const {
     layoutAnimateHost,
     collapsed,
-    ellipsisOrder,
     menuMode,
     menuOpen,
     expandFooterLabel,
     ellipsisAriaLabel,
     hiddenItems,
     showExpandAction,
+    disabled = false,
     ellipsisIcon,
     overflowItemLabel,
     onEllipsisClick,
+    onEllipsisKeydown,
     onOverflowToggle,
     onMenuKeydown,
     onOverflowItemClick,
@@ -47,15 +51,19 @@ export function renderBreadcrumbOverflow(params: BreadcrumbOverflowRenderParams)
   if (!collapsed) return html``;
 
   return html`
-    <div part="ellipsis" role="listitem" style=${`order: ${ellipsisOrder}`}>
-      <span part="ellipsis-separator" aria-hidden="true"></span>
+    <div part="ellipsis" role="listitem">
+      <span part="ellipsis-separator" aria-hidden="true"
+        ><vu-icon icon=${ICONS.chevronRight} aria-hidden="true"></vu-icon
+      ></span>
       <button
         type="button"
         part="ellipsis-button"
         aria-haspopup=${menuMode ? "menu" : nothing}
         aria-expanded=${menuMode ? String(menuOpen) : nothing}
         aria-label=${ellipsisAriaLabel}
+        ?disabled=${disabled}
         @click=${onEllipsisClick}
+        @keydown=${onEllipsisKeydown}
       >
         ${ellipsisIcon}
       </button>

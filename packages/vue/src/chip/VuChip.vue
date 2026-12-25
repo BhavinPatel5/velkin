@@ -3,7 +3,6 @@ export type {
   VuChipChangeDetail,
   VuChipCloseDetail,
   VuChipColor,
-  VuChipRadius,
   VuChipSize,
   VuChipVariant,
 } from "@velkin/ui/chip";
@@ -16,7 +15,6 @@ import {
   VuChipChangeDetail,
   VuChipCloseDetail,
   VuChipColor,
-  VuChipRadius,
   VuChipSize,
   VuChipVariant,
 } from "@velkin/ui/chip";
@@ -24,12 +22,11 @@ import {
 export interface Props {
   label?: string;
   value?: string;
-  removable?: boolean;
+  closable?: boolean;
   color?: VuChipColor;
-  radius?: VuChipRadius;
   size?: VuChipSize;
-  iconStart?: string;
-  iconEnd?: string;
+  startIcon?: string;
+  endIcon?: string;
   loading?: boolean;
   disabled?: boolean;
   variant?: VuChipVariant;
@@ -44,7 +41,14 @@ export interface Props {
 }
 defineOptions({ name: "Chip" });
 
-const vueProps = defineProps<Props>();
+const vueProps = withDefaults(defineProps<Props>(), {
+  closable: undefined,
+  loading: undefined,
+  disabled: undefined,
+  selected: undefined,
+  interactive: undefined,
+  iconOnly: undefined,
+});
 
 const attrs = useAttrs();
 const defaults = reactive({} as Props);
@@ -56,7 +60,8 @@ const vDefaults = {
   },
 };
 
-let hasRendered = false;
+/** Props that the app has passed at least once. */
+const passed = new Set<string>();
 
 const emit = defineEmits<{
   (e: "vu-close", payload: CustomEvent<VuChipCloseDetail>): void;
@@ -76,12 +81,11 @@ const render = () => {
 
   for (const p in vueProps) {
     const v = vueProps[p as keyof Props];
-    if (v !== undefined || hasRendered) {
+    if (v !== undefined) passed.add(p);
+    if (passed.has(p)) {
       (props[p as keyof Props] as unknown) = v ?? defaults[p as keyof Props];
     }
   }
-
-  hasRendered = true;
 
   return h("vu-chip", { ...attrs, ...props }, assignSlotNodes(slots));
 };

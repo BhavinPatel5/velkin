@@ -3,13 +3,19 @@ import { fieldChromeVariantStyles } from "../internals/form/field-chrome.style.j
 import { fieldValidationStyles } from "../internals/form/field-validation.style.js";
 import { fieldToneSoftHost } from "../internals/styles/field-tone-soft.css.js";
 import { controlSizeMetricsTokens } from "../internals/styles/control-size-metrics.css.js";
+import { fieldShell, fieldShellTokens } from "../internals/styles/field-shell.css.js";
+import { iconButton, iconButtonTokens } from "../internals/styles/icon-button.css.js";
+import { partPresence, partPresenceTokens } from "../internals/styles/part-presence.css.js";
 
-/** Role E field chrome aligned with `vu-counter` / `vu-combobox`. */
+/** Role E field chrome aligned with `vu-counter` / `vu-combobox` (shared `fieldShell`). */
 export const inputStyles = css`
   ${fieldValidationStyles}
   ${fieldChromeVariantStyles}
   ${fieldToneSoftHost}
   ${controlSizeMetricsTokens}
+  ${fieldShellTokens}
+  ${iconButtonTokens}
+  ${partPresenceTokens}
 
   :host {
     display: inline-block;
@@ -32,52 +38,26 @@ export const inputStyles = css`
 
     --inp-bg: var(--fc-bg);
     --inp-fg: var(--fc-fg);
-    --inp-border: var(--fc-border);
-    --inp-shadow: var(--fc-shadow);
     --inp-radius: var(--fc-radius);
     --inp-muted: var(--vu-color-muted);
-    --inp-accent: var(--vu-color-accent);
-  }
+    --inp-placeholder: var(--vu-color-field-placeholder);
+    --inp-accent: var(--vu-color-accent-text);
 
-  :host([disabled]) {
-    opacity: var(--vu-opacity-disabled-control);
-    pointer-events: none;
+    /* Role E shell (fieldShell) + inline icon actions (iconButton). */
+    --field-shell-bg: var(--inp-bg);
+    --field-shell-fg: var(--inp-fg);
+    --field-shell-radius: var(--inp-radius);
+    --field-shell-block-size: var(--inp-min-block-size);
+    --field-shell-px: var(--inp-px);
+    --field-shell-gap: var(--inp-field-gap);
+    --field-shell-icon-size: var(--inp-icon-size);
+    --icon-button-icon-size: var(--inp-icon-size);
+    --icon-button-fg: var(--inp-muted);
   }
 
   :host([block]) {
     display: block;
     inline-size: 100%;
-  }
-
-  :host([compact]) {
-    --inp-field-gap: var(--vu-space-1);
-    --inp-min-block-size: var(--vu-control-height-sm);
-  }
-
-  :host([radius="none"]) {
-    --inp-radius: 0;
-    --fc-radius: 0;
-  }
-
-  :host([radius="sm"]) {
-    --inp-radius: var(--vu-control-radius-sm);
-  }
-  :host([radius="md"]) {
-    --inp-radius: var(--vu-control-radius-md);
-  }
-  :host([radius="lg"]) {
-    --inp-radius: var(--vu-control-radius-lg);
-  }
-  :host([radius="full"]) {
-    --inp-radius: var(--vu-radius-full);
-  }
-
-
-  
-
-  :host([variant="underline"]) {
-    --inp-radius: 0;
-    --fc-radius: 0;
   }
 
   .input-field {
@@ -93,7 +73,7 @@ export const inputStyles = css`
   .input-label {
     display: block;
     color: var(--vu-color-foreground);
-    font-weight: var(--vu-font-weight-medium);
+    font-weight: var(--vu-font-weight-normal);
     font-size: inherit;
     cursor: default;
   }
@@ -110,19 +90,16 @@ export const inputStyles = css`
     border: 0;
   }
 
+  /* The row fills the host: an auto-width host shrink-wraps the field's natural width, and a width
+     set on the host (or 'block') sizes the field too. */
   .input-control-row {
-    display: inline-flex;
+    display: flex;
     align-items: stretch;
-    inline-size: fit-content;
+    inline-size: 100%;
     max-inline-size: 100%;
   }
 
-  :host([block]) .input-control-row {
-    display: flex;
-    inline-size: 100%;
-  }
-
-  :host([block]) .container {
+  .container {
     flex: 1 1 auto;
     inline-size: 100%;
   }
@@ -143,8 +120,12 @@ export const inputStyles = css`
   :host:not(:has([slot="start"])) [part="start"] {
     display: none;
   }
+  :host([data-vu-slots]:not([data-vu-slots~="start"])) [part="start"] {
+    display: none;
+  }
 
-  :host:not(:has([slot="end"])) [part="end"] {
+  :host:not(:has([slot="end"])) [part="end"],
+  :host([data-vu-slots]:not([data-vu-slots~="end"])) [part="end"] {
     display: none;
   }
 
@@ -159,43 +140,43 @@ export const inputStyles = css`
     }
   }
 
+  ${fieldShell(".container", {
+    affordances: '.number-stepper, [part="clear-button"]',
+  })}
+
+  /* The ✕ fades/grows in with the first character and out when cleared; siblings glide. */
+  ${partPresence('[part="clear-button"]', { axis: "inline" })}
+
   .container {
     position: relative;
     display: flex;
-    align-items: center;
-    gap: var(--inp-field-gap);
-    box-sizing: border-box;
-    min-block-size: var(--inp-min-block-size);
-    padding-inline: var(--inp-px);
-    padding-block: var(--inp-py);
-    border: var(--inp-border);
-    border-radius: var(--inp-radius);
-    background: var(--inp-bg);
-    color: var(--inp-fg);
-    box-shadow: var(--inp-shadow);
+    padding-inline: var(--field-shell-px);
     inline-size: 100%;
     cursor: text;
-    transition:
-      background-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      border-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      box-shadow var(--vu-duration-normal) var(--vu-ease-out-cubic);
-  }
-
-  :host([variant="underline"]) .container {
-    border: var(--inp-border);
-    border-radius: 0;
-    border-bottom: var(--fc-border-bottom);
-    box-shadow: none;
-    background: transparent;
   }
 
   :host([loading]) .container {
     cursor: wait;
   }
 
+  :host([disabled]) .container {
+    cursor: var(--vu-cursor-disabled, not-allowed);
+  }
+
+  /* Disabled lives on the interactive parts, never the host (rule 20). */
+  :host([disabled]) :is(input, textarea, button, .input-affix) {
+    pointer-events: none;
+  }
+
+  /* Multi-line opts out of the fixed height; rows set the floor. */
+  :host([type="textarea"]) {
+    --field-shell-block-size: auto;
+    --field-shell-min-block-size: var(--inp-min-block-size);
+  }
+
   :host([type="textarea"]) .container {
     align-items: stretch;
-    min-block-size: calc(var(--inp-rows) * 1.45rem + var(--inp-py) * 2);
+    padding-block: var(--inp-py);
   }
 
   input,
@@ -216,12 +197,16 @@ export const inputStyles = css`
   textarea {
     line-height: var(--vu-line-height-normal);
     resize: vertical;
-    min-block-size: calc(var(--inp-rows) * 1.45rem);
+    min-block-size: calc(var(--inp-rows) * 1lh);
+  }
+
+  textarea[readonly] {
+    resize: none;
   }
 
   input::placeholder,
   textarea::placeholder {
-    color: var(--inp-muted);
+    color: var(--inp-placeholder);
   }
 
   textarea[resize="none"] {
@@ -338,7 +323,7 @@ export const inputStyles = css`
 
   .file-label:empty::before {
     content: "Choose file";
-    color: var(--inp-muted);
+    color: var(--inp-placeholder);
   }
 
   .file-info {
@@ -356,109 +341,35 @@ export const inputStyles = css`
     flex: 0 0 auto;
   }
 
-  .input-action {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--inp-muted);
-    cursor: pointer;
-    inline-size: var(--inp-icon-size);
-    block-size: var(--inp-icon-size);
+  /* Clear, password toggle and number steppers: 24px round icon buttons (WCAG 2.5.8). */
+  ${iconButton(".input-action, .number-stepper button")}
+
+  /* The shell ring marks the field; an icon action's own ring marks the action. */
+  .container:has(.input-action:focus-visible) {
+    --field-shell-focus-ring: none;
   }
 
-  @media (hover: hover) {
-    .input-action:hover {
-      color: var(--inp-accent);
-    }
-
-    .input-action[part="clear-button"]:hover {
-      color: var(--vu-color-danger);
-    }
-  }
-
+  /* Borderless steppers that fit inside the field height (same look as vu-counter's). */
   .number-stepper {
     display: inline-flex;
     align-items: center;
-    gap: var(--vu-space-1);
+    gap: var(--vu-space-half);
+    flex: none;
   }
 
   .number-stepper button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: var(--vu-space-1);
-    border: var(--vu-border-primary);
-    border-radius: var(--vu-radius-sm);
-    background: var(--vu-color-surface);
-    color: var(--vu-color-foreground);
-    cursor: pointer;
+    --icon-button-fg: var(--inp-fg);
   }
 
-  @media (hover: hover) {
-    .number-stepper button:hover {
-      color: var(--inp-accent);
-    }
-  }
-
+  /* Activity indicator (vu-spinner ticks), system gray, at the trailing-icon size. */
   .loading-indicator {
-    inline-size: var(--vu-space-4);
-    block-size: var(--vu-space-4);
-    border: var(--vu-space-half) solid var(--surface-tone-hover);
-    border-block-start-color: var(--inp-accent);
-    border-radius: 50%;
-    animation: inp-spin var(--vu-duration-spin) linear infinite;
-  }
-
-  @keyframes inp-spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-
-  vu-icon {
-    inline-size: var(--inp-icon-size);
-    block-size: var(--inp-icon-size);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .container,
-    .input-action,
-    .number-stepper button,
-    .loading-indicator {
-      animation: none !important;
-      transition-duration: var(--vu-duration-instant) !important;
-    }
+    --spinner-size: var(--inp-icon-size);
+    flex: none;
   }
 
   @media (prefers-contrast: more) {
     .container {
-      border-width: var(--vu-border-width-emphasis);
-    }
-
-    .container:focus-within:has(:focus-visible) {
-      --vu-focus-ring: 0 0 0 2px var(--vu-color-background), 0 0 0 5px var(--vu-color-focus);
-    }
-  }
-
-  @media (prefers-reduced-transparency: reduce) {
-    :host([disabled]) {
-      opacity: 1;
-      filter: grayscale(1);
-    }
-  }
-
-  @media (forced-colors: active) {
-    .container {
-      border: var(--vu-border-width-emphasis) solid CanvasText;
-    }
-
-    .container:focus-within:has(:focus-visible) {
-      outline: var(--vu-border-width-emphasis) solid CanvasText;
-      outline-offset: var(--vu-space-half);
-      box-shadow: none;
+      --field-shell-border-width: var(--vu-border-width-emphasis);
     }
   }
 `;

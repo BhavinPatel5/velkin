@@ -152,6 +152,7 @@ class VirtualizeDirective<T> extends AsyncDirective {
 
   override disconnected(): void {
     if (this._rangeRaf) cancelAnimationFrame(this._rangeRaf);
+    this._rangeRaf = 0;
     this._engine?.unmount();
   }
 
@@ -216,8 +217,9 @@ class VirtualizeDirective<T> extends AsyncDirective {
 
   private _syncPublishedRange(): void {
     if (!this._config) return;
-    const items = this._engine?.getVirtualItems() ?? [];
     if (this._contentHost) this._applyLayout(this._contentHost);
+    this._engine?.settleScroll();
+    const items = this._engine?.getVirtualItems() ?? [];
     const key = virtualRangeKey(items);
     if (key === this._rangeKey) return;
     this._rangeKey = key;
@@ -239,8 +241,7 @@ class VirtualizeDirective<T> extends AsyncDirective {
   private _renderSlice(config: VirtualizeDirectiveConfig<T>, vi: VirtualItem): TemplateResult {
     const item = this._items[vi.index]!;
     const scrollEl = this._scrollEl ?? this._scrollRoot;
-    const cross =
-      this._lanes > 1 ? scrollContentBoxSize(scrollEl, this._horizontal) : 0;
+    const cross = this._lanes > 1 ? scrollContentBoxSize(scrollEl, this._horizontal) : 0;
 
     const style = laneSliceStyle({
       item: vi,

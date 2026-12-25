@@ -1,5 +1,9 @@
+import { prefersReducedMotion, readMotionDurationMs, readMotionEasing } from "./motion.js";
+
 export type FlipTransitionOptions = {
+  /** Duration in ms. Default: `--vu-duration-normal` (resolved on `root`). */
   durationMs?: number;
+  /** CSS easing. Default: `--vu-ease-out-fluid` (resolved on `root`). */
   easing?: string;
 };
 
@@ -17,13 +21,16 @@ export function captureFlipRects(
   return map;
 }
 
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
+function tokenScope(root: Element | DocumentFragment): Element | null {
+  if (root instanceof Element) return root;
+  return root instanceof ShadowRoot ? root.host : null;
 }
 
-/** Animates elements from a prior layout snapshot to their new positions (FLIP). */
+/**
+ * Animates elements from a prior layout snapshot to their new positions (FLIP), keyed by a
+ * stable id (survives re-created nodes). Transform only; skipped under reduced motion. For
+ * identity-keyed lists prefer `flipLayout` / `flipChildren` / `flipRemove` (`flip-layout.ts`).
+ */
 export function applyFlipTransition(
   root: Element | DocumentFragment,
   selector: string,
@@ -35,8 +42,10 @@ export function applyFlipTransition(
     return;
   }
 
-  const duration = options.durationMs ?? 250;
-  const easing = options.easing ?? "ease";
+  const scope = tokenScope(root);
+  const duration = options.durationMs ?? readMotionDurationMs(scope, "normal");
+  const easing = options.easing ?? readMotionEasing(scope, "enter");
+  if (duration <= 0) return;
 
   root.querySelectorAll(selector).forEach((el) => {
     if (!(el instanceof HTMLElement)) return;

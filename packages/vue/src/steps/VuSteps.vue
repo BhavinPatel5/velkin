@@ -2,7 +2,7 @@
 export type {
   VuStepsChangeDetail,
   VuStepsLabelPlacement,
-  VuStepsLayout,
+  VuStepsOrientation,
   VuStepsSize,
   VuStepStateItem,
   VuStepsVariant,
@@ -15,7 +15,7 @@ import "@velkin/ui/steps";
 import {
   VuStepsChangeDetail,
   VuStepsLabelPlacement,
-  VuStepsLayout,
+  VuStepsOrientation,
   VuStepsSize,
   VuStepStateItem,
   VuStepsVariant,
@@ -26,14 +26,13 @@ export interface Props {
   currentStep?: number;
   defaultCurrentStep?: number;
   lastCompletedStep?: number;
-  layout?: VuStepsLayout;
+  orientation?: VuStepsOrientation;
   labelPlacement?: VuStepsLabelPlacement;
   size?: VuStepsSize;
   variant?: VuStepsVariant;
   allowStepJump?: boolean;
-  hideNumbers?: boolean;
+  showNumbers?: boolean;
   showLabels?: boolean;
-  compact?: boolean;
   readonly?: boolean;
   expandAll?: boolean;
   label?: string;
@@ -44,7 +43,13 @@ export interface Props {
 }
 defineOptions({ name: "Steps" });
 
-const vueProps = defineProps<Props>();
+const vueProps = withDefaults(defineProps<Props>(), {
+  allowStepJump: undefined,
+  showNumbers: undefined,
+  showLabels: undefined,
+  readonly: undefined,
+  expandAll: undefined,
+});
 
 const attrs = useAttrs();
 const __velkinM0 = defineModel<Props["currentStep"] | undefined>("currentStep", {
@@ -59,7 +64,8 @@ const vDefaults = {
   },
 };
 
-let hasRendered = false;
+/** Props that the app has passed at least once. */
+const passed = new Set<string>();
 
 const emit = defineEmits<{
   (e: "vu-change", payload: CustomEvent<VuStepsChangeDetail>): void;
@@ -70,26 +76,30 @@ const slots = useSlots() as Slots;
 const render = () => {
   const eventProps = {
     onVuChange: (event: CustomEvent<VuStepsChangeDetail>) => {
-      const __d = (event as CustomEvent<Record<string, unknown>>).detail;
-      __velkinM0.value =
-        __d != null && typeof __d === "object" && Object.prototype.hasOwnProperty.call(__d, "step")
-          ? ((__d as Record<string, unknown>)["step"] as Props["currentStep"])
-          : undefined;
       emit("vu-change", event as CustomEvent<VuStepsChangeDetail>);
+      if (event.target === event.currentTarget && !event.defaultPrevented) {
+        const __d = (event as CustomEvent<Record<string, unknown>>).detail;
+        __velkinM0.value =
+          __d != null &&
+          typeof __d === "object" &&
+          Object.prototype.hasOwnProperty.call(__d, "step")
+            ? ((__d as Record<string, unknown>)["step"] as Props["currentStep"])
+            : undefined;
+      }
     },
   };
   const props = eventProps as typeof eventProps & Props;
 
   for (const p in vueProps) {
     const v = vueProps[p as keyof Props];
-    if (v !== undefined || hasRendered) {
+    if (v !== undefined) passed.add(p);
+    if (passed.has(p)) {
       (props[p as keyof Props] as unknown) = v ?? defaults[p as keyof Props];
     }
   }
 
-  hasRendered = true;
-
-  (props as unknown as Record<string, unknown>)["currentStep"] = __velkinM0.value;
+  if (__velkinM0.value !== undefined)
+    (props as unknown as Record<string, unknown>)["currentStep"] = __velkinM0.value;
 
   return h("vu-steps", { ...attrs, ...props }, assignSlotNodes(slots));
 };

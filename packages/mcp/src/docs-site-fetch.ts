@@ -29,7 +29,9 @@ export type FetchResult =
   | { ok: true; url: string; body: DocsSiteComponentPayload }
   | { ok: false; error: string; httpStatus?: number };
 
-async function fetchJson<T>(url: string): Promise<{ ok: true; data: T } | { ok: false; error: string; status?: number }> {
+async function fetchJson<T>(
+  url: string,
+): Promise<{ ok: true; data: T } | { ok: false; error: string; status?: number }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
@@ -58,7 +60,10 @@ export function fetchDocsSiteComponent(slug: string): Promise<FetchResult> {
 
   const cacheKey = `docs-site:${base}:${slug}`;
   return getCachedAsync(cacheKey, 300_000, async () => {
-    const url = new URL(`/mcp/component/${encodeURIComponent(slug)}`, base.endsWith("/") ? base : `${base}/`);
+    const url = new URL(
+      `/mcp/component/${encodeURIComponent(slug)}`,
+      base.endsWith("/") ? base : `${base}/`,
+    );
     const result = await fetchJson<DocsSiteComponentPayload>(url.href);
     if (!result.ok) {
       return { ok: false as const, error: result.error, httpStatus: result.status };

@@ -38,27 +38,51 @@ export function navPanelHasCategories(items: VuNavPanelItem[]): boolean {
   return items.some((item) => !isNavPanelStatic(item) && !!item.category?.trim());
 }
 
-/** Builds grouped sections; uncategorized rows land in a single flat list. */
+/**
+ * Builds sections in the order the author wrote them. Each `category` becomes one collapsible group
+ * where it first appears (later rows of that category join it); uncategorized rows stay where they
+ * are as unlabelled groups (no heading, never collapsible), so nothing is moved and no heading is
+ * invented.
+ */
 export function buildNavPanelGroups(items: VuNavPanelItem[]): NavPanelGroup[] | null {
   if (!navPanelHasCategories(items)) return null;
 
-  const groups = new Map<string, VuNavPanelItem[]>();
+  const groups: NavPanelGroup[] = [];
+  const byCategory = new Map<string, NavPanelGroup>();
+  let flatRun: NavPanelGroup | null = null;
   for (const item of items) {
-    const label = item.category?.trim() || "Other";
-    const bucket = groups.get(label) ?? [];
-    bucket.push(item);
-    groups.set(label, bucket);
+    const category = isNavPanelStatic(item) ? "" : (item.category?.trim() ?? "");
+    if (!category) {
+      if (!flatRun) {
+        flatRun = { key: `__flat-${groups.length}`, label: "", items: [] };
+        groups.push(flatRun);
+      }
+      flatRun.items.push(item);
+      continue;
+    }
+    flatRun = null;
+    let group = byCategory.get(category);
+    if (!group) {
+      group = { key: `${category}-${groups.length}`, label: category, items: [] };
+      byCategory.set(category, group);
+      groups.push(group);
+    }
+    group.items.push(item);
   }
+  return groups;
+}
 
-  if (groups.size === 1 && groups.has("Other")) {
-    return null;
-  }
-
-  return Array.from(groups.entries()).map(([label, groupItems], index) => ({
-    key: `${label}-${index}`,
-    label,
-    items: groupItems,
-  }));
+/** `heading:<key>` of the same group in the new `items`, or `""` when the key is no heading there. */
+export function moveNavPanelHeadingKey(
+  rovingKey: string,
+  previousItems: VuNavPanelItem[] | undefined,
+  items: VuNavPanelItem[],
+): string {
+  if (!previousItems || !rovingKey.startsWith("heading:")) return "";
+  const key = rovingKey.slice("heading:".length);
+  const label = labelledGroups(previousItems).find((group) => group.key === key)?.label;
+  const moved = labelledGroups(items).find((group) => group.label === label);
+  return moved ? `heading:${moved.key}` : "";
 }
 
 /** Flat item list in visual order (for keyboard lookup). */
@@ -70,23 +94,34 @@ export function flattenNavPanelItems(
   return groups.flatMap((group) => group.items);
 }
 
-/** Stable group keys for the current `items` list. */
-export function collectNavPanelGroupKeys(items: VuNavPanelItem[]): string[] {
-  const groups = buildNavPanelGroups(items);
-  return groups?.map((group) => group.key) ?? [];
+/** Sections with a heading, the ones that can collapse. */
+function labelledGroups(items: VuNavPanelItem[]): NavPanelGroup[] {
+  return buildNavPanelGroups(items)?.filter((group) => group.label) ?? [];
 }
 
-/** Merges known group keys into `collapsedGroups` (default expanded). */
+/** Group keys for the current `items` list. */
+export function collectNavPanelGroupKeys(items: VuNavPanelItem[]): string[] {
+  return labelledGroups(items).map((group) => group.key);
+}
+
+/**
+ * Merges known group keys into `collapsedGroups` (default expanded). A key holds the position of its
+ * group, so a group that moved since `previousItems` takes its state along to its new key.
+ */
 export function mergeNavPanelCollapsedGroups(
   items: VuNavPanelItem[],
   current: Record<string, boolean>,
+  previousItems: VuNavPanelItem[] = [],
 ): Record<string, boolean> {
-  const keys = collectNavPanelGroupKeys(items);
-  if (!keys.length) return current;
+  const groups = labelledGroups(items);
+  if (!groups.length) return current;
 
+  const oldKeys = new Map(labelledGroups(previousItems).map(({ label, key }) => [label, key]));
   const next = { ...current };
-  for (const key of keys) {
-    if (!(key in next)) next[key] = false;
+  for (const { label, key } of groups) {
+    const oldKey = oldKeys.get(label) ?? key;
+    if (oldKey !== key) delete next[oldKey];
+    next[key] = current[oldKey] ?? current[key] ?? false;
   }
   return next;
 }

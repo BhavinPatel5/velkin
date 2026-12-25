@@ -3,11 +3,30 @@ import { customElement, property, state } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { ImageAutoSizes } from "./internals/image-auto-sizes.js";
 import { imageStyles } from "./image.style.js";
-import type { VuImageDecoding, VuImageFit, VuImageLoading } from "./image.types.js";
+import { devTag, devWarnOnceForHost } from "../internals/utils/dev-warn.js";
+import type {
+  VuImageDecoding,
+  VuImageFit,
+  VuImageLoadDetail,
+  VuImageLoading,
+} from "./image.types.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
+import { ICONS } from "../internals/icon.js";
+import { VuIcon } from "../icon/icon.js";
 
+/** Muted image glyph for the empty and error surfaces. */
+const IMAGE_GLYPH = html`<vu-icon
+  class="glyph"
+  icon=${ICONS.previewImage}
+  aria-hidden="true"
+></vu-icon>`;
 
-export type { VuImageDecoding, VuImageFit, VuImageLoading } from "./image.types.js";
+export type {
+  VuImageDecoding,
+  VuImageFit,
+  VuImageLoadDetail,
+  VuImageLoading,
+} from "./image.types.js";
 
 /**
  * @element vu-image
@@ -20,29 +39,45 @@ export type { VuImageDecoding, VuImageFit, VuImageLoading } from "./image.types.
  * @documentation https://velkinui.com/docs/components/image
  *
  * @property {string} src - Primary image source URL.
- * @property {string} alt - Alternative text; empty marks decorative.
+ * @property {string | undefined} alt - Alternative text; `""` marks decorative. Unset with a `src` logs a dev warning (treated as decorative).
  * @property {string} srcset - Responsive source set string.
  * @property {string} sizes - Responsive sizes string.
  * @property {boolean} autoSizes - Computes `sizes` from host width (`autosizes` attr). Default: `false`.
  * @property {VuImageFit} fit - Object-fit preset. Default: `"cover"`.
  * @property {VuImageLoading} loading - Native loading hint. Default: `"lazy"`.
  * @property {VuImageDecoding} decoding - Native decoding hint. Default: `"async"`.
+ * @method reload - Retries the current `src` after a failed load.
+ *
+ * @slot fallback - Shown instead of the browser's broken-image glyph when `src` fails to load.
+ *
+ * @fires {CustomEvent<VuImageLoadDetail>} vu-load - The image loaded.
+ * @fires {CustomEvent<VuImageLoadDetail>} vu-error - The image failed to load (404, expired URL, …).
  *
  * @csspart img - The underlying `<img>` element.
  * @csspart placeholder - Empty-state block when `src` is blank.
+ * @csspart fallback - Wrapper around the `fallback` slot after a load error (default: a muted image glyph).
+ *
+ * @cssproperty --image-placeholder-bg - Surface shown while loading, empty or failed (default `--vu-color-surface-secondary`).
+ * @cssproperty --image-placeholder-fg - Glyph colour on that surface.
+ *
+ * The host gets a `loaded` attribute once the image decodes; the image fades in on it.
  */
 @customElement("vu-image")
 @withComponentPresets
 export class VuImage extends LitElement {
   static override styles = imageStyles;
 
+  static dependencies: Record<string, CustomElementConstructor> = {
+    "vu-icon": VuIcon,
+  };
+
   /** Primary image source URL. */
   @property({ type: String })
   src = "";
 
-  /** Alternative text; empty marks decorative. */
+  /** Alternative text; `""` marks decorative; unset (with a `src`) warns in dev. */
   @property({ type: String })
-  alt = "";
+  alt: string | undefined = undefined;
 
   /** Responsive source set string. */
   @property({ type: String })
@@ -71,7 +106,18 @@ export class VuImage extends LitElement {
   @state()
   private _computedSizes = "";
 
+  /** The current `src` failed to load. */
+  @state()
+  private _error = false;
+
   private _autoSizes: ImageAutoSizes | null = null;
+
+  /** Retries the current `src` after a failed load (e.g. from an app's own retry control). */
+  reload(): void {
+    if (!this._error) return;
+    this._error = false;
+    this._setLoaded(false);
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -84,17 +130,61 @@ export class VuImage extends LitElement {
     super.disconnectedCallback();
   }
 
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    /* A new source gets a fresh attempt; render reads _error on this same tick. */
+    if (changed.has("src")) {
+      this._error = false;
+      this._setLoaded(false);
+    }
+    /* Drop the measured value here, not in updated(): a reactive write there would schedule a
+       second update from inside the first (Lit change-in-update). */
+    if (changed.has("autoSizes") && !this.autoSizes) this._computedSizes = "";
+  }
+
+  /** Mirrors the decoded state on the host (`loaded`), which drives the fade-in. */
+  private _setLoaded(loaded: boolean): void {
+    this.toggleAttribute("loaded", loaded);
+  }
+
   override updated(changed: PropertyValues<this>): void {
     if (changed.has("autoSizes")) {
       this._syncAutoSizes();
     }
+    if ((changed.has("src") || changed.has("alt")) && this.src.trim() && this.alt === undefined) {
+      devWarnOnceForHost(
+        this,
+        "missing-alt",
+        `${devTag(this)} has a src but no alt; it is treated as decorative. Set alt (or alt="" for decorative images).`,
+      );
+    }
   }
+
+  private _emit(type: "vu-load" | "vu-error"): void {
+    this.dispatchEvent(
+      new CustomEvent<VuImageLoadDetail>(type, {
+        detail: { src: this.src },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
+  private _onLoad = (): void => {
+    this._error = false;
+    this._setLoaded(true);
+    this._emit("vu-load");
+  };
+
+  private _onError = (): void => {
+    this._error = true;
+    this._setLoaded(false);
+    this._emit("vu-error");
+  };
 
   private _syncAutoSizes(): void {
     if (!this.autoSizes) {
       this._autoSizes?.stop();
       this._autoSizes = null;
-      this._computedSizes = "";
       return;
     }
 
@@ -112,7 +202,7 @@ export class VuImage extends LitElement {
   override render() {
     const hasSrc = this.src.trim() !== "";
     const sizesAttr = this._resolvedSizes();
-    const alt = this.alt.trim();
+    const alt = (this.alt ?? "").trim();
 
     if (!hasSrc) {
       return html`
@@ -121,7 +211,22 @@ export class VuImage extends LitElement {
           role=${alt ? "img" : nothing}
           aria-label=${alt ? alt : nothing}
           aria-hidden=${alt ? nothing : "true"}
-        ></div>
+        >
+          ${IMAGE_GLYPH}
+        </div>
+      `;
+    }
+
+    if (this._error) {
+      return html`
+        <div
+          part="fallback"
+          role=${alt ? "img" : nothing}
+          aria-label=${alt ? alt : nothing}
+          aria-hidden=${alt ? nothing : "true"}
+        >
+          <slot name="fallback">${IMAGE_GLYPH}</slot>
+        </div>
       `;
     }
 
@@ -134,6 +239,8 @@ export class VuImage extends LitElement {
         sizes=${ifDefined(sizesAttr)}
         loading=${this.loading}
         decoding=${this.decoding}
+        @load=${this._onLoad}
+        @error=${this._onError}
       />
     `;
   }

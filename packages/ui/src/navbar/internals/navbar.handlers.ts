@@ -1,8 +1,11 @@
+import { isBrowserLinkEvent } from "../../internals/utils/link-event.js";
 import type { MenuTypeaheadState } from "../../internals/utils/menu.js";
+import type { VuNavPanel } from "../../nav-panel/nav-panel.js";
 import type { VuNavPanelChangeDetail } from "../../nav-panel/nav-panel.types.js";
 import type { VuDrawerCloseDetail } from "../../drawer/drawer.types.js";
 import { activateNavbarItem, type NavbarActivateHost } from "./navbar.activate.js";
 import {
+  clearNavbarHoverTimeouts,
   onNavbarNestedMenuEnter,
   onNavbarNestedMenuLeave,
   onNavbarTopLinkEnter,
@@ -17,6 +20,7 @@ import {
   focusNavbarMenuRowAt,
   handleNavbarMenubarKeydown,
   handleNavbarMenuPanelKeydown,
+  resetNavbarMenuRowTabindex,
   resetNavbarTypeahead,
   type NavbarKeyboardHost,
 } from "./navbar-keyboard.js";
@@ -39,9 +43,13 @@ export type NavbarHandlerHost = NavbarHoverHost &
     readonly isMegaPanel: boolean;
     readonly isMobile: boolean;
     readonly topMenuOpen: boolean;
+    readonly navPanelValue: string;
     nestedMenuOpen: boolean;
     lastTopHadSubmenuOpen: boolean;
     activePath: string[];
+    /** Set by click/keyboard opens: focus moves into the panel once it is shown (never on hover). */
+    _focusTopOnOpen: boolean;
+    _focusNestedOnOpen: boolean;
     _pendingTopId: string | null;
     _topAnchorEl: HTMLElement | null;
     _topMenuEl: HTMLElement;
@@ -63,6 +71,53 @@ export type NavbarHandlerHost = NavbarHoverHost &
     requestUpdate(): unknown;
   };
 
+type UpdateCompleteHost = { updateComplete: Promise<unknown> };
+
+/** Opens the top panel from a click or key press and moves focus into it. */
+function navbarOpenTopMenuWithFocus(host: NavbarHandlerHost): void {
+  const wasOpen = host.topMenuOpen;
+  host._focusTopOnOpen = true;
+  host.openTopMenu();
+  if (!host.topMenuOpen || wasOpen) {
+    host._focusTopOnOpen = false;
+    // Already open (switching menus): the popover will not open again.
+    if (host.topMenuOpen) {
+      void (host as unknown as UpdateCompleteHost).updateComplete.then(() =>
+        host.focusTopMenuRow(0),
+      );
+    }
+  }
+}
+
+/** Opens a nested flyout from a click or key press and moves focus into it. */
+function navbarOpenNestedWithFocus(
+  host: NavbarHandlerHost,
+  item: VuNavbarItem,
+  el: HTMLElement,
+  parentPath: string | null,
+): void {
+  const wasOpen = host.nestedMenuOpen;
+  host._focusNestedOnOpen = true;
+  openNavbarNested(host, item, el, parentPath);
+  if (!host.nestedMenuOpen || wasOpen) {
+    host._focusNestedOnOpen = false;
+    if (host.nestedMenuOpen) {
+      void (host as unknown as UpdateCompleteHost).updateComplete.then(() =>
+        host.focusNestedMenuRow(0),
+      );
+    }
+  }
+}
+
+function navbarIsBrowserLinkClick(e: Event): boolean {
+  return isBrowserLinkEvent(e as MouseEvent, e.currentTarget);
+}
+
+/** The app handles these links itself, so the browser must not follow them as well. */
+function navbarPreventLinkDefault(host: NavbarHandlerHost, e: Event, item: VuNavbarItem): void {
+  if (item.action || host.customEvent || item.route) e.preventDefault();
+}
+
 export function navbarOnTopLinkEnter(
   host: NavbarHandlerHost,
   e: Event,
@@ -73,6 +128,11 @@ export function navbarOnTopLinkEnter(
   if (!item.submenu?.length) {
     if (host.topMenuOpen) host._closeDesktopMenus(false);
     return;
+  }
+  if (host.effectiveMenuTrigger === "hover") {
+    // Coming from another button or from the panel, a close is still pending.
+    host._hoverTopLink = true;
+    clearNavbarHoverTimeouts(host);
   }
   if (host.activePath[0] === id && host.topMenuOpen) return;
   host._pendingTopId = id;
@@ -96,14 +156,20 @@ export function navbarOnTopLinkClick(
   item: VuNavbarItem,
   _index: number,
 ): void {
+  if (navbarIsBrowserLinkClick(e)) return;
   const el = e.currentTarget as HTMLElement;
+  if (el instanceof HTMLAnchorElement) navbarPreventLinkDefault(host, e, item);
   const id = navbarItemId(item);
+  if (item.disabled) {
+    e.preventDefault();
+    return;
+  }
   if (item.submenu?.length && !item.route && !item.action) {
     e.preventDefault();
     host._pendingTopId = id;
     host._topAnchorEl = el;
     if (host.activePath[0] === id && host.topMenuOpen) host._closeDesktopMenus();
-    else host.openTopMenu();
+    else navbarOpenTopMenuWithFocus(host);
     return;
   }
   activateNavbarItem(host, item, id, e);
@@ -136,8 +202,14 @@ export function navbarOnMenuRowClick(
   parentPath: string | null,
 ): void {
   e.stopPropagation();
+  if (navbarIsBrowserLinkClick(e)) return;
+  if (e.currentTarget instanceof HTMLAnchorElement) navbarPreventLinkDefault(host, e, item);
+  if (item.disabled) {
+    e.preventDefault();
+    return;
+  }
   if (item.submenu?.length && !item.action) {
-    openNavbarNested(host, item, e.currentTarget as HTMLElement, parentPath);
+    navbarOpenNestedWithFocus(host, item, e.currentTarget as HTMLElement, parentPath);
     return;
   }
   activateNavbarItem(host, item, navbarPath(parentPath, item), e);
@@ -147,6 +219,8 @@ export function navbarOnMobileDrawerClose(
   host: NavbarHandlerHost,
   e: CustomEvent<VuDrawerCloseDetail>,
 ): void {
+  // `vu-close` bubbles: content inside the drawer (an alert, a tooltip) fires it too.
+  if (e.target !== e.currentTarget) return;
   if (!e.defaultPrevented) host.setDrawerOpen(false);
 }
 
@@ -166,10 +240,25 @@ export function navbarOnNavPanelChange(
   if (!value) return;
   const item = navbarItemAtPath(host.items, value.split("/"));
   if (!item || item.disabled) return;
+  const panel = e.currentTarget as VuNavPanel;
   activateNavbarItem(host, item, value, e);
+  // The panel marks the tapped row by itself; only the active route may stay marked.
+  panel.value = host.navPanelValue;
+}
+
+/** Keeps the browser from loading rows the app handles, like the desktop links do. */
+export function navbarOnNavPanelClick(host: NavbarHandlerHost, e: MouseEvent): void {
+  const row = e
+    .composedPath()
+    .find((n): n is HTMLElement => n instanceof HTMLElement && !!n.dataset.itemValue);
+  if (!row || isBrowserLinkEvent(e, row)) return;
+  const item = navbarItemAtPath(host.items, row.dataset.itemValue!.split("/"));
+  if (item && (item.action || host.customEvent || item.route)) e.preventDefault();
 }
 
 export function navbarOnMenubarKeydown(host: NavbarHandlerHost, e: KeyboardEvent): void {
+  // The menu is still opening and has not taken the focus yet.
+  if (host.topMenuOpen && host._focusTopOnOpen && navbarCloseOnTab(host, e)) return;
   const links = collectNavbarTopLinks(host.renderRoot);
   handleNavbarMenubarKeydown(
     e,
@@ -181,12 +270,26 @@ export function navbarOnMenubarKeydown(host: NavbarHandlerHost, e: KeyboardEvent
       if (!item) return;
       host._pendingTopId = navbarItemId(item);
       host._topAnchorEl = links[index] ?? null;
-      host.openTopMenu();
+      navbarOpenTopMenuWithFocus(host);
     },
   );
 }
 
+/** APG: Tab closes the menus. Focus parks on the owning link, then the browser's Tab moves on. */
+function navbarCloseOnTab(host: NavbarHandlerHost, e: KeyboardEvent): boolean {
+  if (e.key !== "Tab" || e.defaultPrevented) return false;
+  // Rows stay on screen while the panel animates out; they must not take this Tab.
+  resetNavbarMenuRowTabindex(collectNavbarMenuRows(host._topMenuEl));
+  resetNavbarMenuRowTabindex(collectNavbarMenuRows(host._nestedMenuEl));
+  host._topAnchorEl?.focus();
+  host._nestedPopover.closeForTab();
+  host._topPopover.closeForTab();
+  host._closeDesktopMenus();
+  return true;
+}
+
 export function navbarOnTopMenuKeydown(host: NavbarHandlerHost, e: KeyboardEvent): void {
+  if (navbarCloseOnTab(host, e)) return;
   const rows = collectNavbarMenuRows(host._topMenuEl);
   handleNavbarMenuPanelKeydown(
     e,
@@ -199,6 +302,7 @@ export function navbarOnTopMenuKeydown(host: NavbarHandlerHost, e: KeyboardEvent
 }
 
 export function navbarOnNestedMenuKeydown(host: NavbarHandlerHost, e: KeyboardEvent): void {
+  if (navbarCloseOnTab(host, e)) return;
   const rows = collectNavbarMenuRows(host._nestedMenuEl);
   handleNavbarMenuPanelKeydown(
     e,
@@ -224,12 +328,14 @@ export function navbarCloseNestedMenu(host: NavbarHandlerHost): void {
 }
 
 export function navbarFocusTopMenuRow(host: NavbarHandlerHost, index: number): void {
+  host._focusTopOnOpen = false;
   const rows = collectNavbarMenuRows(host._topMenuEl);
   resetNavbarTypeahead(host._menuTypeahead);
   focusNavbarMenuRowAt(rows, index);
 }
 
 export function navbarFocusNestedMenuRow(host: NavbarHandlerHost, index: number): void {
+  host._focusNestedOnOpen = false;
   const rows = collectNavbarMenuRows(host._nestedMenuEl);
   resetNavbarTypeahead(host._menuTypeahead);
   focusNavbarMenuRowAt(rows, index);
@@ -243,17 +349,23 @@ export function navbarOpenNestedFromRow(host: NavbarHandlerHost, row: HTMLElemen
   if (!item?.submenu?.length) return;
   const parentPath =
     segments.length <= 1 ? (host.activePath[0] ?? null) : segments.slice(0, -1).join("/");
-  openNavbarNested(host, item, row, parentPath);
+  navbarOpenNestedWithFocus(host, item, row, parentPath);
 }
 
 export function navbarActivateFocusedRow(host: NavbarHandlerHost, row: HTMLElement): void {
-  const path = row.dataset.path;
-  if (!path) {
+  const item = navbarItemAtPath(host._roots(), row.dataset.path?.split("/") ?? []);
+  // Like a click: a row with a submenu opens it.
+  if (item?.submenu?.length && !item.action && !item.disabled && !host.isMegaPanel) {
+    navbarOpenNestedFromRow(host, row);
+    return;
+  }
+  // Links: synthesize the click so href-only items navigate natively; the click
+  // handler still prevents default for action / route / customEvent items.
+  if (!item || row instanceof HTMLAnchorElement) {
     row.click();
     return;
   }
-  const item = navbarItemAtPath(host._roots(), path.split("/"));
-  if (item) activateNavbarItem(host, item, path);
+  activateNavbarItem(host, item, row.dataset.path!);
 }
 
 export function navbarBarLinkItems(host: NavbarHandlerHost): VuNavbarItem[] {

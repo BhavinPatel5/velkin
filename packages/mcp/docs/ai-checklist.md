@@ -13,9 +13,19 @@ Use this list when generating or reviewing Velkin code.
 
 - [ ] Called `get_velkin_component_docs` for every `vu-*` used
 - [ ] Props match `api.props` names and types (Lit lowercases attributes)
+- [ ] Objects in `items`, `columns` or `series` use the fields listed in `api.typeDefs`
 - [ ] Events use `onVu*` in React; read `e.detail` for payloads
 - [ ] Slots use `slot="name"` on child elements
 - [ ] Child dependencies listed in `dependencies` are imported (for example `accordion-item` with `accordion`)
+
+## Design
+
+- [ ] Followed `designRules` of every component, and `design-guidelines.md` for the page
+- [ ] One primary action per page section, card or dialog
+- [ ] Spacing only from `--vu-space-*`, text only from `--vu-text-*`, colors only from `--vu-color-*`
+- [ ] Loading, empty and error states exist
+- [ ] Buttons say what happens (“Save Changes”), never “OK” or “Submit”
+- [ ] Looked at the page at 375px and 1280px, in light and dark mode
 
 ## Tier
 

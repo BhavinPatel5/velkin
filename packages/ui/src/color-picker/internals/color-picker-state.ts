@@ -31,7 +31,8 @@ export type ColorPickerStateHost = {
   _inputDirty: boolean;
   _inputDraft: string;
   _inputInvalid: boolean;
-  _suppressIncoming: boolean;
+  /** The `value` the HSV+A state stands for; any other `value` was set by the app. */
+  _stateValue: string | null;
   dispatchEvent: (event: Event) => boolean;
 };
 
@@ -58,6 +59,16 @@ export function formatCurrent(host: ColorPickerStateHost): string {
   return hslToCss(hsl);
 }
 
+/** True while no color is chosen; the HSV+A state then only positions the controls. */
+export function isEmptyColor(host: Pick<ColorPickerStateHost, "value">): boolean {
+  return !host.value?.trim();
+}
+
+/** Text for the color field: blank while no color is chosen. */
+export function committedText(host: ColorPickerStateHost): string {
+  return isEmptyColor(host) ? "" : formatCurrent(host);
+}
+
 /** Build the `vu-input` / `vu-change` detail payload from current HSV+A. */
 export function buildDetail(host: ColorPickerStateHost): VuColorPickerChangeDetail {
   const rgb = hsvToRgb(host._h, host._s, host._v);
@@ -72,13 +83,33 @@ export function buildDetail(host: ColorPickerStateHost): VuColorPickerChangeDeta
   };
 }
 
+/**
+ * HSV for an RGB color, keeping the host's hue on grays and its saturation on black
+ * (both are undefined there), so achromatic colors do not reset hue / saturation.
+ */
+export function hsvKeepingAchromatic(
+  host: Pick<ColorPickerStateHost, "_h" | "_s">,
+  rgb: { r: number; g: number; b: number },
+): { h: number; s: number; v: number } {
+  const hsv = rgbToHsv(rgb);
+  const gray = rgb.r === rgb.g && rgb.g === rgb.b;
+  return { h: gray ? host._h : hsv.h, s: hsv.v === 0 ? host._s : hsv.s, v: hsv.v };
+}
+
 /** Parse inbound `value` into HSV+A; preserves hue on grayscale colors. */
 export function ingestValue(host: ColorPickerStateHost, input: string): void {
+  host._stateValue = input;
+  if (isEmptyColor({ value: input })) {
+    if (!host._inputDirty) {
+      host._inputDraft = "";
+      host._inputInvalid = false;
+    }
+    return;
+  }
   const parsed = resolveCssColor(input);
   if (!parsed) return;
-  const hsv = rgbToHsv(parsed.rgb);
-  const h = parsed.rgb.r === parsed.rgb.g && parsed.rgb.g === parsed.rgb.b ? host._h : hsv.h;
-  host._h = h;
+  const hsv = hsvKeepingAchromatic(host, parsed.rgb);
+  host._h = hsv.h;
   host._s = hsv.s;
   host._v = hsv.v;
   host._a = parsed.alpha;
@@ -97,11 +128,17 @@ export function setHsva(
   a: number,
   eventTypes: Array<"vu-input" | "vu-change">,
 ): void {
-  const nextH = ((clamp(h, 0, 360) % 360) + 360) % 360;
+  /* 360 is kept distinct from 0 so a hue slider at its right edge stays there. */
+  const nextH = clamp(h, 0, 360);
   const nextS = clamp(s, 0, 100);
   const nextV = clamp(v, 0, 100);
   const nextA = clamp(a, 0, 1);
-  const changed = nextH !== host._h || nextS !== host._s || nextV !== host._v || nextA !== host._a;
+  const changed =
+    isEmptyColor(host) ||
+    nextH !== host._h ||
+    nextS !== host._s ||
+    nextV !== host._v ||
+    nextA !== host._a;
   if (!changed) {
     if (eventTypes.includes("vu-change")) publish(host, ["vu-change"]);
     return;
@@ -117,17 +154,14 @@ export function setHsva(
   publish(host, eventTypes);
 }
 
-/** Push formatted `value` (suppress round-trip) and dispatch picker-shaped events. */
+/** Push formatted `value` and dispatch picker-shaped events. */
 export function publish(
   host: ColorPickerStateHost,
   eventTypes: Array<"vu-input" | "vu-change">,
 ): void {
   const detail = buildDetail(host);
-  host._suppressIncoming = true;
   host.value = detail.value;
-  queueMicrotask(() => {
-    host._suppressIncoming = false;
-  });
+  host._stateValue = detail.value;
   for (const type of eventTypes) {
     host.dispatchEvent(
       new CustomEvent<VuColorPickerChangeDetail>(type, {

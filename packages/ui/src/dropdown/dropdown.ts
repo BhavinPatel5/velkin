@@ -1,16 +1,19 @@
 import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, query, queryAssignedElements } from "lit/decorators.js";
 import { PopoverController } from "../internals/controllers/popover-controller.js";
+import { OVERLAY_PRESET_DEFAULTS } from "../internals/controllers/popover-presets.js";
 import {
   createMenuTypeaheadState,
   handleMenuKeydown,
   isMenuRowDisabled,
-  menuOrientationFromPlacement,
+  isRtlElement,
   menuRowLabel,
-  menuSideFromElement,
+  submenuArrowKeys,
+  type MenuOrientation,
   resetMenuTypeahead,
   type MenuTypeaheadState,
 } from "../internals/utils/menu.js";
+import { getDeepActiveElement, isComposedWithin } from "../internals/utils/focus.js";
 import { VuDivider } from "../divider/divider.js";
 import { VuDropdownItem } from "../dropdown-item/dropdown-item.js";
 import { dropdownStyles } from "./dropdown.style.js";
@@ -21,13 +24,12 @@ import {
   focusDropdownMenuRowAt,
   resetDropdownRovingTabindex,
 } from "./internals/dropdown-menu-nav.js";
-import {
-  motionDurationMs,
-  readMotionDurationMs,
-} from "../internals/utils/motion.js";
+import { motionDurationMs, readMotionDurationMs } from "../internals/utils/motion.js";
+import { defaultTruePresenceConverter } from "../internals/utils/boolean-attribute.js";
 import {
   applyNestedDropdownSelect,
   clearDropdownDefaultSelections,
+  clearDropdownSelection,
   dropdownItemToken,
   highlightDropdownSelection,
   syncDropdownRadioGroup,
@@ -53,33 +55,30 @@ import type { VuDropdownItemSelectDetail } from "../dropdown-item/dropdown-item.
 import type {
   VuDropdownAlign,
   VuDropdownOpenChangeDetail,
-  VuDropdownItemColor,
   VuDropdownPlacement,
-  VuDropdownRadius,
   VuDropdownSelectDetail,
   VuDropdownSize,
-  VuDropdownTone,
   VuDropdownTrigger,
-  VuDropdownVariant,
   VuDropdownWidthPreset,
 } from "./dropdown.types.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
+import { ignoreNestedOpenEvents } from "../internals/utils/nested-open-events.js";
 
 const ITEM_SELECTOR = "vu-dropdown-item";
 
 const VIEWPORT_PAD = 8;
 
+/** Gap in px between trigger and panel (Role C′ overlay offset). */
+/** menus open 4px from their button (popovers sit at 8). */
+const PANEL_OFFSET = 4;
+
 export type {
   VuDropdownAlign,
   VuDropdownOpenChangeDetail,
-  VuDropdownItemColor,
   VuDropdownPlacement,
-  VuDropdownRadius,
   VuDropdownSelectDetail,
   VuDropdownSize,
-  VuDropdownTone,
   VuDropdownTrigger,
-  VuDropdownVariant,
   VuDropdownWidthPreset,
 } from "./dropdown.types.js";
 export type {
@@ -113,26 +112,20 @@ export type {
  * @cssproperty --dropdown-left - Physical viewport `left` (PopoverController).
  * @cssproperty --dropdown-top - Physical viewport `top` (PopoverController).
  * @cssproperty --dropdown-width - Panel inline size (`width` preset or custom length).
- * @cssproperty --dropdown-max-height - Max block size of the scroll region (default `320px`).
+ * @cssproperty --dropdown-max-height - Max block size of the scroll region. Default: `calc(var(--vu-spacing) * 80)` (320px).
  * @cssproperty --dropdown-surface-bg - Panel background.
  * @cssproperty --dropdown-surface-fg - Panel foreground.
- * @cssproperty --dropdown-radius - Panel corner radius (from `size`).
+ * @cssproperty --dropdown-radius - Panel corner radius. Default: `var(--vu-radius-menu)` at md, concentric with the panel inset at sm / lg.
  * @cssproperty --dropdown-pad - Padding inside the panel.
  *
  * @property {VuDropdownTrigger} trigger - Open interaction mode. Default: `"click"`.
  * @property {VuDropdownPlacement} placement - Preferred side before collision flip. Default: `"bottom"`.
- * @property {VuDropdownAlign} align - Alignment along the trigger edge. Default: `"center"`.
+ * @property {VuDropdownAlign} align - Alignment along the trigger edge; `start` lines the menu up with the button's leading edge, as desktop pull-down menus. Default: `"start"`.
  * @property {boolean} open - Whether the menu is visible. Default: `false`.
  * @property {string} value - Last selected row token. Default: `""`.
  * @property {VuDropdownWidthPreset | string} width - Panel inline size preset or CSS length. Default: `"auto"`.
- * @property {VuDropdownVariant} variant - Panel surface paint recipe. Default: `"elevated"`.
- * @property {VuDropdownTone} tone - Neutral surface weight. Default: `"normal"`.
  * @property {VuDropdownSize} size - Panel padding scale; forwards to items without their own. Default: `"md"`.
- * @property {VuDropdownItemColor} itemColor - Row intent forwarded to items without their own. Default: `"default"`.
- * @property {VuDropdownRadius} radius - Panel corner preset (`sm`/`md`/`lg`; Role C′ omits `none`/`full`). Default: `"md"`.
- * @property {string} maxHeight - Max scroll region block size; empty uses stylesheet default. Default: `""`.
  * @property {boolean} closeOnSelect - Close after a row activates. Default: `true`.
- * @property {number} offset - Gap in px between trigger and panel. Default: `8`.
  * @property {boolean} disabled - Blocks open and closes an open menu. Default: `false`.
  *
  * @method show - Sets `open` to true.
@@ -168,7 +161,7 @@ export class VuDropdown extends LitElement {
 
   /** Alignment along the trigger edge. */
   @property({ type: String, reflect: true })
-  align: VuDropdownAlign = "center";
+  align: VuDropdownAlign = "start";
 
   /** Whether the menu is visible. */
   @property({ type: Boolean, reflect: true })
@@ -182,37 +175,13 @@ export class VuDropdown extends LitElement {
   @property({ type: String, reflect: true })
   width: VuDropdownWidthPreset | string = "auto";
 
-  /** Panel surface paint recipe. */
-  @property({ type: String, reflect: true })
-  variant: VuDropdownVariant = "elevated";
-
-  /** Neutral surface weight. */
-  @property({ type: String, reflect: true })
-  tone: VuDropdownTone = "normal";
-
   /** Panel padding scale; forwards `size` to items without their own. */
   @property({ type: String, reflect: true })
   size: VuDropdownSize = "md";
 
-  /** Row intent forwarded to items without their own. */
-  @property({ type: String, reflect: true })
-  itemColor: VuDropdownItemColor = "default";
-
-  /** Panel corner radius preset. */
-  @property({ type: String, reflect: true })
-  radius: VuDropdownRadius = "md";
-
-  /** Max scroll region block size; empty uses stylesheet default. */
-  @property({ type: String })
-  maxHeight = "";
-
   /** Close after a row activates. */
-  @property({ type: Boolean })
+  @property({ type: Boolean, converter: defaultTruePresenceConverter })
   closeOnSelect = true;
-
-  /** Gap in px between trigger and panel. */
-  @property({ type: Number })
-  offset = 8;
 
   /** Blocks open and closes an open menu. */
   @property({ type: Boolean, reflect: true })
@@ -241,6 +210,10 @@ export class VuDropdown extends LitElement {
 
   private _openTimeout: number | null = null;
   private _closeTimeout: number | null = null;
+  /** The current open came from pointer hover (`trigger="hover"`): do not pull focus into the menu. */
+  _openedByHover = false;
+  /** The menu is closing because focus left it: do not pull focus back to the trigger. */
+  private _closingFromFocusLoss = false;
   private _ready = false;
   private _syncingFromController = false;
   private _triggerControl: HTMLElement | null = null;
@@ -274,22 +247,24 @@ export class VuDropdown extends LitElement {
     cssVarLeft: "--dropdown-left",
     cssVarTop: "--dropdown-top",
     cssVarWidth: "--dropdown-width",
-    getPlacement: () => this.placement,
+    getPlacement: () => this._resolvedPlacement(),
     getAlign: () => this.align,
-    getGap: () => this.offset,
+    getGap: () => PANEL_OFFSET,
     getPadding: () => VIEWPORT_PAD,
     getMatchAnchorWidth: () => this._widthPreset === "trigger",
     getFlip: () => true,
-    getPreset: () => "scale",
+    getPreset: () => OVERLAY_PRESET_DEFAULTS.menu,
     getCloseOnEscape: () => true,
     getCloseOnOutside: () => true,
-    getRestoreFocusOnClose: () => !this._isSubmenu,
-    focusOnOpen: () => this._focusMenuRowAt(0),
+    getRestoreFocusOnClose: () => !this._isSubmenu && !this._closingFromFocusLoss,
+    focusOnOpen: () => {
+      if (!this._openedByHover) this._focusMenuRowAt(0);
+    },
     maxWidthToViewport: true,
     maxWidthMode: "cap",
     flipOrder: ["bottom", "top", "right", "left"],
     animateReposition: true,
-    getRepositionMs: () => motionDurationMs(readMotionDurationMs(this, "normal")),
+    getRepositionMs: () => motionDurationMs(readMotionDurationMs(this, "fast")),
     sideAttr: "data-side",
     respectReducedMotion: true,
     onOpenChange: (next) => {
@@ -297,7 +272,9 @@ export class VuDropdown extends LitElement {
       if (this.open !== next) this.open = next;
       this._syncingFromController = false;
       this._emitOpenChange(next);
+      if (next) this._closingFromFocusLoss = false;
       if (!next) {
+        this._openedByHover = false;
         this._hoverTrigger = false;
         this._hoverBody = false;
         clearDropdownHoverTimeouts(this._triggerHost);
@@ -320,9 +297,21 @@ export class VuDropdown extends LitElement {
     this._applyOpenToController(false);
   }
 
+  constructor() {
+    super();
+    ignoreNestedOpenEvents(this);
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
     syncDropdownSubmenuDismissGuard(this._triggerHost);
+    // Re-attach after a DOM move (keep-alive, portal, reorder): firstUpdated / slotchange do not re-run.
+    if (this.hasUpdated && !this._ready) {
+      this._ready = true;
+      resolveDropdownTriggerControl(this._triggerHost);
+      syncDropdownTriggerA11y(this._triggerHost);
+      this._popover.refreshTargets();
+    }
   }
 
   override willUpdate(changed: PropertyValues): void {
@@ -333,6 +322,12 @@ export class VuDropdown extends LitElement {
         this.removeAttribute("aria-disabled");
       }
     }
+    // A disabled dropdown can't be open. Clamp here, not in updated(): a write there schedules
+    // a second update from inside the first (Lit change-in-update).
+    if (this.open && this.disabled && (changed.has("open") || changed.has("disabled"))) {
+      this.open = false;
+      clearDropdownHoverTimeouts(this._triggerHost);
+    }
   }
 
   override updated(changed: PropertyValues): void {
@@ -340,25 +335,29 @@ export class VuDropdown extends LitElement {
       syncDropdownSubmenuDismissGuard(this._triggerHost);
     }
 
-    if (changed.has("width") || changed.has("maxHeight")) {
+    if (changed.has("width")) {
       this._syncLayoutVars();
     }
 
-    if (changed.has("size") || changed.has("itemColor")) {
+    // Rows may have gained or lost icons since the last open.
+    if (changed.has("size") || (changed.has("open") && this.open)) {
       this._syncItems();
     }
 
     if (changed.has("value")) {
-      this._syncSelectedFromValue();
+      const previous = changed.get("value") as string | undefined;
+      // Emptying a previously set value (form reset) clears the highlighted rows.
+      if (!this.value.trim() && previous?.trim()) {
+        clearDropdownSelection(this._allItems());
+      } else {
+        this._syncSelectedFromValue();
+      }
     }
 
     if (
       this._ready &&
       this.open &&
-      (changed.has("placement") ||
-        changed.has("align") ||
-        changed.has("offset") ||
-        changed.has("width"))
+      (changed.has("placement") || changed.has("align") || changed.has("width"))
     ) {
       this._popover.refreshTargets();
     }
@@ -370,10 +369,6 @@ export class VuDropdown extends LitElement {
     if (changed.has("trigger") || changed.has("disabled")) {
       resolveDropdownTriggerControl(this._triggerHost);
       syncDropdownTriggerA11y(this._triggerHost);
-    }
-
-    if (changed.has("disabled") && this.disabled && this.open) {
-      this.hide();
     }
   }
 
@@ -430,6 +425,34 @@ export class VuDropdown extends LitElement {
     return collectDropdownMenuRows(assigned);
   }
 
+  /** A submenu flyout opens toward the inline end: mirror left / right placement in RTL. */
+  private _resolvedPlacement(): VuDropdownPlacement {
+    const p = this.placement;
+    if (!this._isSubmenu || (p !== "left" && p !== "right")) return p;
+    if (!isRtlElement(this._submenuAnchor ?? this)) return p;
+    return p === "left" ? "right" : "left";
+  }
+
+  /** APG: Tab / focus moving outside the menu closes it (focus stays where the user put it). */
+  private _onMenuFocusOut = (e: FocusEvent): void => {
+    if (!this.open || !this._popover.open) return;
+    const next = e.relatedTarget;
+    // Window blur / focus to nothing: keep the menu.
+    if (!(next instanceof Node)) return;
+    // Rows, nested flyouts and the slotted trigger are all composed under this host.
+    if (isComposedWithin(this, next)) return;
+    if (this._submenuAnchor && isComposedWithin(this._submenuAnchor, next)) return;
+    this._closingFromFocusLoss = true;
+    this.hide();
+  };
+
+  /** Shift+Tab goes from the menu to its trigger, which `_onMenuFocusOut` counts as inside. */
+  private _closeWhenTabReachesTrigger(): void {
+    setTimeout(() => {
+      if (this.open && isComposedWithin(this._triggerWrap, getDeepActiveElement())) this.hide();
+    });
+  }
+
   private _focusMenuRowAt(index: number): void {
     focusDropdownMenuRowAt(this._menuRows(), index);
   }
@@ -478,6 +501,11 @@ export class VuDropdown extends LitElement {
     syncDropdownItems(this._relayHost);
   }
 
+  /** @internal Re-runs the size relay (a nested flyout was just wired). */
+  syncMenuRelay(): void {
+    this._syncItems();
+  }
+
   /** @internal Excludes this host when relaying props onto nested submenu flyouts. */
   isSameMenuFlyout(flyout: Element): boolean {
     return flyout === this;
@@ -486,10 +514,11 @@ export class VuDropdown extends LitElement {
   private _onMenuSlotChange = (): void => {
     this._syncItems();
     this._syncSelectedFromValue();
-    if (this.open) this._focusMenuRowAt(0);
+    // Keep the user's roving focus when rows re-render; only recover when focus left the rows.
+    if (this.open && !this._openedByHover && !this._activeMenuRow()) this._focusMenuRowAt(0);
   };
 
-  /** Mirrors `width` / `maxHeight` props onto host CSS variables. */
+  /** Mirrors the `width` prop onto `--dropdown-width`. */
   private _syncLayoutVars(): void {
     const preset = this._widthPreset;
     if (preset === "trigger") {
@@ -499,23 +528,12 @@ export class VuDropdown extends LitElement {
     } else {
       this.style.setProperty("--dropdown-width", this.width);
     }
-
-    if (this.maxHeight.trim()) {
-      this.style.setProperty("--dropdown-max-height", this.maxHeight.trim());
-    } else {
-      this.style.removeProperty("--dropdown-max-height");
-    }
   }
 
   private _applyOpenToController(previousOpen: boolean): void {
     if (!this._ready || this._syncingFromController) return;
+    // `open && disabled` is clamped in willUpdate.
     if (this.open && !this._popover.open) {
-      if (this.disabled) {
-        this._syncingFromController = true;
-        this.open = false;
-        this._syncingFromController = false;
-        return;
-      }
       this._popover.openPopover();
       return;
     }
@@ -556,16 +574,24 @@ export class VuDropdown extends LitElement {
     return findActiveDropdownMenuRow(this._menuRows());
   }
 
-  private _menuOrientation() {
-    return menuOrientationFromPlacement(this.placement, menuSideFromElement(this._bodyEl));
+  /**  is implicitly vertical: Up/Down navigate whatever side the panel opens on. */
+  private _menuOrientation(): MenuOrientation {
+    return "vertical";
   }
 
   private _onMenuKeydown = (e: KeyboardEvent): void => {
+    if (e.key === "Tab" && !this._isSubmenu) this._closeWhenTabReachesTrigger();
+    // Keys from a nested submenu flyout bubble (composed) through its parent row into this body:
+    // only the innermost menu handles them.
+    const owner = (e.composedPath() as EventTarget[]).find((n) => n instanceof VuDropdown);
+    if (owner && owner !== this) return;
     const rows = this._menuRows();
     const active = this._activeMenuRow();
     const orientation = this._menuOrientation();
 
-    if (this._isSubmenu && e.key === "ArrowLeft") {
+    // Submenu open / close arrows follow the writing direction (mirrored in RTL).
+    const keys = submenuArrowKeys(this);
+    if (this._isSubmenu && e.key === keys.close) {
       e.preventDefault();
       this.hide();
       this._submenuAnchor?.focus();
@@ -573,7 +599,7 @@ export class VuDropdown extends LitElement {
     }
 
     if (active instanceof VuDropdownItem && active.hasSubmenu()) {
-      const openKey = orientation === "horizontal" ? "ArrowDown" : "ArrowRight";
+      const openKey = orientation === "horizontal" ? "ArrowDown" : keys.open;
       if (e.key === openKey) {
         e.preventDefault();
         active.openSubmenu();
@@ -691,12 +717,13 @@ export class VuDropdown extends LitElement {
         role="menu"
         @toggle=${this._popover.onToggle}
         @keydown=${this._onMenuKeydown}
+        @focusout=${this._onMenuFocusOut}
         @click=${this._onMenuClick}
         @vu-select=${this._onMenuSelect}
         @mouseenter=${this._onBodyEnter}
         @mouseleave=${this._onBodyLeave}
       >
-        <div part="body-scroll">
+        <div part="body-scroll" tabindex="-1">
           <slot @slotchange=${this._onMenuSlotChange}></slot>
         </div>
       </div>

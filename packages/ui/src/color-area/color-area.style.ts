@@ -1,8 +1,15 @@
 import { css } from "lit";
 import { fieldValidationStyles } from "../internals/form/field-validation.style.js";
+import { valueThumb, valueThumbTokens } from "../internals/styles/value-thumb.css.js";
 
+/**
+ * Colour planes are physical, not mirrored: the gradient runs left → right and
+ * pointer maths use `clientX − rect.left`, so the thumb uses physical `left` / `top` in RTL too.
+ * Thumb paint is the shared `valueThumb` (same size, ring, elevation and focus as vu-color-slider).
+ */
 export const colorAreaStyles = css`
   ${fieldValidationStyles}
+  ${valueThumbTokens}
 
   :host {
     display: inline-flex;
@@ -25,21 +32,29 @@ export const colorAreaStyles = css`
     --color-area-thumb-x-pct: 100;
     --color-area-thumb-y-pct: 100;
 
-    --color-area-thumb-size: var(--vu-space-4-5, 1.125rem);
-    --color-area-radius: var(--vu-radius-md, 0.5rem);
-    --color-area-dot-color: rgba(255, 255, 255, 0.45);
-    --color-area-dot-size: 3px;
+    --color-area-thumb-size: var(--vu-thumb-size-md);
+    --color-area-radius: var(--vu-radius-md);
+    --color-area-dot-color: color-mix(in oklab, var(--vu-white) 45%, transparent);
+    --color-area-dot-size: var(--vu-space-0-75);
     --color-area-dot-gap: 16.6667%;
+
+    /* Colour thumb: current colour inside a white ring with a dark hairline (reads on any hue). */
+    --value-thumb-size: var(--color-area-thumb-size);
+    --value-thumb-bg: var(--color-area-color);
+    --value-thumb-ring-color: var(--vu-white);
+    --value-thumb-ring-width: var(--vu-border-width-emphasis);
+    --value-thumb-shadow:
+      0 0 0 var(--vu-border-width) color-mix(in oklab, var(--vu-black) 40%, transparent),
+      var(--vu-shadow-raised);
   }
 
+  /* Interaction is blocked in JS (pointer + keys); the host keeps a disabled cursor. */
   :host([disabled]) {
-    pointer-events: none;
     opacity: var(--vu-opacity-disabled-control);
-    cursor: not-allowed;
   }
-  /* Parent picker already dims — avoid stacking with relayed disabled. */
-  :host([disabled]):host-context(vu-color-picker[disabled]) {
-    opacity: 1;
+
+  :host([disabled]) [part="base"] {
+    cursor: var(--vu-cursor-disabled);
   }
 
   :host([readonly]) [part="base"] {
@@ -67,8 +82,8 @@ export const colorAreaStyles = css`
     min-block-size: 0;
     border-radius: var(--color-area-radius);
     box-shadow:
-      inset 0 0 0 1px color-mix(in oklab, currentColor 12%, transparent),
-      var(--vu-shadow-surface, 0 1px 2px rgba(0, 0, 0, 0.06));
+      inset 0 0 0 var(--vu-border-width) color-mix(in oklab, currentColor 12%, transparent),
+      var(--vu-shadow-surface);
     cursor: crosshair;
     /* Clip canvas/dots via their own radius — keep thumb focus ring visible. */
     overflow: visible;
@@ -100,23 +115,20 @@ export const colorAreaStyles = css`
     display: none;
   }
 
+  ${valueThumb({
+    thumb: '[part="thumb"]',
+    focus: ':host(:focus-visible) [part="thumb"]',
+    hover: ':host(:not([disabled]):not([readonly])) [part="base"]:hover [part="thumb"]',
+    active: ':host(:not([disabled]):not([readonly])) [part="base"]:active [part="thumb"]',
+  })}
+
+  /* Physical on purpose: the plane does not mirror in RTL. */
   [part="thumb"] {
     position: absolute;
-    inline-size: var(--color-area-thumb-size);
-    block-size: var(--color-area-thumb-size);
-    border-radius: 9999px;
-    background: var(--color-area-color);
-    box-shadow:
-      0 0 0 2px #fff,
-      0 0 0 3px rgba(0, 0, 0, 0.4),
-      0 1px 2px rgba(0, 0, 0, 0.3);
-    transform: translate(-50%, -50%);
+    left: calc(var(--color-area-thumb-x-pct) * 1%);
+    top: calc((100 - var(--color-area-thumb-y-pct)) * 1%);
+    translate: -50% -50%;
     pointer-events: none;
-    transition:
-      box-shadow var(--vu-duration-fast) var(--vu-ease-out-cubic),
-      background var(--vu-duration-fast) var(--vu-ease-out-cubic);
-    inset-inline-start: calc(var(--color-area-thumb-x-pct) * 1%);
-    inset-block-start: calc((100 - var(--color-area-thumb-y-pct)) * 1%);
   }
 
   [part="dots"] {
@@ -141,14 +153,7 @@ export const colorAreaStyles = css`
   }
 
   :host(:focus-visible) [part="base"] {
-    box-shadow: var(--vu-shadow-surface, 0 1px 2px rgba(0, 0, 0, 0.06));
-  }
-
-  :host(:focus-visible) [part="thumb"] {
-    box-shadow:
-      0 0 0 2px #fff,
-      0 0 0 4px var(--vu-color-focus, var(--vu-color-accent)),
-      0 1px 2px rgba(0, 0, 0, 0.3);
+    box-shadow: var(--vu-shadow-surface);
   }
 
   [part="live"] {
@@ -164,20 +169,12 @@ export const colorAreaStyles = css`
     white-space: nowrap;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    [part="thumb"] {
-      transition: none;
-    }
-  }
-
   @media (prefers-contrast: more) {
+    :host {
+      --value-thumb-shadow: 0 0 0 var(--vu-border-width-emphasis) var(--vu-color-foreground);
+    }
     [part="base"] {
       box-shadow: inset 0 0 0 var(--vu-border-width-emphasis) currentColor;
-    }
-    [part="thumb"] {
-      box-shadow:
-        0 0 0 2px #fff,
-        0 0 0 calc(var(--vu-border-width-emphasis) * 3) currentColor;
     }
   }
 
@@ -199,19 +196,12 @@ export const colorAreaStyles = css`
     }
     [part="thumb"] {
       forced-color-adjust: none;
-      background: Highlight;
-      box-shadow:
-        0 0 0 2px Canvas,
-        0 0 0 3px CanvasText;
+      background-color: Highlight;
+      border-color: Canvas;
+      outline: var(--vu-border-width) solid CanvasText;
     }
     :host(:focus-visible) [part="base"] {
       box-shadow: none;
-    }
-
-    :host(:focus-visible) [part="thumb"] {
-      box-shadow:
-        0 0 0 2px Canvas,
-        0 0 0 4px CanvasText;
     }
     [part="dots"] {
       mix-blend-mode: normal;

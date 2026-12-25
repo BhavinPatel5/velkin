@@ -7,7 +7,7 @@ import {
   VuCheckboxValueClearedDetail,
 } from "@velkin/ui/checkbox";
 
-export const VuCheckbox = createComponent({
+const component = createComponent({
   displayName: "Checkbox",
   react: React,
   tagName: "vu-checkbox",
@@ -18,4 +18,9 @@ export const VuCheckbox = createComponent({
     onVuClear: "vu-clear" as EventName<CustomEvent<VuCheckboxValueClearedDetail>>,
   },
 });
+
+/** Adds the props @lit/react omits because they share a name with a native HTMLElement member. */
+export const VuCheckbox = component as React.ForwardRefExoticComponent<
+  React.ComponentPropsWithRef<typeof component> & Partial<Pick<VuCheckboxElement, "ariaLabel">>
+>;
 export type * from "@velkin/ui/checkbox";

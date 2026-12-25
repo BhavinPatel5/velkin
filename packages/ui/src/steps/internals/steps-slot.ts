@@ -3,7 +3,8 @@ import { ICONS } from "../../internals/icon.js";
 import type {
   VuStepNormalizedItem,
   VuStepsLabelPlacement,
-  VuStepsLayout,
+  VuStepsOrientation,
+  VuStepsPanelDirection,
   VuStepsSize,
   VuStepsVariant,
 } from "../steps.types.js";
@@ -43,10 +44,7 @@ export function resolveStepSlotMembers(
 }
 
 /** True when slotted step children should drive the navigator. */
-export function stepsUsesSlotItems(
-  host: Element,
-  assigned: VuStepItem[] | undefined,
-): boolean {
+export function stepsUsesSlotItems(host: Element, assigned: VuStepItem[] | undefined): boolean {
   return resolveStepSlotMembers(host, assigned).length > 0;
 }
 
@@ -54,7 +52,7 @@ export function stepsUsesSlotItems(
 export function stepItemFromElement(el: VuStepItem): VuStepNormalizedItem {
   return {
     label: el.label,
-    subtitle: el.subtitle,
+    hint: el.hint,
     disabled: el.disabled,
     optional: el.optional,
     icon: el.icon || undefined,
@@ -75,8 +73,8 @@ export function syncStepSlotMembers(
     currentStep: number;
     completedSteps: number[] | null;
     lastCompletedStep: number;
-    layout: VuStepsLayout;
-    hideNumbers: boolean;
+    orientation: VuStepsOrientation;
+    showNumbers: boolean;
     showLabels: boolean;
     labelPlacement: VuStepsLabelPlacement;
     readonly: boolean;
@@ -86,6 +84,9 @@ export function syncStepSlotMembers(
     stepIcon?: string;
     checkedIcon?: string;
     errorIcon?: string;
+    /** 1-based step whose horizontal panel is animating out (0 = none). */
+    leavingStep?: number;
+    panelDirection?: VuStepsPanelDirection;
     items: VuStepNormalizedItem[];
   },
 ): void {
@@ -93,8 +94,8 @@ export function syncStepSlotMembers(
     currentStep,
     completedSteps,
     lastCompletedStep,
-    layout,
-    hideNumbers,
+    orientation,
+    showNumbers,
     showLabels,
     labelPlacement,
     readonly,
@@ -104,6 +105,8 @@ export function syncStepSlotMembers(
     stepIcon,
     checkedIcon,
     errorIcon,
+    leavingStep = 0,
+    panelDirection = "fwd",
     items,
   } = options;
 
@@ -114,14 +117,11 @@ export function syncStepSlotMembers(
     member.index = index1;
     member.current = index1 === currentStep;
     member.expandAll = expandAll;
-    member.completed = stepIsCompleted(
-      index1,
-      currentStep,
-      completedSteps,
-      lastCompletedStep,
-    );
-    member.layout = layout;
-    member.hideNumbers = hideNumbers;
+    member.leaving = index1 === leavingStep;
+    member.panelDirection = panelDirection;
+    member.completed = stepIsCompleted(index1, currentStep, completedSteps, lastCompletedStep);
+    member.orientation = orientation;
+    member.showNumbers = showNumbers;
     member.showLabels = showLabels;
     member.labelPlacement = labelPlacement;
     member.readonly = readonly;
@@ -141,12 +141,9 @@ export function syncStepSlotMembers(
       lastCompletedStep,
     );
     member.showConnector =
-      variant === "default"
-      && layout === "horizontal"
-      && i < members.length - 1;
+      variant === "default" && orientation === "horizontal" && i < members.length - 1;
     member.last = i === members.length - 1;
-    member.connectorActive =
-      member.completed && (nextCompleted || currentStep > index1);
+    member.connectorActive = member.completed && (nextCompleted || currentStep > index1);
   }
 }
 

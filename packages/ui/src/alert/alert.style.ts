@@ -1,8 +1,10 @@
 import { css } from "lit";
 import { controlSizeMetricsTokens } from "../internals/styles/control-size-metrics.css.js";
+import { iconButton, iconButtonTokens } from "../internals/styles/icon-button.css.js";
 
 export const alertStyles = css`
   ${controlSizeMetricsTokens}
+  ${iconButtonTokens}
 
   :host {
     display: block;
@@ -14,97 +16,100 @@ export const alertStyles = css`
        Default intent uses 'surface' tokens (not the neutral '--vu-color-default')
        so the alert reads as a visible card on the page bg instead of blending in.
        bg/fg are PAIRED tokens — keep them on the same family (see "Paired tokens" rule). */
-    --alert-strong: var(--vu-color-surface);
-    --alert-strong-fg: var(--vu-color-surface-foreground);
-    --alert-soft: var(--vu-color-surface-secondary);
-    --alert-soft-fg: var(--vu-color-surface-secondary-foreground);
+    /* Translucent system fill: reads on the grey grouped page, white cards and black alike. */
+    --alert-soft: var(--vu-color-fill-secondary);
+    --alert-soft-fg: var(--vu-color-foreground);
     --alert-edge: var(--vu-color-border);
 
-    /* Size-driven metrics; pad/type local, dismiss from CSM. */
+    /* Size-driven metrics; pad/type local. Icons and dismiss follow the shared size
+       metrics (same glyph size as accordion / menu icons; CSM dismiss hit target). */
     --alert-py: var(--vu-space-2-5);
     --alert-px: var(--vu-space-3-5);
     --alert-gap: var(--vu-space-3);
-    --alert-icon-size: var(--vu-font-size-lg);
+    --alert-icon-size: var(--vu-csm-action-icon-size);
     --alert-heading-size: var(--vu-font-size-md);
     --alert-message-size: var(--vu-font-size-sm);
-    --alert-close-size: var(--vu-space-6);
-    --alert-close-icon-size: var(--vu-font-size-md);
+    --alert-close-size: var(--vu-csm-dismiss-size);
+    --alert-close-icon-size: var(--vu-csm-action-icon-size);
+
+    --icon-button-size: var(--alert-close-size);
+    --icon-button-icon-size: var(--alert-close-icon-size);
 
     /* Defaults for [variant="soft"] (the default variant). */
     --alert-bg: var(--alert-soft);
     --alert-fg: var(--alert-soft-fg);
-    /* Same width as outline so solid/soft/ghost don't jump in size. */
+    /* Same width as outline so soft and outline don't jump in size. */
     --alert-border: var(--vu-border-width) solid transparent;
   }
 
   /* Intent palettes — set the four channel vars from the global theme. */
   :host([color="primary"]) {
-    --alert-strong: var(--vu-color-accent);
-    --alert-strong-fg: var(--vu-color-accent-foreground);
     --alert-soft: var(--vu-color-accent-soft);
     --alert-soft-fg: var(--vu-color-accent-soft-foreground);
     --alert-edge: var(--vu-color-accent);
   }
   :host([color="success"]) {
-    --alert-strong: var(--vu-color-success);
-    --alert-strong-fg: var(--vu-color-success-foreground);
     --alert-soft: var(--vu-color-success-soft);
     --alert-soft-fg: var(--vu-color-success-soft-foreground);
     --alert-edge: var(--vu-color-success);
   }
   :host([color="warning"]) {
-    --alert-strong: var(--vu-color-warning);
-    --alert-strong-fg: var(--vu-color-warning-foreground);
     --alert-soft: var(--vu-color-warning-soft);
     --alert-soft-fg: var(--vu-color-warning-soft-foreground);
     --alert-edge: var(--vu-color-warning);
   }
   :host([color="danger"]) {
-    --alert-strong: var(--vu-color-danger);
-    --alert-strong-fg: var(--vu-color-danger-foreground);
     --alert-soft: var(--vu-color-danger-soft);
     --alert-soft-fg: var(--vu-color-danger-soft-foreground);
     --alert-edge: var(--vu-color-danger);
   }
 
+  /* A banner's text is neutral, so its surface carries the intent: in dark mode the shared 12%
+     soft tint all but vanished on black, so tinted alerts step up to 22% of the intent colour. */
+  @supports (color: light-dark(red, red)) {
+    :host(:is([color="primary"], [color="success"], [color="warning"], [color="danger"])) {
+      --alert-soft: light-dark(
+        var(--alert-soft-light),
+        color-mix(in oklab, var(--alert-edge) 22%, transparent)
+      );
+    }
+    :host([color="primary"]) {
+      --alert-soft-light: var(--vu-color-accent-soft);
+    }
+    :host([color="success"]) {
+      --alert-soft-light: var(--vu-color-success-soft);
+    }
+    :host([color="warning"]) {
+      --alert-soft-light: var(--vu-color-warning-soft);
+    }
+    :host([color="danger"]) {
+      --alert-soft-light: var(--vu-color-danger-soft);
+    }
+  }
+
   /* Variant treatments — pick which channels become bg/fg/border. */
-  :host([variant="solid"]) {
-    --alert-bg: var(--alert-strong);
-    --alert-fg: var(--alert-strong-fg);
-    --alert-border: var(--vu-border-width) solid transparent;
-  }
-  /* Default/solid uses surface fill — stroke so it doesn't vanish on the page bg. */
-  :host([variant="solid"]:not([color]):not([color="primary"]):not([color="success"]):not([color="warning"]):not([color="danger"])),
-  :host([variant="solid"][color="default"]) {
-    --alert-border: var(--vu-border-width) solid var(--vu-color-border);
-  }
+  /* Soft = inline status: tinted fill, no stroke (the leading symbol + tint carry the intent).
+     The transparent border keeps the box size identical to the stroked variants. */
   :host([variant="soft"]) {
     --alert-bg: var(--alert-soft);
     --alert-fg: var(--alert-soft-fg);
-    /* shadcn Alert always paints a border */
-    --alert-border: var(--vu-border-width) solid var(--alert-edge);
+    --alert-border: var(--vu-border-width) solid transparent;
   }
   :host([variant="outline"]) {
     --alert-bg: transparent;
     --alert-fg: var(--alert-soft-fg);
     --alert-border: var(--vu-border-width) solid var(--alert-edge);
   }
-  :host([variant="ghost"]) {
-    --alert-bg: transparent;
-    --alert-fg: var(--alert-soft-fg);
-    --alert-border: var(--vu-border-width) solid transparent;
-  }
 
-  /* Default intent uses surface tokens as 'strong'; outline/ghost variants must
+  /* Default intent uses surface tokens as 'strong'; the outline variant must
      re-pin foreground to the page text color so it stays readable on transparent bg. */
-  :host([variant="outline"]:not([color]):not([color="primary"]):not([color="success"]):not([color="warning"]):not([color="danger"])),
+  :host(
+    [variant="outline"]:not([color]):not([color="primary"]):not([color="success"]):not(
+        [color="warning"]
+      ):not([color="danger"])
+  ),
   :host([variant="outline"][color="default"]) {
     --alert-bg: transparent;
-    --alert-fg: var(--vu-color-foreground);
-    --alert-edge: var(--vu-color-border);
-  }
-  :host([variant="ghost"]:not([color]):not([color="primary"]):not([color="success"]):not([color="warning"]):not([color="danger"])),
-  :host([variant="ghost"][color="default"]) {
     --alert-fg: var(--vu-color-foreground);
     --alert-edge: var(--vu-color-border);
   }
@@ -114,21 +119,15 @@ export const alertStyles = css`
     --alert-py: var(--vu-space-2);
     --alert-px: var(--vu-space-3);
     --alert-gap: var(--vu-space-2);
-    --alert-icon-size: var(--vu-font-size-md);
     --alert-heading-size: var(--vu-font-size-sm);
     --alert-message-size: var(--vu-font-size-xs);
-    --alert-close-size: var(--vu-space-5);
-    --alert-close-icon-size: var(--vu-font-size-sm);
   }
   :host([size="lg"]) {
     --alert-py: var(--vu-space-4);
     --alert-px: var(--vu-space-5);
     --alert-gap: var(--vu-space-3);
-    --alert-icon-size: var(--vu-font-size-xl);
     --alert-heading-size: var(--vu-font-size-lg);
     --alert-message-size: var(--vu-font-size-md);
-    --alert-close-size: var(--vu-space-7);
-    --alert-close-icon-size: var(--vu-font-size-lg);
   }
 
   /* Surface — never wraps; content shrinks via 'min-inline-size: 0' on [part='content']. */
@@ -142,9 +141,11 @@ export const alertStyles = css`
     padding-block: var(--alert-py);
     padding-inline: var(--alert-px);
     border: var(--alert-border);
-    border-radius: var(--vu-radius-md);
+    border-radius: var(--vu-radius-surface);
     background: var(--alert-bg);
-    color: var(--alert-fg);
+    /* Tinted banners: the symbol carries the intent colour, heading and message stay in the
+       label colour (intent-coloured text on its own tint read poorly). */
+    color: var(--alert-text, var(--vu-color-foreground));
     opacity: 1;
     transform: scale(1);
     transform-origin: center top;
@@ -180,7 +181,7 @@ export const alertStyles = css`
     inline-size: var(--alert-icon-size);
     block-size: var(--alert-icon-size);
     font-size: var(--alert-icon-size);
-    color: inherit;
+    color: var(--alert-fg);
     margin-block-start: var(--alert-icon-offset);
   }
   [part="icon"][hidden] {
@@ -211,6 +212,9 @@ export const alertStyles = css`
   :host:not(:has([slot="heading"])) [part="heading"]:not(.has-text) {
     display: none;
   }
+  :host([data-vu-slots]:not([data-vu-slots~="heading"])) [part="heading"]:not(.has-text) {
+    display: none;
+  }
 
   /* Body region — always present so 'aria-describedby' has a stable target.
      Kept as 'block' (not 'contents') so the id stays on a real box for a11y. */
@@ -229,7 +233,12 @@ export const alertStyles = css`
   :host:not(:has([slot="icon"])) [part="icon"]:not(:has(vu-icon:not([hidden]))) {
     display: none;
   }
-  :host:not(:has(> :not([slot]))) [part="body"]:not(.has-text) {
+  :host([data-vu-slots]:not([data-vu-slots~="icon"]))
+    [part="icon"]:not(:has(vu-icon:not([hidden]))) {
+    display: none;
+  }
+  :host:not(:has(> :not([slot]))) [part="body"]:not(.has-text),
+  :host([data-vu-slots]:not([data-vu-slots~="default"])) [part="body"]:not(.has-text) {
     display: none;
   }
 
@@ -276,9 +285,9 @@ export const alertStyles = css`
     }
   }
   ::slotted(code) {
-    font-family: var(--vu-font-mono, ui-monospace, SFMono-Regular, monospace);
-    font-size: 0.95em;
-    padding-inline: 0.25em;
+    font-family: var(--vu-font-mono);
+    font-size: inherit;
+    padding-inline: var(--vu-space-1);
     border-radius: var(--vu-radius-xs);
     background: color-mix(in oklab, currentColor 10%, transparent);
   }
@@ -297,59 +306,29 @@ export const alertStyles = css`
   :host:not(:has([slot="actions"])) [part="actions"] {
     display: none;
   }
-  :host([removable]) [part="actions"] {
+  :host([data-vu-slots]:not([data-vu-slots~="actions"]):not([closable])) [part="actions"] {
+    display: none;
+  }
+  :host([closable]) [part="actions"] {
     display: inline-flex;
   }
 
-  /* Dismiss button */
+  /* Dismiss button: shared icon-button recipe (hover / press / focus / HCM) at the CSM
+     dismiss size. Symmetric negative block margins centre it on the first line without
+     making a one-line alert taller. */
+  ${iconButton('[part="close"]')}
+
   [part="close"] {
-    display: inline-flex;
-    flex-shrink: 0;
-    align-items: center;
-    justify-content: center;
-    inline-size: var(--alert-close-size);
-    block-size: var(--alert-close-size);
-    padding: 0;
-    margin-block-start: var(--alert-close-offset);
+    margin-block: var(--alert-close-offset);
     /* Align the glyph's outer edge with the leading icon while retaining its larger hit target. */
     margin-inline-end: calc((var(--alert-close-icon-size) - var(--alert-close-size)) / 2);
-    background: transparent;
-    border: 0;
-    border-radius: var(--vu-radius-full);
-    color: inherit;
-    font-size: var(--alert-close-icon-size);
-    line-height: 0;
-    cursor: var(--vu-cursor-interactive);
     user-select: none;
     -webkit-tap-highlight-color: transparent;
-    transition:
-      background-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      color var(--vu-duration-normal) var(--vu-ease-out-cubic);
-  }
-  @media (hover: hover) {
-    [part="close"]:hover {
-      background: color-mix(in oklab, currentColor 12%, transparent);
-    }
-  }
-  [part="close"]:active {
-    background: color-mix(in oklab, currentColor 18%, transparent);
-  }
-  [part="close"]:focus-visible {
-    outline: none;
-    box-shadow: var(--vu-focus-ring);
-  }
-
-  [part="close"] vu-icon {
-    display: inline-flex;
-    font-size: 1em;
-    width: 1em;
-    height: 1em;
   }
 
   /* User preferences */
   @media (prefers-reduced-motion: reduce) {
-    [part="alert"],
-    [part="close"] {
+    [part="alert"] {
       transition-duration: var(--vu-duration-instant);
     }
   }
@@ -366,14 +345,6 @@ export const alertStyles = css`
   }
 
   @media (prefers-reduced-transparency: reduce) {
-    @media (hover: hover) {
-      [part="close"]:hover {
-        background: var(--vu-color-surface-hover);
-      }
-    }
-    [part="close"]:active {
-      background: var(--vu-color-surface-active);
-    }
     ::slotted(code) {
       background: var(--vu-color-surface-secondary);
     }
@@ -382,11 +353,6 @@ export const alertStyles = css`
   @media (forced-colors: active) {
     [part="alert"] {
       border: var(--vu-border-width-emphasis) solid CanvasText;
-    }
-    [part="close"]:focus-visible {
-      box-shadow: none;
-      outline: var(--vu-border-width-emphasis) solid CanvasText;
-      outline-offset: var(--vu-space-half);
     }
   }
 `;

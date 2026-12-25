@@ -11,33 +11,34 @@ export type ComponentUsageRequest = {
   variant?: string | null;
 };
 
-function litSnippet(tag: string, importPath: string, label: string): string {
-  return `import "${importPath}";\n\n// In your Lit template:\nhtml\`<${tag}>${label}</${tag}>\``;
+/* Without the docs nothing is known about slots or props, so these write an empty element. */
+function litSnippet(tag: string, importPath: string): string {
+  return `import "${importPath}";\n\n// In your Lit template:\nhtml\`<${tag}></${tag}>\``;
 }
 
-function reactSnippet(reactImport: string, reactName: string, label: string): string {
-  const path = reactImport.replace("@velkin/react/", "");
-  return `import { ${reactName} } from "@velkin/react/${path}";\n\nexport function Example() {\n  return <${reactName}>${label}</${reactName}>;\n}`;
+function reactSnippet(reactImport: string, reactName: string): string {
+  return `import { ${reactName} } from "${reactImport}";\n\nexport function Example() {\n  return <${reactName} />;\n}`;
 }
 
-function vueSnippet(slug: string, label: string): string {
+function vueSnippet(slug: string): string {
   const pascal = slug
     .split("-")
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
     .join("");
-  return `<script setup lang="ts">\nimport Vu${pascal} from "@velkin/vue/${slug}";\n</script>\n\n<template>\n  <Vu${pascal}>${label}</Vu${pascal}>\n</template>`;
+  return `<script setup lang="ts">\nimport Vu${pascal} from "@velkin/vue/${slug}";\n</script>\n\n<template>\n  <Vu${pascal} />\n</template>`;
 }
 
 export function handleGetComponentUsage(req: ComponentUsageRequest) {
   try {
     const resolved = resolveComponentEntry(req.name);
     if (!resolved) {
-      return mcpToolErr(McpErrorCode.UNKNOWN_COMPONENT, `Unknown component: ${req.name}`, { name: req.name });
+      return mcpToolErr(McpErrorCode.UNKNOWN_COMPONENT, `Unknown component: ${req.name}`, {
+        name: req.name,
+      });
     }
 
     const fw = req.framework ?? "react";
     const { entry } = resolved;
-    const label = entry.name;
     const doc = getVelkinComponentDocs(entry.slug);
 
     let snippet: string;
@@ -45,9 +46,9 @@ export function handleGetComponentUsage(req: ComponentUsageRequest) {
     if (snapshotSnippet) {
       snippet = snapshotSnippet;
     } else if (fw === "lit") {
-      snippet = litSnippet(entry.tag, entry.litImport, label);
+      snippet = litSnippet(entry.tag, entry.litImport);
     } else if (fw === "vue") {
-      snippet = vueSnippet(entry.slug, label);
+      snippet = vueSnippet(entry.slug);
     } else if (fw === "react") {
       if (!entry.hasReact || !entry.reactImport) {
         return mcpToolErr(McpErrorCode.USAGE_SNIPPET_FAILED, `No React wrapper for ${entry.tag}`, {
@@ -61,7 +62,7 @@ export function handleGetComponentUsage(req: ComponentUsageRequest) {
           .split("-")
           .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
           .join("");
-      snippet = reactSnippet(entry.reactImport, reactName, label);
+      snippet = reactSnippet(entry.reactImport, reactName);
     } else {
       return mcpToolErr(McpErrorCode.USAGE_SNIPPET_INVALID_FRAMEWORK, `Unknown framework: ${fw}`);
     }
@@ -87,7 +88,8 @@ export function handleGetComponentUsage(req: ComponentUsageRequest) {
               {
                 truthLayer: snapshotSnippet ? "snapshot" : "heuristic",
                 source: snapshotSnippet ? "data/docs-snapshot.json snippets" : undefined,
-                agentMust: "Adapt snippet to your app shell (theme provider, bundler plugins). Verify props via get_velkin_component_docs.",
+                agentMust:
+                  "Adapt snippet to your app shell (theme provider, bundler plugins). Verify props via get_velkin_component_docs.",
               },
             ),
             null,

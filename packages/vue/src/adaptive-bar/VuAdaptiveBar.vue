@@ -4,9 +4,6 @@ export type {
   VuAdaptiveBarJustify,
   VuAdaptiveBarOpenChangeDetail,
   VuAdaptiveBarSize,
-  VuAdaptiveBarVariant,
-  VuAdaptiveItemSize,
-  VuSurfaceTone,
 } from "@velkin/ui/adaptive-bar";
 </script>
 <script setup lang="ts">
@@ -18,17 +15,11 @@ import {
   VuAdaptiveBarJustify,
   VuAdaptiveBarOpenChangeDetail,
   VuAdaptiveBarSize,
-  VuAdaptiveBarVariant,
-  VuAdaptiveItemSize,
-  VuSurfaceTone,
 } from "@velkin/ui/adaptive-bar";
 
 export interface Props {
-  variant?: VuAdaptiveBarVariant;
-  tone?: VuSurfaceTone;
   size?: VuAdaptiveBarSize;
   justify?: VuAdaptiveBarJustify;
-  itemSize?: "" | VuAdaptiveItemSize;
   menuOpen?: boolean;
   gapThreshold?: number;
   moreLabel?: string;
@@ -36,10 +27,13 @@ export interface Props {
 }
 defineOptions({ name: "AdaptiveBar" });
 
-const vueProps = defineProps<Props>();
+const vueProps = withDefaults(defineProps<Props>(), { menuOpen: undefined });
 
 const attrs = useAttrs();
-const __velkinM0 = defineModel<Props["menuOpen"] | undefined>("menuOpen", { required: false });
+const __velkinM0 = defineModel<Props["menuOpen"] | undefined>("menuOpen", {
+  required: false,
+  default: undefined,
+});
 const defaults = reactive({} as Props);
 const vDefaults = {
   created(el: any) {
@@ -49,7 +43,8 @@ const vDefaults = {
   },
 };
 
-let hasRendered = false;
+/** Props that the app has passed at least once. */
+const passed = new Set<string>();
 
 const emit = defineEmits<{
   (e: "vu-open-change", payload: CustomEvent<VuAdaptiveBarOpenChangeDetail>): void;
@@ -60,11 +55,15 @@ const slots = useSlots() as Slots;
 const render = () => {
   const eventProps = {
     onVuOpenChange: (event: CustomEvent<VuAdaptiveBarOpenChangeDetail>) => {
-      const __d = (event as CustomEvent<Record<string, unknown>>).detail;
-      __velkinM0.value =
-        __d != null && typeof __d === "object" && Object.prototype.hasOwnProperty.call(__d, "open")
-          ? ((__d as Record<string, unknown>)["open"] as Props["menuOpen"])
-          : undefined;
+      if (event.target === event.currentTarget) {
+        const __d = (event as CustomEvent<Record<string, unknown>>).detail;
+        __velkinM0.value =
+          __d != null &&
+          typeof __d === "object" &&
+          Object.prototype.hasOwnProperty.call(__d, "open")
+            ? ((__d as Record<string, unknown>)["open"] as Props["menuOpen"])
+            : undefined;
+      }
       emit("vu-open-change", event as CustomEvent<VuAdaptiveBarOpenChangeDetail>);
     },
   };
@@ -72,14 +71,14 @@ const render = () => {
 
   for (const p in vueProps) {
     const v = vueProps[p as keyof Props];
-    if (v !== undefined || hasRendered) {
+    if (v !== undefined) passed.add(p);
+    if (passed.has(p)) {
       (props[p as keyof Props] as unknown) = v ?? defaults[p as keyof Props];
     }
   }
 
-  hasRendered = true;
-
-  (props as unknown as Record<string, unknown>)["menuOpen"] = __velkinM0.value;
+  if (__velkinM0.value !== undefined)
+    (props as unknown as Record<string, unknown>)["menuOpen"] = __velkinM0.value;
 
   return h("vu-adaptive-bar", { ...attrs, ...props }, assignSlotNodes(slots));
 };

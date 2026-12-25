@@ -1,21 +1,11 @@
 <script lang="ts">
-export type {
-  VuProgressColor,
-  VuProgressSize,
-  VuProgressVariant,
-  VuSurfaceTone,
-} from "@velkin/ui/progress";
+export type { VuProgressColor, VuProgressSize, VuProgressVariant } from "@velkin/ui/progress";
 </script>
 <script setup lang="ts">
 import { h, useSlots, reactive, useAttrs } from "vue";
 import { assignSlotNodes, Slots } from "@lit-labs/vue-utils/wrapper-utils.js";
 import "@velkin/ui/progress";
-import {
-  VuProgressColor,
-  VuProgressSize,
-  VuProgressVariant,
-  VuSurfaceTone,
-} from "@velkin/ui/progress";
+import { VuProgressColor, VuProgressSize, VuProgressVariant } from "@velkin/ui/progress";
 
 export interface Props {
   variant?: VuProgressVariant;
@@ -24,15 +14,13 @@ export interface Props {
   buffer?: number;
   indeterminate?: boolean;
   size?: VuProgressSize;
-  tone?: VuSurfaceTone;
   block?: boolean;
   color?: VuProgressColor;
-  speed?: string;
   label?: string;
 }
 defineOptions({ name: "Progress" });
 
-const vueProps = defineProps<Props>();
+const vueProps = withDefaults(defineProps<Props>(), { indeterminate: undefined, block: undefined });
 
 const attrs = useAttrs();
 const defaults = reactive({} as Props);
@@ -44,7 +32,8 @@ const vDefaults = {
   },
 };
 
-let hasRendered = false;
+/** Props that the app has passed at least once. */
+const passed = new Set<string>();
 
 const slots = useSlots() as Slots;
 
@@ -54,12 +43,11 @@ const render = () => {
 
   for (const p in vueProps) {
     const v = vueProps[p as keyof Props];
-    if (v !== undefined || hasRendered) {
+    if (v !== undefined) passed.add(p);
+    if (passed.has(p)) {
       (props[p as keyof Props] as unknown) = v ?? defaults[p as keyof Props];
     }
   }
-
-  hasRendered = true;
 
   return h("vu-progress", { ...attrs, ...props }, assignSlotNodes(slots));
 };

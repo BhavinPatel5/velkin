@@ -65,7 +65,9 @@ export function swatchRenderable(host: ColorPickerChunkHost): boolean {
 /** Dropdown can render (chunk registered or already loaded). */
 export function dropdownRenderable(host: ColorPickerChunkHost): boolean {
   return (
-    host.showFormat && (host._dropdownChunkReady || (!!customElements.get("vu-dropdown") && !!customElements.get("vu-dropdown-item")))
+    host.showFormat &&
+    (host._dropdownChunkReady ||
+      (!!customElements.get("vu-dropdown") && !!customElements.get("vu-dropdown-item")))
   );
 }
 
@@ -79,7 +81,11 @@ export function syncChunkFlagsFromRegistry(host: ColorPickerChunkHost): void {
   if (needsSwatchChunk(host) && customElements.get("vu-color-swatch")) {
     host._swatchChunkReady = true;
   }
-  if (needsDropdownChunk(host) && customElements.get("vu-dropdown") && customElements.get("vu-dropdown-item")) {
+  if (
+    needsDropdownChunk(host) &&
+    customElements.get("vu-dropdown") &&
+    customElements.get("vu-dropdown-item")
+  ) {
     host._dropdownChunkReady = true;
   }
 }

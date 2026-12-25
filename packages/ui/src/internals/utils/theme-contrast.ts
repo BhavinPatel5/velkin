@@ -129,7 +129,11 @@ export function minContrastForIntentRole(role: SemanticColorRole): number {
   return AA_CONTRAST_RATIO;
 }
 
-export function checkSolidPair(role: string, value: string, foreground: string): SolidPairResult | null {
+export function checkSolidPair(
+  role: string,
+  value: string,
+  foreground: string,
+): SolidPairResult | null {
   const parsed = parseOklch(value);
   const fgRgb = resolveForegroundRgb(foreground);
   if (!parsed || !fgRgb) return null;
@@ -178,57 +182,4 @@ export function checkAccentHueSeparation(colors: Record<string, string>): string
     }
   }
   return warnings;
-}
-
-interface HueFamilyStart {
-  hue: number;
-  lightL: number;
-  lightC: number;
-  darkL: number;
-  darkC: number;
-}
-
-/** Midpoints of the hue-family starting ranges in the theme guidelines. Always validate after. */
-const HUE_FAMILY_STARTS: readonly HueFamilyStart[] = [
-  { hue: 22, lightL: 0.66, lightC: 0.19, darkL: 0.64, darkC: 0.17 },
-  { hue: 78, lightL: 0.79, lightC: 0.15, darkL: 0.82, darkC: 0.13 },
-  { hue: 148, lightL: 0.71, lightC: 0.16, darkL: 0.7, darkC: 0.14 },
-  { hue: 192, lightL: 0.67, lightC: 0.13, darkL: 0.7, darkC: 0.11 },
-  { hue: 236, lightL: 0.64, lightC: 0.18, darkL: 0.7, darkC: 0.14 },
-  { hue: 292, lightL: 0.65, lightC: 0.18, darkL: 0.7, darkC: 0.15 },
-  { hue: 348, lightL: 0.65, lightC: 0.18, darkL: 0.7, darkC: 0.15 },
-];
-
-function nearestHueFamily(hue: number): HueFamilyStart {
-  let best = HUE_FAMILY_STARTS[0]!;
-  let bestDelta = circularHueDelta(hue, best.hue);
-  for (const family of HUE_FAMILY_STARTS) {
-    const delta = circularHueDelta(hue, family.hue);
-    if (delta < bestDelta) {
-      best = family;
-      bestDelta = delta;
-    }
-  }
-  return best;
-}
-
-function roundToken(n: number, digits = 2): number {
-  const f = 10 ** digits;
-  return Math.round(n * f) / f;
-}
-
-/** Starting accent OKLCH for a brand hue. Tune, then run `npm run check:theme`. */
-export function startingAccentOklch(
-  hue: number,
-  mode: "light" | "dark",
-  chromaOverride?: number,
-): string {
-  const family = nearestHueFamily(hue);
-  const h = roundToken(((hue % 360) + 360) % 360, 2);
-  if (mode === "light") {
-    const c = roundToken(chromaOverride ?? family.lightC);
-    return `oklch(${family.lightL} ${c} ${h})`;
-  }
-  const c = roundToken(chromaOverride != null ? Math.max(chromaOverride * 0.85, 0.1) : family.darkC);
-  return `oklch(${family.darkL} ${c} ${h})`;
 }

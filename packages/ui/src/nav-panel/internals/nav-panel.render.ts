@@ -1,7 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { repeat } from "lit/directives/repeat.js";
-import { styleMap } from "lit/directives/style-map.js";
 import { when } from "lit/directives/when.js";
 import {
   buildNavPanelGroups,
@@ -13,6 +12,7 @@ import {
   navPanelRowRel,
   type NavPanelGroup,
 } from "./nav-panel-groups.js";
+import { safeUrl } from "../../internals/utils/safe-url.js";
 import type { VuNavPanelItem } from "../nav-panel.types.js";
 import type { VuNavPanel } from "../nav-panel.js";
 
@@ -29,7 +29,6 @@ export type NavPanelRenderHost = Pick<
   | "size"
 > & {
   readonly _isRail: boolean;
-  readonly _groupHeights: Record<string, number>;
   readonly _rovingKey: string;
   _itemValue(item: VuNavPanelItem, index: number): string;
   _rowAriaLabel(item: VuNavPanelItem): string;
@@ -70,19 +69,9 @@ function wrapRailTooltip(
 
 function renderStateControl(host: NavPanelRenderHost, item: VuNavPanelItem): TemplateResult {
   if (item.kind === "checkbox") {
-    return html`<vu-checkbox
-      tone="normal"
-      .size=${host.size}
-      .checked=${!!item.checked}
-      readonly
-    ></vu-checkbox>`;
+    return html`<vu-checkbox .size=${host.size} .checked=${!!item.checked} readonly></vu-checkbox>`;
   }
-  return html`<vu-radio
-    tone="normal"
-    .size=${host.size}
-    .checked=${!!item.checked}
-    readonly
-  ></vu-radio>`;
+  return html`<vu-radio .size=${host.size} .checked=${!!item.checked} readonly></vu-radio>`;
 }
 
 function renderRowContent(host: NavPanelRenderHost, item: VuNavPanelItem): TemplateResult {
@@ -142,8 +131,8 @@ function renderPanelShell(
     <section part="panel" @focusin=${host._onFocusIn}>
       <div
         part="body"
-        role=${listbox ? "listbox" : nothing}
-        aria-label=${host.label}
+        role=${listbox ? nothing : "group"}
+        aria-label=${(!listbox && host.label) || nothing}
         @keydown=${host._onKeyDown}
       >
         <div part="prepend">
@@ -190,8 +179,8 @@ function renderRow(
         ? "menuitemradio"
         : nothing;
 
-  if (item.href && !host._isRail && !checkable) {
-    return html`
+  if (item.href && !checkable) {
+    const link = html`
       <a
         part="row"
         id=${rowId}
@@ -203,15 +192,19 @@ function renderRow(
         role=${rowRole}
         tabindex=${tabindex}
         aria-label=${ariaLabel}
-        href=${item.href}
+        href=${ifDefined(
+          item.disabled ? undefined : safeUrl(item.href, { source: "vu-nav-panel item.href" }),
+        )}
         target=${ifDefined(item.target)}
         rel=${ifDefined(navPanelRowRel(item))}
         aria-current=${isActive ? "page" : nothing}
+        title=${nativeHintTitle(host, hint)}
         @click=${(event: Event) => host._onItemActivate(event, item, index)}
       >
         ${renderRowContent(host, item)}
       </a>
     `;
+    return wrapRailTooltip(host, hint, link);
   }
 
   const row = html`
@@ -224,6 +217,7 @@ function renderRow(
       ?data-disabled=${!!item.disabled}
       aria-selected=${listbox ? String(isActive) : nothing}
       aria-checked=${ariaChecked}
+      aria-current=${!listbox && !checkable && isActive ? "page" : nothing}
       aria-disabled=${item.disabled ? "true" : "false"}
       role=${rowRole}
       tabindex=${tabindex}
@@ -259,9 +253,7 @@ function renderFlatList(
       ${repeat(
         items,
         (item, index) =>
-          isNavPanelHeader(item)
-            ? `header:${item.label}:${index}`
-            : host._itemValue(item, index),
+          isNavPanelHeader(item) ? `header:${item.label}:${index}` : host._itemValue(item, index),
         (item, index) => renderListEntry(host, item, index, listbox),
       )}
     </ul>
@@ -269,21 +261,29 @@ function renderFlatList(
 }
 
 function renderGroupedList(host: NavPanelRenderHost, groups: NavPanelGroup[]): TemplateResult {
+  /* Flat index of each group's first row, so row keys match `_itemByValue` / `select()`. */
+  const offsets: number[] = [];
+  let running = 0;
+  for (const group of groups) {
+    offsets.push(running);
+    running += group.items.length;
+  }
   return html`
     ${repeat(
       groups,
-      (group) => group.key,
+      /* Not the key: it changes with the position, and a new heading would lose the focus. */
+      (group) => (group.label ? `label:${group.label}` : group.key),
       (group, groupIndex) => {
+        const offset = offsets[groupIndex] ?? 0;
         /* Icon rail: hide text collapse triggers and keep every icon row visible. */
         const isCollapsed = host._isRail ? false : (host.collapsedGroups[group.key] ?? false);
-        const maxH = host._groupHeights[group.key] ?? 0;
         const contentId = `nav-panel-group-${groupIndex}`;
         const headingKey = `heading:${group.key}`;
 
         return html`
           <section part="group" data-key=${group.key}>
             ${when(
-              !host._isRail,
+              !host._isRail && !!group.label,
               () => html`
                 <button
                   type="button"
@@ -302,24 +302,21 @@ function renderGroupedList(host: NavPanelRenderHost, groups: NavPanelGroup[]): T
             <div
               id=${contentId}
               part="group-content"
-              aria-label="${group.label} items"
+              role=${group.label ? "group" : nothing}
+              aria-label=${group.label || nothing}
               ?data-collapsed=${isCollapsed}
-              style=${styleMap(
-                host._isRail
-                  ? {}
-                  : {
-                      maxHeight: isCollapsed ? "var(--vu-space-0)" : `${maxH}px`,
-                    },
-              )}
+              ?inert=${isCollapsed}
             >
-              ${repeat(
-                group.items,
-                (item, index) =>
-                  isNavPanelHeader(item)
-                    ? `header:${group.key}:${item.label}:${index}`
-                    : host._itemValue(item, index),
-                (item, index) => renderRow(host, item, index, false),
-              )}
+              <div class="group-inner">
+                ${repeat(
+                  group.items,
+                  (item, index) =>
+                    isNavPanelHeader(item)
+                      ? `header:${group.key}:${item.label}:${index}`
+                      : host._itemValue(item, offset + index),
+                  (item, index) => renderRow(host, item, offset + index, false),
+                )}
+              </div>
             </div>
           </section>
         `;
@@ -336,7 +333,14 @@ export function renderNavPanel(host: NavPanelRenderHost): TemplateResult {
   /* Always emit both list modes so SSR/client template digests match when `items` arrive after hydrate. */
   const content = html`
     <div part="groups" ?hidden=${!groups}>${renderGroupedList(host, groups ?? [])}</div>
-    <div part="flat" ?hidden=${!!groups}>${renderFlatList(host, groups ? [] : flat, listbox)}</div>
+    <div
+      part="flat"
+      role=${listbox ? "listbox" : nothing}
+      aria-label=${(listbox && host.label) || nothing}
+      ?hidden=${!!groups}
+    >
+      ${renderFlatList(host, groups ? [] : flat, listbox)}
+    </div>
   `;
   return renderPanelShell(host, content, listbox);
 }

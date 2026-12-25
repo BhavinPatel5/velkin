@@ -1,0 +1,100 @@
+# Changelog
+
+What changed in `@velkin/ui` and `@velkin/ui-pro`, which share one version number. Components marked
+(Pro) are in `@velkin/ui-pro`. The React and Vue packages follow the same names.
+
+## 0.2.0 - 2026-12-25
+
+### Breaking changes
+
+- Theme: the default look is new. System blue accent, grouped grey page with white content, true-black dark mode, smaller controls (28 / 34 / 44px).
+- Theme config: `radius` takes `sharp`, `default` or `round`; `density` replaces `spacing`; `tint` has no `vivid`; `neutral` takes a CSS colour only.
+- Theme config: status colours, `light` / `dark` seeds, `vars` and `vibrantpalette` are removed, as are `mergeTheme`, `themeTokensToVars`, `zincTheme`, `kineticTheme`, `PartialTheme`, `VuThemeSeeds` and `VuThemeVars`.
+- `removable` is now `closable`: `vu-alert`, `vu-chip`, `vu-notification`, `vu-notification-provider` and the `notify()` options.
+- `closeOnEsc` is now `closeOnEscape`: `vu-dialog`, `vu-drawer`, `vu-overlay`, `vu-speeddial`.
+- `vu-tab`: `stretch` is now `block`; `gap` is removed (use `--tab-gap`); the default `color` is `default`.
+- `vu-chip`: `iconStart` / `iconEnd` are now `startIcon` / `endIcon`; `radius` is removed; `size` is `sm`, `md` or `lg`.
+- `vu-divider`: `direction` is now `orientation`; `size` is removed.
+- `vu-steps`: `layout` is now `orientation`, `hideNumbers` is now `showNumbers`.
+- `vu-step-item`: `subtitle` is now `hint`.
+- `vu-speeddial`: `direction` is now `placement`, also in the detail of `vu-open-change`.
+- `vu-color-picker`: `placement="bottom-start"` is now `placement="bottom" align="start"`.
+- `vu-color-swatch-picker`: `variant` is now `shape`.
+- `vu-badge`: `placement` is now `position`; `offset` and `bordered` are removed.
+- `vu-card`: `divider="footer"` is now the boolean `divider`; `radius` is removed.
+- `vu-notification`: `withPauseOnHover`, `withPauseWhenHidden`, `withExpandOnClick` and `withSwipeDismiss` lose their `with`; `variant`, `offset` and `gap` are removed.
+- `vu-tree` (Pro): `withIcons` / `withLines` are now `showIcons` / `showLines`, `withFolderFirstSort` is now `foldersFirst`.
+- `vu-flow` (Pro): `withControls` / `withMiniMap` are now `showControls` / `showMiniMap`.
+- `vu-model-viewer` (Pro): `withFullscreenButton` / `withPmiToggleButton` are now `showFullscreenButton` / `showPmiToggleButton`, `showPmiLabel` / `hidePmiLabel` are now `pmiShowLabel` / `pmiHideLabel`.
+- `tone` is removed from every component, and `compact` from form fields and `vu-steps` (use `size="sm"`).
+- `variant` and `radius` are removed from form fields, `color` from checkboxes, radios, `vu-switch`, `vu-spinner`, `vu-speeddial`, `vu-nav-panel` and date components.
+- `variant` is removed from `vu-dialog`, `vu-drawer`, `vu-dropdown`, `vu-tooltip`, `vu-tutorial` (Pro), `vu-context-menu` (Pro), `vu-menubar` (Pro), `vu-appbar` and `vu-adaptive-bar`.
+- `vu-dialog`: `maxWidth` / `maxHeight` are removed (use `--dialog-max-width` / `--dialog-max-height`).
+- `vu-dialog`: at most 32rem wide by default, and never up to the edges of a small screen (use `--dialog-max-width`).
+- `vu-open`, `vu-close`, `vu-afteropen`, `vu-afterclose` and `vu-open-change` of a component inside another one that opens, such as a tooltip in a drawer, stop at the outer one and no longer reach its listeners. Listen on the inner component.
+- `vu-dropdown`: `itemColor`, `maxHeight` and `offset` are removed; the default `align` is `start`.
+- `vu-icon`: `width`, `height`, `color`, `hFlip` and `vFlip` are removed (use `font-size`, CSS `color` and `flip`).
+- `vu-button`: `variant="link"` is removed (use `ghost`), `color` is `default`, `primary` or `danger`, the default `radius` is `full`.
+- `vu-radio-group`: the default `orientation` is `vertical`.
+- `vu-notification`: danger messages stay until they are closed, unless they have a `duration`.
+- `vu-data-table` (Pro): `keyboardNavigation` is on by default.
+- Form fields show the invalid style only with `showerrors`, together with the message.
+
+The [migration guide](./MIGRATION.md) lists every renamed and removed prop, token and value. It is in the
+package: `node_modules/@velkin/ui/MIGRATION.md`.
+
+### Features
+
+- Chat and agent components, from `vu-ai-chat`, `vu-chat-composer` and `vu-chat-message` to `vu-chat-tool`, `vu-agent-progress` and `vu-voice-input`.
+- Developer tool components: `vu-code-editor`, `vu-code-diff`, `vu-terminal-panel`, `vu-source-control`, `vu-file-changes`, `vu-search-panel`, `vu-problems-list`, `vu-document-tabs`.
+- Layout and navigation: `vu-app-layout`, `vu-activity-bar`, `vu-split-pane`, `vu-status-bar`, `vu-toolbar`, `vu-action-bar`, `vu-toc`, `vu-link`, `vu-scroll-shadow`.
+- Form fields: `vu-phone-input`, `vu-color-field`, `vu-emoji-picker`, `vu-number-pad`, `vu-rating`, `vu-wheel-picker`, `vu-chip-group`, `vu-fieldset`.
+- Display: `vu-table`, `vu-timeline`, `vu-stat`, `vu-meter`, `vu-number-value`, `vu-kbd`, `vu-empty-state`, `vu-hover-card`, `vu-command-palette`, `vu-audio-player`.
+- Charts (Pro): line, bar, combo, pie, radial, radar, scatter, heatmap, treemap, sunburst, tree, sankey, funnel, gauge, boxplot, candlestick and sparkline.
+- `vu-scheduler` (Pro) with month, week, day, year, agenda and timeline views, recurring events and print.
+- `vu-rich-text-editor` and `vu-map` (Pro).
+- `vu-dialog`: `alert` for short questions; `vu-drawer`: `side="bottom"` with drag to close.
+- `vu-phone-input` and `vu-color-field`: `clear()` empties the field, also when its text is no value yet.
+- German, Spanish and French translations for the text inside components.
+
+### Fixes
+
+- Security: HTML and links from data are cleaned before they are shown or printed, and dependencies with known problems are updated.
+- Data: tables, labels, the scheduler and forms no longer lose or change values in the cases found by the audits of December 2026.
+- `vu-dialog` and `vu-drawer`: the buttons in the footer keep a gap, also when a framework drops the white space between them.
+- `vu-form`: a required field that the app empties in `vu-submit` shows no error until the next attempt.
+- `vu-radio-group` and `vu-checkbox-group`: cards and columns fill the row in `vu-form` and `vu-fieldset`.
+- Next.js: the server's HTML of a component is no longer shown twice.
+- `vu-data-iterator` (Pro): items fill the row again after a switch from a grid to a list.
+- Focus: `vu-dialog`, `vu-drawer` and `vu-command-palette` give the page its focus back as soon as they close.
+- `vu-notification`: messages can be read and closed over any open modal dialog, also one inside the app's own component.
+- Keyboard: Tab goes on from an open `vu-combobox`, `vu-dropdown`, `vu-pagination`, `vu-breadcrumb`, `vu-navbar`, `vu-menubar` (Pro) or `vu-context-menu` (Pro), and no longer gets lost in the closing list.
+- Safari: typing after a click replaces the text of a cell or a time in `vu-otp`, `vu-serial` and `vu-date-field` (Pro), and a text in `vu-draw` (Pro) can be edited at once.
+- Safari: a resting mouse no longer changes the highlighted row in `vu-phone-input`, `vu-emoji-picker`, `vu-command-palette`, `vu-chat-composer`, `vu-advanced-filter` (Pro) and `vu-rich-text-editor` (Pro).
+- Right-to-left: times, titles, menus, sliders and tables keep the right order and side.
+
+## 0.1.3 - 2026-11-02
+
+### Fixes
+
+- `vu-drawer`: its timers stop when the drawer is removed from the page.
+- `vu-tutorial` (Pro): no error when the page closes while a step is placed.
+- `vu-advanced-filter` (Pro): no error when layout variables are missing.
+
+## 0.1.2 - 2026-10-30
+
+### Fixes
+
+- Packages: the release is built from a clean, checked state.
+
+## 0.1.1 - 2026-10-11
+
+### Features
+
+- MCP server: `velkin-mcp init` writes the set-up files for your editor, and component documentation comes with the server.
+
+## 0.1.0 - 2026-09-27
+
+### Features
+
+- First public release.

@@ -1,13 +1,9 @@
-import {
-  MENU_HOVER_CLOSE_MS,
-  MENU_HOVER_OPEN_MS,
-} from "../../internals/utils/menu.js";
+import { MENU_HOVER_CLOSE_MS, MENU_HOVER_OPEN_MS } from "../../internals/utils/menu.js";
 import type {
   VuDropdownSubmenuHost,
   VuDropdownSubmenuHoverDetail,
   VuDropdownSize,
 } from "../../dropdown/dropdown.types.js";
-import type { VuDropdownItemColor } from "../dropdown-item.types.js";
 
 /** Nested flyout host wired from `slot="submenu"`. */
 export type SubmenuFlyout = VuDropdownSubmenuHost;
@@ -47,8 +43,7 @@ export function onDropdownItemSubmenuSlotChange(host: DropdownItemSubmenuHost): 
   let flyout: SubmenuFlyout | null =
     assigned.find(
       (el): el is SubmenuFlyout =>
-        el instanceof HTMLElement &&
-        typeof (el as SubmenuFlyout).bindSubmenuAnchor === "function",
+        el instanceof HTMLElement && typeof (el as SubmenuFlyout).bindSubmenuAnchor === "function",
     ) ?? null;
   if (!flyout) {
     flyout =
@@ -107,19 +102,24 @@ export function unwireDropdownItemSubmenu(host: DropdownItemSubmenuHost): void {
   clearDropdownItemSubmenuHoverTimers(host);
 }
 
-/** Copies root menu `size` / `itemColor` onto a flyout when it has not set its own. */
+/** Copies root menu `size` onto a flyout when it has not set its own. */
 function relayDropdownItemMenuPropsToFlyout(
   host: DropdownItemSubmenuHost,
   flyout: SubmenuFlyout,
 ): void {
   const menu = host.closest("vu-dropdown") as
-    | (HTMLElement & { size?: VuDropdownSize; itemColor?: VuDropdownItemColor })
+    | (HTMLElement & {
+        size?: VuDropdownSize;
+        syncMenuRelay?: () => void;
+      })
     | null;
   if (!menu) return;
-  if (!flyout.hasAttribute("size") && menu.size) flyout.size = menu.size;
-  if (!flyout.hasAttribute("itemcolor") && menu.itemColor && menu.itemColor !== "default") {
-    flyout.itemColor = menu.itemColor;
+  // The root menu relays with ownership tracking (so a later `size` change can follow it).
+  if (typeof menu.syncMenuRelay === "function") {
+    menu.syncMenuRelay();
+    return;
   }
+  if (!flyout.hasAttribute("size") && menu.size) flyout.size = menu.size;
 }
 
 export function clearDropdownItemSubmenuHoverTimers(host: DropdownItemSubmenuHost): void {

@@ -9,7 +9,6 @@ import type { VuNavbarAlign, VuNavbarPlacement } from "../navbar.types.js";
 export type NavbarPopoverSetupHost = NavbarHoverHost & {
   readonly placement: VuNavbarPlacement;
   readonly align: VuNavbarAlign;
-  readonly offset: number;
   activePath: string[];
   topMenuOpen: boolean;
   nestedMenuOpen: boolean;
@@ -20,6 +19,10 @@ export type NavbarPopoverSetupHost = NavbarHoverHost & {
   _nestedMenuEl: HTMLElement;
   _syncingTopPopover: boolean;
   _syncingNestedPopover: boolean;
+  _focusTopOnOpen: boolean;
+  _focusNestedOnOpen: boolean;
+  focusTopMenuRow(index: number): void;
+  focusNestedMenuRow(index: number): void;
 };
 
 export type NavbarPopoverControllers = {
@@ -40,13 +43,18 @@ export function createNavbarPopoverControllers(
       cssVarTop: "--navbar-menu-top",
       getPlacement: () => host.placement,
       getAlign: () => host.align,
-      getGap: () => host.offset,
+      // Hover opens must not steal focus (WCAG 3.2.1); only click / keyboard opens set the flag.
+      // Not earlier: the panel is hidden while it is measured, and hidden rows ignore `focus()`.
+      focusOnOpen: () => {
+        if (host._focusTopOnOpen) host.focusTopMenuRow(0);
+      },
       onOpenChange: (open) => {
         host._syncingTopPopover = true;
         /* Skip no-op writes — closePopover runs from `updated` and must not re-assign @state. */
         if (host.topMenuOpen !== open) host.topMenuOpen = open;
         host._syncingTopPopover = false;
         if (!open) {
+          host._focusTopOnOpen = false;
           host._hoverTopMenu = false;
           clearNavbarHoverTimeouts(host);
           if (!host.nestedMenuOpen) {
@@ -65,10 +73,14 @@ export function createNavbarPopoverControllers(
       getPopover: () => host._nestedMenuEl,
       cssVarLeft: "--navbar-submenu-left",
       cssVarTop: "--navbar-submenu-top",
+      focusOnOpen: () => {
+        if (host._focusNestedOnOpen) host.focusNestedMenuRow(0);
+      },
       onOpenChange: (open) => {
         host._syncingNestedPopover = true;
         if (host.nestedMenuOpen !== open) host.nestedMenuOpen = open;
         host._syncingNestedPopover = false;
+        if (!open) host._focusNestedOnOpen = false;
         if (!open && host.activePath.length > 1) {
           host.activePath = host.activePath.slice(0, 1);
         }

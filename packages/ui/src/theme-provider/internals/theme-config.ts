@@ -1,54 +1,58 @@
-import { rgbToHsv, resolveCssColor } from "../../internals/utils/color-conversion.js";
+import { resolveCssColor } from "../../internals/utils/color-conversion.js";
+import { devWarn } from "../../internals/utils/dev-warn.js";
 import { intentForegroundForRole } from "../../internals/utils/intent-foreground.js";
-import type { PartialTheme, ThemeModeConfig } from "./theme-core.js";
+import type { ThemeModeConfig } from "./theme-core.js";
 
-/** Default accent hue when a seed color cannot be parsed (matches `defaultTheme` / shadcn zinc). */
-export const DEFAULT_BRAND_HUE = 285.885;
+/** Hue of the shipped neutrals and accent family; used when no colour seed is given. */
+export const DEFAULT_BRAND_HUE = 286.27;
 
-const DEFAULT_ACCENT_CHROMA = 0.18;
+/** How much the neutral greys lean toward the brand (or `neutral`) hue. */
+export type VuThemeTint = "none" | "subtle";
 
-/** How strongly the neutral hue tints backgrounds, surfaces, and lines. */
-export type VuThemeTint = "none" | "subtle" | "vivid";
+/** Corner style: every radius step scales from one base, capsules stay capsules. */
+export type VuThemeRadius = "sharp" | "default" | "round";
 
-/** Author-facing knobs; foregrounds, surfaces, lines, and elevation derive from these. */
-export interface VuThemeSeeds {
-  /** Brand color (any CSS color) — drives accent, focus, link, and the neutral tint hue. */
+/** Spacing density: every space, control height and row height scales from one unit. */
+export type VuThemeDensity = "compact" | "default" | "comfortable";
+
+/**
+ * Theme config. Every input is bounded, so any combination keeps the library's look, sizing and
+ * WCAG AA contrast; everything else (surfaces, lines, focus, text and label colours, elevation,
+ * dark mode) derives from these.
+ */
+export interface VuThemeConfig {
+  /**
+   * Brand colour (any CSS colour). Its hue and chroma drive the accent, focus ring and accent
+   * text; lightness is fitted to the band where white labels stay readable on the accent fill.
+   */
   primary?: string;
-  /** Neutral hue for surfaces and lines: CSS color or hue number. Defaults to `primary`'s hue. */
-  neutral?: string | number;
-  /** Success intent color; the shipped contrast-checked default is used when omitted. */
-  success?: string;
-  /** Warning intent color; the shipped contrast-checked default is used when omitted. */
-  warning?: string;
-  /** Danger intent color; the shipped contrast-checked default is used when omitted. */
-  danger?: string;
-  /** Base corner radius (`--vu-radius`); every `--vu-radius-*` step derives from it. */
-  radius?: string;
-  /** Base spacing unit (`--vu-spacing`); every `--vu-space-*` step derives from it. */
-  spacing?: string;
-  /** Neutral tint strength. Default `"subtle"` once a palette seed is present. */
+  /** Colour whose hue tints the neutral greys. Defaults to the `primary` hue. */
+  neutral?: string;
+  /** Neutral tint strength. Default `"subtle"`; `"none"` gives pure greys. */
   tint?: VuThemeTint;
+  /** Corner style. Default `"default"`. */
+  radius?: VuThemeRadius;
+  /** Spacing density. Default `"default"`. */
+  density?: VuThemeDensity;
   /** Body font stack (`--vu-font-sans`). */
   fontSans?: string;
   /** Monospace font stack (`--vu-font-mono`). */
   fontMono?: string;
 }
 
-/** Raw `--vu-*` overrides per mode — the one escape hatch for tokens the seeds do not cover. */
-export type VuThemeVars = {
-  light?: Record<string, string>;
-  dark?: Record<string, string>;
+/** Base corner radius per style (`--vu-radius`). */
+export const THEME_RADIUS: Record<VuThemeRadius, string> = {
+  sharp: "0.375rem",
+  default: "0.625rem",
+  round: "0.875rem",
 };
 
-/** Minimal theme config: shared seeds, optional per-mode seeds, and a raw `vars` escape hatch. */
-export interface VuThemeConfig extends VuThemeSeeds {
-  /** Seed overrides applied to the light sheet only. */
-  light?: VuThemeSeeds;
-  /** Seed overrides applied to the dark sheet only. */
-  dark?: VuThemeSeeds;
-  /** Advanced raw `--vu-*` values applied after every derived token. */
-  vars?: VuThemeVars;
-}
+/** Base spacing unit per density (`--vu-spacing`). */
+export const THEME_DENSITY: Record<VuThemeDensity, string> = {
+  compact: "0.225rem",
+  default: "0.25rem",
+  comfortable: "0.275rem",
+};
 
 type ModePatch = Partial<ThemeModeConfig>;
 
@@ -61,204 +65,195 @@ type NeutralKey =
   | "overlay"
   | "muted"
   | "default"
-  | "border"
-  | "separator"
   | "segment"
-  | "fieldBackground";
+  | "fieldBackground"
+  | "controlBorder";
 
-/** Neutral ramp anchored on shadcn zinc lightness so seeded themes stay close to the shipped look. */
-type NeutralRamp = Partial<Record<NeutralKey, { l: number; tint: number }>>;
+/**
+ * The shipped neutral ramp: lightness per role, and chroma as a multiple of the subtle tint.
+ * Seeded themes keep these lightnesses, so a brand colour never changes contrast or layering.
+ */
+type NeutralRamp = Record<NeutralKey, { l: number; tint: number }>;
 
 const NEUTRAL_LIGHT: NeutralRamp = {
-  background: { l: 1, tint: 0 },
-  surfaceSecondary: { l: 0.967, tint: 0.17 },
-  surfaceTertiary: { l: 0.92, tint: 0.67 },
-  default: { l: 0.967, tint: 0.17 },
-  border: { l: 0.92, tint: 0.67 },
-  separator: { l: 0.92, tint: 0.67 },
-  muted: { l: 0.552, tint: 2.7 },
-  foreground: { l: 0.141, tint: 0.83 },
+  background: { l: 0.9626, tint: 1 },
+  surface: { l: 1, tint: 0 },
+  surfaceSecondary: { l: 0.9626, tint: 1 },
+  surfaceTertiary: { l: 0.9233, tint: 1 },
+  overlay: { l: 1, tint: 0 },
+  muted: { l: 0.475, tint: 1.15 },
+  default: { l: 0.9355, tint: 1 },
+  segment: { l: 1, tint: 0 },
+  fieldBackground: { l: 1, tint: 0 },
+  controlBorder: { l: 0.6, tint: 1.09 },
+  foreground: { l: 0.2316, tint: 0.57 },
 };
 
 const NEUTRAL_DARK: NeutralRamp = {
-  background: { l: 0.141, tint: 0.83 },
-  surface: { l: 0.21, tint: 1 },
-  surfaceSecondary: { l: 0.274, tint: 1 },
-  surfaceTertiary: { l: 0.274, tint: 1 },
-  overlay: { l: 0.21, tint: 1 },
-  default: { l: 0.274, tint: 1 },
-  border: { l: 0.28, tint: 1 },
-  separator: { l: 0.25, tint: 1 },
-  muted: { l: 0.705, tint: 2.5 },
-  segment: { l: 0.274, tint: 1 },
-  fieldBackground: { l: 0.21, tint: 1 },
+  background: { l: 0, tint: 0 },
+  surface: { l: 0.2273, tint: 0.57 },
+  surfaceSecondary: { l: 0.2939, tint: 0.54 },
+  surfaceTertiary: { l: 0.3492, tint: 0.5 },
+  overlay: { l: 0.2939, tint: 0.54 },
+  muted: { l: 0.785, tint: 1.52 },
+  default: { l: 0.2939, tint: 0.54 },
+  segment: { l: 0.5007, tint: 0.7 },
+  fieldBackground: { l: 0.2939, tint: 0.54 },
+  controlBorder: { l: 0.6, tint: 1.09 },
+  foreground: { l: 0.9707, tint: 0.4 },
 };
 
-const TINT_BASE_CHROMA: Record<VuThemeTint, number> = {
-  none: 0,
-  subtle: 0.006,
-  vivid: 0.018,
-};
+/** Chroma of the subtle tint (the shipped neutrals). */
+const SUBTLE_TINT_CHROMA = 0.0067;
 
-/** Keeps tinted neutrals from reading as a colored wash. */
-const MAX_NEUTRAL_CHROMA = 0.06;
+/** Status hues (success, warning, danger); a brand accent closer than 40° reads as a status. */
+const STATUS_HUES = { success: 147, warning: 67, danger: 27 } as const;
+const MIN_STATUS_HUE_DELTA = 40;
 
-const OKLCH_HUE_RE = /oklch\(\s*[\d.]+%?\s+[\d.]+\s+([\d.]+)(?:deg)?(?:\s*\/\s*[\d.%]+)?\s*\)/i;
+/** Accent fill lightness band: white labels stay ≥ 3:1 on it in light and dark. */
+const ACCENT_L = { min: 0.45, max: 0.6 } as const;
+/** Chroma cap so saturated seeds stay inside the displayable gamut and never glare. */
+const ACCENT_MAX_CHROMA = 0.2;
 
-/** Extract hue (0–360) from an oklch/hsl string or via RGB conversion; falls back to `DEFAULT_BRAND_HUE`. */
-export function extractBrandHue(colorCss: string, host?: HTMLElement): number {
-  const trimmed = colorCss.trim();
-  const oklch = OKLCH_HUE_RE.exec(trimmed);
-  if (oklch) {
-    const h = Number(oklch[1]);
-    if (Number.isFinite(h)) return ((h % 360) + 360) % 360;
-  }
-  const hsl = trimmed.match(/hsla?\(\s*([\d.]+)/i);
-  if (hsl) {
-    const h = Number(hsl[1]);
-    if (Number.isFinite(h)) return ((h % 360) + 360) % 360;
+/** Intent text on the page, surface and overlay: ≥ 4.5:1 on every neutral ramp for any hue. */
+const ACCENT_TEXT = {
+  light: { l: 0.5, maxChroma: 0.15 },
+  dark: { l: 0.72, maxChroma: 0.15 },
+} as const;
+
+type Oklch = { l: number; c: number; h: number };
+
+const OKLCH_RE = /^oklch\(\s*([\d.]+)(%?)\s+([\d.]+)\s+([\d.]+)(?:deg)?(?:\s*\/\s*[\d.%]+)?\s*\)$/i;
+
+const toLinear = (v: number) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+
+/** Any CSS colour → OKLCH (null when it cannot be resolved, e.g. a var() during SSR). */
+function toOklch(color: string, host?: HTMLElement): Oklch | null {
+  const trimmed = color.trim();
+  const m = OKLCH_RE.exec(trimmed);
+  if (m) {
+    const raw = Number(m[1]);
+    return { l: m[2] === "%" || raw > 1 ? raw / 100 : raw, c: Number(m[3]), h: Number(m[4]) };
   }
   const parsed = resolveCssColor(trimmed, host);
-  if (parsed) return rgbToHsv(parsed.rgb).h;
-  return DEFAULT_BRAND_HUE;
+  if (!parsed) return null;
+  const [r, g, b] = [parsed.rgb.r, parsed.rgb.g, parsed.rgb.b].map((v) => toLinear(v / 255)) as [
+    number,
+    number,
+    number,
+  ];
+  const l = Math.cbrt(0.4122214708 * r + 0.5363288628 * g + 0.0514459929 * b);
+  const mm = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const L = 0.2104542553 * l + 0.793617785 * mm - 0.0040720468 * s;
+  const A = 1.9779984951 * l - 2.428592205 * mm + 0.4505937099 * s;
+  const B = 0.0259040371 * l + 0.7827717662 * mm - 0.808675766 * s;
+  const h = (Math.atan2(B, A) * 180) / Math.PI;
+  return { l: L, c: Math.hypot(A, B), h: (h + 360) % 360 };
 }
 
-/** Parse chroma from an oklch color; falls back to `DEFAULT_ACCENT_CHROMA`. */
-function extractChroma(colorCss: string): number {
-  const m = colorCss.trim().match(/oklch\(\s*[\d.]+%?\s+([\d.]+)/i);
-  if (!m) return DEFAULT_ACCENT_CHROMA;
-  const c = Number(m[1]);
-  return Number.isFinite(c) ? c : DEFAULT_ACCENT_CHROMA;
-}
-
-/** Parse lightness (0–1) from an oklch color. */
-function extractLightness(colorCss: string): number | null {
-  const m = colorCss.trim().match(/oklch\(\s*([\d.]+)(%?)/i);
-  if (!m) return null;
-  const raw = Number(m[1]);
-  if (!Number.isFinite(raw)) return null;
-  return m[2] === "%" || raw > 1 ? raw / 100 : raw;
-}
-
-function round(value: number, precision = 3): number {
+function round(value: number, precision = 4): number {
   const f = 10 ** precision;
   return Math.round(value * f) / f;
 }
 
-function oklch(lightness: number, chroma: number, hue: number): string {
-  if (chroma <= 0) return `oklch(${round(lightness, 4)} 0 0)`;
-  return `oklch(${round(lightness, 4)} ${round(chroma)} ${round(hue, 2)})`;
+function oklch(l: number, c: number, h: number): string {
+  if (c <= 0) return `oklch(${round(l)} 0 0)`;
+  return `oklch(${round(l)} ${round(c)} ${round(h, 2)})`;
 }
 
-/** Dark-mode accent: lift lightness into the readable band; non-oklch seeds pass through. */
-function liftAccentForDark(accent: string): string {
-  const lightness = extractLightness(accent);
-  if (lightness === null) return accent;
-  const next = Math.min(Math.max(lightness + 0.1, 0.55), 0.78);
-  return accent.replace(/oklch\(\s*[\d.]+%?/i, `oklch(${round(next, 4)}`);
+const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max);
+
+/** Hue (0–360) of any CSS colour; `DEFAULT_BRAND_HUE` when it cannot be resolved. */
+export function extractBrandHue(colorCss: string, host?: HTMLElement): number {
+  return toOklch(colorCss, host)?.h ?? DEFAULT_BRAND_HUE;
 }
 
-function neutralHueFor(seeds: VuThemeSeeds, host?: HTMLElement): number {
-  if (typeof seeds.neutral === "number") return ((seeds.neutral % 360) + 360) % 360;
-  if (typeof seeds.neutral === "string" && seeds.neutral.trim()) {
-    return extractBrandHue(seeds.neutral, host);
-  }
-  if (seeds.primary?.trim()) return extractBrandHue(seeds.primary, host);
-  return DEFAULT_BRAND_HUE;
-}
-
-function hasPaletteSeed(seeds: VuThemeSeeds): boolean {
-  return !!seeds.primary?.trim() || seeds.neutral !== undefined || seeds.tint !== undefined;
-}
-
-function applyIntent(
-  patch: ModePatch,
-  mode: "light" | "dark",
-  key: "success" | "warning" | "danger",
+function pick<T extends string>(
+  name: string,
   value: string | undefined,
-): void {
-  if (!value) return;
-  patch[key] = value;
-  patch[`${key}Foreground`] = intentForegroundForRole(key, mode);
+  allowed: Record<T, unknown>,
+): T | undefined {
+  if (value === undefined) return undefined;
+  if (value in allowed) return value as T;
+  devWarn(
+    "vu-theme-provider",
+    `Ignored theme.${name} "${value}"; use ${Object.keys(allowed)
+      .map((k) => `"${k}"`)
+      .join(" | ")}.`,
+  );
+  return undefined;
 }
 
-/** Derive one mode's token patch from seeds; unseeded tokens keep their `defaultTheme` value. */
-function deriveMode(
-  mode: "light" | "dark",
-  seeds: VuThemeSeeds,
-  /** Lifts the shared `primary` into the dark-readable band; skipped for an explicit `dark.primary`. */
-  liftAccent: boolean,
-  host?: HTMLElement,
-): ModePatch {
-  const patch: ModePatch = {};
+/** Accent fill, label and text tokens for one mode from the brand colour. */
+function accentPatch(primary: Oklch, mode: "light" | "dark"): ModePatch {
+  const c = Math.min(primary.c, ACCENT_MAX_CHROMA);
+  const text = ACCENT_TEXT[mode];
+  return {
+    accent: oklch(clamp(primary.l, ACCENT_L.min, ACCENT_L.max), c, primary.h),
+    accentForeground: intentForegroundForRole("accent", mode),
+    accentText: oklch(text.l, Math.min(c, text.maxChroma), primary.h),
+  };
+}
 
-  if (seeds.radius) patch.radius = seeds.radius;
-  if (seeds.spacing) patch.spacing = seeds.spacing;
-  applyIntent(patch, mode, "success", seeds.success);
-  applyIntent(patch, mode, "warning", seeds.warning);
-  applyIntent(patch, mode, "danger", seeds.danger);
-
-  const primary = seeds.primary?.trim();
-  if (primary) {
-    const accent = liftAccent ? liftAccentForDark(primary) : primary;
-    patch.accent = accent;
-    patch.accentForeground = intentForegroundForRole("accent", mode);
-
-    const accentHue = extractBrandHue(primary, host);
-    const accentChroma = extractChroma(primary);
-    patch.link =
-      mode === "dark"
-        ? oklch(0.8, Math.min(accentChroma * 0.6, 0.12), accentHue)
-        : oklch(0.45, Math.min(accentChroma * 0.8, 0.16), accentHue);
-  }
-
-  if (!hasPaletteSeed(seeds)) return patch;
-
-  const hue = neutralHueFor(seeds, host);
-  const base = TINT_BASE_CHROMA[seeds.tint ?? "subtle"];
+/** Neutral tokens for one mode: shipped lightness, tinted toward `hue`. */
+function neutralPatch(mode: "light" | "dark", hue: number, tint: VuThemeTint): ModePatch {
   const ramp = mode === "dark" ? NEUTRAL_DARK : NEUTRAL_LIGHT;
-
+  const base = tint === "none" ? 0 : SUBTLE_TINT_CHROMA;
+  const patch: ModePatch = {};
   for (const [key, step] of Object.entries(ramp) as [NeutralKey, { l: number; tint: number }][]) {
-    patch[key] = oklch(step.l, Math.min(base * step.tint, MAX_NEUTRAL_CHROMA), hue);
+    patch[key] = oklch(step.l, base * step.tint, hue);
   }
-
-  if (mode === "light") {
-    patch.fieldForeground = patch.foreground;
-    patch.segmentForeground = patch.foreground;
-  }
-
+  patch.fieldForeground = patch.foreground;
+  patch.segmentForeground = mode === "dark" ? "var(--vu-color-foreground)" : patch.foreground;
   return patch;
 }
 
-/** Extra `--vu-*` values that live outside `ThemeModeConfig` (fonts). */
-function deriveExtraVars(seeds: VuThemeSeeds): Record<string, string> {
-  const vars: Record<string, string> = {};
-  if (seeds.fontSans) vars["--vu-font-sans"] = seeds.fontSans;
-  if (seeds.fontMono) vars["--vu-font-mono"] = seeds.fontMono;
-  return vars;
-}
-
-function seedsForMode(config: VuThemeConfig, mode: "light" | "dark"): VuThemeSeeds {
-  const { light, dark, vars, ...shared } = config;
-  return { ...shared, ...(mode === "dark" ? dark : light) };
-}
-
-/** Expand a `VuThemeConfig` into per-mode token patches plus the raw vars to apply last. */
+/** Expand a `VuThemeConfig` into per-mode token patches plus the font vars applied last. */
 export function expandThemeConfig(
   config: VuThemeConfig = {},
   host?: HTMLElement,
-): { tokens: PartialTheme; vars: VuThemeVars } {
-  const lightSeeds = seedsForMode(config, "light");
-  const darkSeeds = seedsForMode(config, "dark");
+): {
+  tokens: { light: ModePatch; dark: ModePatch };
+  vars: Record<string, string>;
+} {
+  const light: ModePatch = {};
+  const dark: ModePatch = {};
 
-  return {
-    tokens: {
-      light: deriveMode("light", lightSeeds, false, host),
-      dark: deriveMode("dark", darkSeeds, false, host),
-    },
-    vars: {
-      light: { ...deriveExtraVars(lightSeeds), ...config.vars?.light },
-      dark: { ...deriveExtraVars(darkSeeds), ...config.vars?.dark },
-    },
-  };
+  const radius = pick("radius", config.radius, THEME_RADIUS);
+  if (radius) light.radius = dark.radius = THEME_RADIUS[radius];
+  const density = pick("density", config.density, THEME_DENSITY);
+  if (density) light.spacing = dark.spacing = THEME_DENSITY[density];
+
+  const primary = config.primary?.trim() ? toOklch(config.primary, host) : null;
+  if (config.primary?.trim() && !primary) {
+    devWarn("vu-theme-provider", `Ignored theme.primary "${config.primary}" (not a colour).`);
+  }
+  if (primary) {
+    for (const [status, hue] of Object.entries(STATUS_HUES)) {
+      const d = Math.abs(((primary.h - hue + 540) % 360) - 180);
+      if (primary.c > 0.04 && d < MIN_STATUS_HUE_DELTA) {
+        devWarn(
+          "vu-theme-provider",
+          `theme.primary is ${Math.round(d)}° from the ${status} hue, so accents can read as ${status}; keep ≥ ${MIN_STATUS_HUE_DELTA}°.`,
+        );
+      }
+    }
+    Object.assign(light, accentPatch(primary, "light"));
+    Object.assign(dark, accentPatch(primary, "dark"));
+  }
+
+  const tint = pick("tint", config.tint, { none: 1, subtle: 1 });
+  const neutral = config.neutral?.trim() ? toOklch(config.neutral, host) : null;
+  if (primary || neutral || tint) {
+    const hue = neutral?.h ?? primary?.h ?? DEFAULT_BRAND_HUE;
+    Object.assign(light, neutralPatch("light", hue, tint ?? "subtle"));
+    Object.assign(dark, neutralPatch("dark", hue, tint ?? "subtle"));
+  }
+
+  const vars: Record<string, string> = {};
+  if (config.fontSans?.trim()) vars["font-sans"] = config.fontSans;
+  if (config.fontMono?.trim()) vars["font-mono"] = config.fontMono;
+
+  return { tokens: { light, dark }, vars };
 }

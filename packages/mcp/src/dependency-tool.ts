@@ -92,7 +92,7 @@ const COMPONENT_USES: Record<string, Array<{ slug: string; reason: string }>> = 
     { slug: "input", reason: "VuForm wraps Input components and provides validation context." },
     { slug: "button", reason: "VuForm should contain a submit Button." },
     { slug: "checkbox", reason: "VuForm can wrap Checkbox fields." },
-    { slug: "select", reason: "VuForm can wrap Select fields." },
+    { slug: "combobox", reason: "VuForm can wrap Combobox fields." },
   ],
   kanban: [
     { slug: "kanban-column", reason: "Kanban is composed of KanbanColumn children." },

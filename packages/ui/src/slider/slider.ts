@@ -2,6 +2,7 @@ import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { when } from "lit/directives/when.js";
 import { ifDefined } from "lit/directives/if-defined.js";
+import { styleMap } from "lit/directives/style-map.js";
 import { FormControlBase, type FormState } from "../internals/form/form-control-base.js";
 import { FieldValidationController } from "../internals/form/field-validation-controller.js";
 import {
@@ -13,6 +14,13 @@ import {
   renderFieldHint,
 } from "../internals/form/field-validation-render.js";
 import { isClient } from "../internals/utils/env.js";
+import { localized, msg } from "../internals/utils/localize.js";
+import { resolveIsRtl } from "../internals/utils/dir.js";
+import {
+  fractionFromPointer,
+  valueFraction,
+  valueThumbVars,
+} from "../internals/styles/value-thumb.css.js";
 import { slotOrPropVisible } from "../internals/utils/slot.js";
 import {
   dispatchSliderClear,
@@ -25,6 +33,8 @@ import {
   type SliderInputHost,
 } from "./internals/slider-input.js";
 import {
+  readSliderHitPx,
+  sliderValueFromFraction,
   formatSliderValue,
   parseSliderFormState,
   serializeSliderFormValue,
@@ -33,26 +43,31 @@ import {
   clampSliderValue,
 } from "./internals/slider-value.js";
 import { sliderStyles } from "./slider.style.js";
+import type { VuSliderSize } from "./slider.types.js";
+import { withComponentPresets } from "../internals/controllers/preset-controller.js";
+
 import type {
   VuSliderChangeDetail,
   VuSliderClearDetail,
   VuSliderInvalidDetail,
-  VuSliderSize,
-  VuSliderTone,
-  VuSliderVariant,
-  VuSliderRadius
 } from "./slider.types.js";
-import { withComponentPresets } from "../internals/controllers/preset-controller.js";
+import { SlotPresenceController } from "../internals/controllers/slot-presence.js";
+export type { VuSliderChangeDetail, VuSliderClearDetail, VuSliderInvalidDetail, VuSliderSize };
 
-export type {
-  VuSliderChangeDetail,
-  VuSliderClearDetail,
-  VuSliderInvalidDetail,
-  VuSliderSize,
-  VuSliderTone,
-  VuSliderVariant,
-  VuSliderRadius
-} from "./slider.types.js";
+/** Keys that change a native range value (blocked while `readonly`). */
+const SLIDER_VALUE_KEYS = new Set([
+  "ArrowUp",
+  "ArrowDown",
+  "ArrowLeft",
+  "ArrowRight",
+  "PageUp",
+  "PageDown",
+  "Home",
+  "End",
+]);
+
+/** Validator signature for `validations` (inherited from the form control base). */
+export type { VuFormValidation } from "../internals/form/form-control-base.js";
 
 /**
  * @element vu-slider
@@ -68,7 +83,7 @@ export type {
  *
  * @slot label - Rich label markup; takes precedence over string `label` when assigned.
  * @slot hint - Optional helper copy (HTML); overrides string `hint` when assigned.
- * @slot error - Replaces default validation message list when assigned.
+ * @slot error - Replaces the default messages while a validation fails.
  *
  * @property {string} name - Form field name for submit (`name` attr).
  * @property {string} defaultvalue - Restored on `<form reset>` (`defaultvalue` attr).
@@ -79,13 +94,9 @@ export type {
  * @property {string} requiredmessage - Custom `valueMissing` message (`requiredmessage` attr).
  * @property {string} label - Plain-text label; slotted `label` wins when assigned.
  * @property {string} hint - Helper text; `hint` slot wins when assigned.
- * @property {string} id - Host id for label `for` / `aria-*` wiring.
- * @property {VuSliderVariant} variant - Field chrome recipe. Default: `"default"`.
- * @property {VuSliderTone} tone - Neutral surface weight. Default: `"normal"`.
+ * @property {string} id - Native host id (not re-declared; `el.id` reflects like any element).
  * @property {VuSliderSize} size - Track scale. Default: `"md"`.
- * @property {VuSliderRadius} radius - Corner preset (`none`/`sm`/`md`/`lg`/`full`). Default: `md`.
  * @property {boolean} block - Stretches the control to the container width. Default: `false`.
- * @property {boolean} compact - Tighter label/hint/error spacing. Default: `false`.
  * @property {number} min - Minimum selectable value. Default: `0`.
  * @property {number} max - Maximum selectable value. Default: `100`.
  * @property {number} step - Step interval for snapping. Default: `1`.
@@ -103,21 +114,22 @@ export type {
  * @csspart field - Column stacking label, header, track, hint, and error.
  * @csspart label - Label element above the control.
  * @csspart header - Row with label and value summary.
- * @csspart control - Interactive track row (`.slider-track`) with variant chrome.
+ * @csspart control - Interactive track row (`.slider-track`).
  * @csspart value - Formatted value summary.
  * @csspart affix - Prefix or suffix text in the value summary.
+ * @csspart rail - Clipped rail behind the fill.
  * @csspart highlight - Accent fill from min to the current value.
- * @csspart thumb-visual - Visible thumb on the highlight edge.
- * @csspart thumb - Native `<input type="range">` drag target.
+ * @csspart thumb-visual - Visible thumb, centred on the native thumb.
+ * @csspart thumb - Native `<input type="range">` drag target (its thumb is the pointer target).
  * @csspart hint - Neutral helper text under the track.
  * @csspart error-message - Region for `slot="error"` or stacked default validation lines.
  * @csspart error-line - One default validation string when `slot="error"` is empty.
  * @csspart text - String `label` text when the `label` slot is empty.
  *
- * @cssproperty --slider-fill-pct - Accent fill width (set by the host).
- * @cssproperty --slider-track-size - Track thickness per `size`.
- * @cssproperty --slider-thumb-width - Thumb width per `size`.
- * @cssproperty --slider-thumb-height - Thumb height per `size`.
+ * @cssproperty --slider-fill-pct - Value as a percent of the span (set by the host; informational).
+ * @cssproperty --slider-track-size - Rail thickness per `size`.
+ * @cssproperty --slider-thumb-size - Visual thumb diameter (`--vu-thumb-size-*` by `size`).
+ * @cssproperty --slider-hit - Native thumb / pointer target size (at least `--vu-target-min`).
  *
  * @method setValue - Sets value after clamp/snap and emits `vu-change`.
  * @method reset - Restores `defaultValue` and dispatches `vu-clear`.
@@ -128,8 +140,11 @@ export type {
  * @fires {CustomEvent<VuSliderClearDetail>} vu-clear - After `reset()` syncs from `defaultValue`.
  */
 @customElement("vu-slider")
+@localized()
 @withComponentPresets
 export class VuSlider extends FormControlBase {
+  /* Marks filled slots on the host so empty regions hide in every engine. */
+  private readonly slotPresence = new SlotPresenceController(this);
   private static _idCounter = 0;
 
   static override shadowRootOptions = {
@@ -139,20 +154,11 @@ export class VuSlider extends FormControlBase {
 
   static override styles = sliderStyles;
 
-  /** Field chrome recipe. Default: `"default"`. */
-  @property({ type: String, reflect: true }) variant: VuSliderVariant = "default";
-  /** Neutral surface weight. Default: `"normal"`. */
-  @property({ type: String, reflect: true }) tone: VuSliderTone = "normal";
   /** Track scale. Default: `"md"`. */
   @property({ type: String, reflect: true }) size: VuSliderSize = "md";
 
-  /** Explicit corner preset; `full` is capsule ends, `none` is square. */
-  @property({ type: String, reflect: true })
-  radius: VuSliderRadius = "md";
   /** Stretches the control to the container width. */
   @property({ type: Boolean, reflect: true }) block = false;
-  /** Tighter label/hint/error spacing. */
-  @property({ type: Boolean, reflect: true }) compact = false;
 
   /** Minimum selectable value. */
   @property({ type: Number }) min = 0;
@@ -174,13 +180,31 @@ export class VuSlider extends FormControlBase {
   /** Text after the formatted value. */
   @property({ type: String }) suffix = "";
   /** Shows the formatted value summary. */
-  @property({ type: Boolean, reflect: true }) showValue = true;
+  /* Defaults to true, so the attribute accepts "false" (a plain boolean attribute could never
+     turn it off from HTML). */
+  @property({
+    type: Boolean,
+    reflect: true,
+    converter: {
+      fromAttribute: (v: string | null) => v !== null && v !== "false",
+      toAttribute: (v: boolean) => (v ? "" : null),
+    },
+  })
+  showValue = true;
   /** Emits `vu-change` on thumb commit only. */
   @property({ type: Boolean, reflect: true }) commitOnly = false;
   /** Names the track when no visible label is present. */
   @property({ type: String }) override ariaLabel = "";
-  /** Host id for label `for` / `aria-*` wiring. */
-  @property({ type: String }) override id = "";
+
+  /** Host `aria-label` names the inner control (the `ariaLabel` prop maps to `arialabel`). */
+  static override get observedAttributes(): string[] {
+    return [...super.observedAttributes, "aria-label"];
+  }
+
+  override attributeChangedCallback(name: string, old: string | null, value: string | null): void {
+    super.attributeChangedCallback(name, old, value);
+    if (name === "aria-label" && old !== value) this.requestUpdate();
+  }
   /** Shows validation after activation. */
   @property({ type: Boolean, reflect: true }) showErrors = false;
   /** Drives invalid styling after activation. */
@@ -199,6 +223,7 @@ export class VuSlider extends FormControlBase {
   _lastCommitted = 50;
 
   private get _inputHost(): SliderInputHost {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias -- object-literal get/set accessors rebind `this`; the alias forwards to the element
     const host = this;
     return {
       get min() {
@@ -237,6 +262,7 @@ export class VuSlider extends FormControlBase {
   }
 
   private get _commitHost(): SliderCommitHost {
+    // eslint-disable-next-line @typescript-eslint/no-this-alias -- object-literal get/set accessors rebind `this`; the alias forwards to the element
     const host = this;
     return {
       get value() {
@@ -252,10 +278,15 @@ export class VuSlider extends FormControlBase {
     };
   }
 
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._trackPointerId = null;
+    this._setDragging(false);
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
     this.captureDefaultValue(serializeSliderFormValue(this.value));
-    if (!this.hasAttribute("tabindex")) this.tabIndex = -1;
     this._syncGeometryVars();
   }
 
@@ -281,6 +312,23 @@ export class VuSlider extends FormControlBase {
       this._normalizeValue();
       this._syncGeometryVars();
     }
+    /* A user change was emitted before this update, so any other value came from the app. */
+    if (changed.has("value")) this._lastCommitted = this.value;
+  }
+
+  protected override updated(changed: PropertyValues<this>): void {
+    super.updated(changed);
+    if (changed.has("value") || changed.has("name") || changed.has("disabled")) {
+      this.syncFormValue();
+    }
+    if (
+      changed.has("value") ||
+      changed.has("required") ||
+      changed.has("disabled") ||
+      changed.has("validations")
+    ) {
+      this.syncValidity();
+    }
   }
 
   protected override getFormValue(): FormState {
@@ -288,8 +336,8 @@ export class VuSlider extends FormControlBase {
     return serializeSliderFormValue(this.value);
   }
 
-  protected override setValueFromFormState(state: FormState): void {
-    const s = typeof state === "string" ? state : "";
+  protected override setValueFromFormState(formState: FormState): void {
+    const s = typeof formState === "string" ? formState : "";
     const parsed = parseSliderFormState(s, this);
     if (parsed === null) return;
     this.value = parsed;
@@ -337,11 +385,7 @@ export class VuSlider extends FormControlBase {
   private _fieldValidators() {
     return [
       customFieldValidator(() => ""),
-      requiredFieldValidator(
-        this.required,
-        () => this.isEmpty(),
-        this.requiredMessage,
-      ),
+      requiredFieldValidator(this.required, () => this.isEmpty(), this.requiredMessage),
     ];
   }
 
@@ -385,8 +429,12 @@ export class VuSlider extends FormControlBase {
 
   private get _groupAriaLabel(): string | typeof nothing {
     if (this._hasLabel) return nothing;
-    const a = this.ariaLabel.trim();
-    return a ? a : "Slider";
+    return (
+      this.ariaLabel.trim() ||
+      this.getAttribute("aria-label")?.trim() ||
+      this.externalLabelText() ||
+      msg("Slider", { desc: "Accessible name of a slider without a label." })
+    );
   }
 
   private get _ariaDescribedBy(): string | undefined {
@@ -399,7 +447,107 @@ export class VuSlider extends FormControlBase {
   }
 
   private _formatValue(position: number): string {
-    return formatSliderValue(position, this.step);
+    return formatSliderValue(position, this.step, this.min);
+  }
+
+  /** Spoken value including `prefix` / `suffix` (e.g. "$40"). */
+  private _valueText(position: number): string {
+    return `${this.prefix}${this._formatValue(position)}${this.suffix}`;
+  }
+
+  /** Readonly: keep the thumb focusable but swallow keys that would change the value. */
+  private _onThumbKeydown = (e: KeyboardEvent): void => {
+    if (!this.readonly) return;
+    if (SLIDER_VALUE_KEYS.has(e.key)) e.preventDefault();
+  };
+
+  /** Readonly: block pointer dragging of the native thumb. */
+  private _onThumbPointerdown = (e: Event): void => {
+    if (this.readonly) {
+      e.preventDefault();
+      return;
+    }
+    if (this.disabled || e.type !== "pointerdown") return;
+    /* Native thumb drag: `[dragging]` drops the fill / thumb easing so they track the pointer. */
+    this._setDragging(true);
+    const end = (): void => {
+      this._setDragging(false);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+    };
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+  };
+
+  /** Pointer id of an in-progress track press (seek + drag), or `null`. */
+  private _trackPointerId: number | null = null;
+
+  private _setDragging(on: boolean): void {
+    this.toggleAttribute("dragging", on);
+  }
+
+  private get _thumbInput(): HTMLInputElement | null {
+    return this.renderRoot?.querySelector<HTMLInputElement>(".slider-thumb-input") ?? null;
+  }
+
+  /**
+   * Track press seeks: pointer x → native-thumb fraction → snapped value, using the
+   * same `tw/2 + p·(W − tw)` geometry the CSS uses for the visual thumb. Presses on the native
+   * thumb itself stay native (no jump).
+   */
+  private _onTrackPointerdown = (e: PointerEvent): void => {
+    if (this.disabled || this.readonly || e.button > 0) return;
+    const input = this._thumbInput;
+    if (!input || e.target === input) return;
+    const track = e.currentTarget as HTMLElement;
+    e.preventDefault();
+    input.focus({ preventScroll: true });
+    this._trackPointerId = e.pointerId;
+    try {
+      track.setPointerCapture?.(e.pointerId);
+    } catch {
+      /* Synthetic pointers (tests) have no capture target. */
+    }
+    this._setDragging(true);
+    this._seekFromPointer(e.clientX, false);
+  };
+
+  private _onTrackPointermove = (e: PointerEvent): void => {
+    if (e.pointerId !== this._trackPointerId) return;
+    this._seekFromPointer(e.clientX, false);
+  };
+
+  private _onTrackPointerup = (e: PointerEvent): void => {
+    if (e.pointerId !== this._trackPointerId) return;
+    this._trackPointerId = null;
+    const track = e.currentTarget as HTMLElement;
+    if (track.hasPointerCapture?.(e.pointerId)) track.releasePointerCapture(e.pointerId);
+    this._setDragging(false);
+    this._seekFromPointer(e.clientX, true, e.type === "pointercancel");
+  };
+
+  private _seekFromPointer(clientX: number, commit: boolean, cancelled = false): void {
+    const input = this._thumbInput;
+    if (!input) return;
+    const thumb = this.renderRoot.querySelector<HTMLElement>(".slider-thumb-visual");
+    const fraction = fractionFromPointer(
+      clientX,
+      input.getBoundingClientRect(),
+      readSliderHitPx(this, thumb),
+      resolveIsRtl(this) ? -1 : 1,
+    );
+    const next = cancelled ? this.displayValue : sliderValueFromFraction(this, fraction);
+    if (this.commitOnly) {
+      this.displayValue = next;
+      if (!commit) return;
+      this.value = next;
+      this._onSliderChange();
+      return;
+    }
+    if (next === this.value) return;
+    this.value = next;
+    this.displayValue = next;
+    this._onSliderChange();
   }
 
   override render() {
@@ -407,33 +555,33 @@ export class VuSlider extends FormControlBase {
     const describedBy = this._ariaDescribedBy;
     const shown = this.commitOnly ? this.displayValue : this.value;
     const thumbInvalid = this.invalid || this._validation.showError;
+    const trackVars = valueThumbVars(valueFraction(this.displayValue, this.min, this.max));
 
     return html`
       <div class="slider-field" part="field">
         <div class="slider-header" part="header">
-            <label
-              id=${this._labelId}
-              class="slider-label"
-              part="label"
-            >
-              <slot name="label">
-                ${this.label
-                  ? html`<span part="text">${this.label}</span>`
-                  : nothing}
-              </slot>
-            </label>
-            ${when(this.showValue, () => html`
+          <label id=${this._labelId} class="slider-label" part="label">
+            <slot name="label">
+              ${this.label ? html`<span part="text">${this.label}</span>` : nothing}
+            </slot>
+          </label>
+          ${when(
+            this.showValue,
+            () => html`
               <div class="slider-value" part="value" aria-live="polite">
-                ${when(this.prefix, () => html`
-                  <span class="slider-affix" part="affix">${this.prefix}</span>
-                `)}
+                ${when(
+                  this.prefix,
+                  () => html` <span class="slider-affix" part="affix">${this.prefix}</span> `,
+                )}
                 ${this._formatValue(shown)}
-                ${when(this.suffix, () => html`
-                  <span class="slider-affix" part="affix">${this.suffix}</span>
-                `)}
+                ${when(
+                  this.suffix,
+                  () => html` <span class="slider-affix" part="affix">${this.suffix}</span> `,
+                )}
               </div>
-            `)}
-          </div>
+            `,
+          )}
+        </div>
 
         <div
           id=${this._groupId}
@@ -443,13 +591,17 @@ export class VuSlider extends FormControlBase {
           aria-labelledby=${hasLabel ? this._labelId : nothing}
           aria-label=${this._groupAriaLabel as string | typeof nothing}
           aria-describedby=${ifDefined(describedBy)}
+          style=${styleMap(trackVars)}
+          @pointerdown=${this._onTrackPointerdown}
+          @pointermove=${this._onTrackPointermove}
+          @pointerup=${this._onTrackPointerup}
+          @pointercancel=${this._onTrackPointerup}
         >
-          <div class="slider-highlight" part="highlight">
-            <div
-              class="slider-thumb-visual"
-              part="thumb-visual"
-              aria-hidden="true"
-            ></div>
+          <div class="slider-rail" part="rail">
+            <div class="slider-highlight" part="highlight"></div>
+          </div>
+          <div class="slider-thumb-rail">
+            <div class="slider-thumb-visual" part="thumb-visual" aria-hidden="true"></div>
           </div>
 
           <input
@@ -460,9 +612,15 @@ export class VuSlider extends FormControlBase {
             max=${this.max}
             step=${this.step}
             .value=${String(this.displayValue)}
-            ?disabled=${this.disabled || this.readonly}
-            aria-label=${hasLabel ? this.label : this._groupAriaLabel as string}
+            ?disabled=${this.disabled}
+            aria-readonly=${this.readonly ? "true" : nothing}
+            aria-labelledby=${hasLabel ? this._labelId : nothing}
+            aria-label=${hasLabel ? nothing : (this._groupAriaLabel as string)}
+            aria-valuetext=${this._valueText(this.displayValue)}
             aria-invalid=${thumbInvalid ? "true" : "false"}
+            @keydown=${this._onThumbKeydown}
+            @pointerdown=${this._onThumbPointerdown}
+            @mousedown=${this._onThumbPointerdown}
             @input=${(e: Event) => handleSliderInput(this._inputHost, e)}
             @change=${(e: Event) => handleSliderChange(this._inputHost, e)}
           />

@@ -6,7 +6,7 @@ import type { VuNavbarLabels } from "../navbar.types.js";
 export type NavbarLabelsHost = {
   readonly menubarLabel: string;
   readonly menuLabel: string;
-  readonly ariaLabel: string;
+  readonly drawerLabel: string;
   readonly closeLabel: string;
 };
 
@@ -30,7 +30,7 @@ export function buildNavbarLabels(host: NavbarLabelsHost): VuNavbarLabels {
         desc: "Accessible name for the mobile menu toggle.",
       }),
     navigation:
-      host.ariaLabel.trim() ||
+      host.drawerLabel.trim() ||
       msg("Navigation", {
         id: "nu.navbar.navigation",
         desc: "Accessible name for the mobile navigation drawer.",

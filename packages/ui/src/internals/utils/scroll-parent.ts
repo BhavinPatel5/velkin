@@ -1,14 +1,28 @@
-/** Nearest overflow scrollport ancestor, or `null` for the viewport / window. */
+/**
+ * Nearest overflow scrollport ancestor in the flattened (composed) tree, or `null` for the
+ * viewport / window. Follows slot assignment and crosses shadow-root boundaries, so a node
+ * slotted into a shadow-DOM scroller (app shells) finds that scroller.
+ */
 export function getNearestScrollParent(node: Element): HTMLElement | null {
-  let el = node.parentElement;
+  let el = flatParentElement(node);
   while (el && el !== document.documentElement) {
-    const { overflowX, overflowY } = readOverflow(el);
-    if (isScrollableOverflow(overflowY) || isScrollableOverflow(overflowX)) {
-      return el;
+    if (el instanceof HTMLElement && !(el instanceof HTMLSlotElement)) {
+      const { overflowX, overflowY } = readOverflow(el);
+      if (isScrollableOverflow(overflowY) || isScrollableOverflow(overflowX)) {
+        return el;
+      }
     }
-    el = el.parentElement;
+    el = flatParentElement(el);
   }
   return null;
+}
+
+/** Flat-tree parent: the assigned slot, else the parent element, else the shadow host. */
+function flatParentElement(node: Element): Element | null {
+  if (node.assignedSlot) return node.assignedSlot;
+  if (node.parentElement) return node.parentElement;
+  const root = node.getRootNode();
+  return root instanceof ShadowRoot ? root.host : null;
 }
 
 function isScrollableOverflow(value: string): boolean {

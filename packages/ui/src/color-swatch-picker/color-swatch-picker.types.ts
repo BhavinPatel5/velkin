@@ -6,7 +6,7 @@ import type { VuColorSwatchShape, VuColorSwatchSize } from "../color-swatch/colo
 export type { VuColorSwatchShape, VuColorSwatchSize };
 
 /** Swatch outline forwarded to each `<vu-color-swatch>` (`shape`). */
-export type VuColorSwatchPickerVariant = VuColorSwatchShape;
+export type VuColorSwatchPickerShape = VuColorSwatchShape;
 
 /** `grid` uses CSS grid; `stack` is a vertical flex list. */
 export type VuColorSwatchPickerLayout = "grid" | "stack";

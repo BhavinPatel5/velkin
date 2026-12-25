@@ -27,17 +27,14 @@ export type VuNavbarPlacement = "bottom" | "top" | "left" | "right" | "auto";
 /** Alignment along the trigger edge. */
 export type VuNavbarAlign = "start" | "center" | "end";
 
-/** Bar surface paint recipe (structure only — pair with `tone` for neutral weight). */
-export type VuNavbarVariant = "flat" | "outline" | "elevated" | "transparent" | "inset";
-
-/** Neutral surface background weight on the bar. */
-export type { VuSurfaceTone as VuNavbarTone } from "../internals/utils/surface-tone.js";
+/** Bar surface: `flat` (default bar material) or `transparent` (over media heroes). */
+export type VuNavbarVariant = "flat" | "transparent";
 
 /** Bar height, link padding, and type scale. */
 export type VuNavbarSize = "sm" | "md" | "lg";
 
-/** Active top-level link affordance (`underline`/`pill`/`dot`/`none`). `pill` is selection chrome — not `radius="full"`. */
-export type VuNavbarIndicator = "underline" | "pill" | "dot" | "none";
+/** Current-page top-level link affordance: tinted `pill` or `none`. */
+export type VuNavbarIndicator = "pill" | "none";
 
 /** Desktop submenu panel layout for a top-level item. */
 export type VuNavbarPanelVariant = "flyout" | "mega";

@@ -1,16 +1,23 @@
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
-import { mcpPackageRoot } from "./catalog.js";
+import { getCached } from "./cache.js";
+import { findByText, findComponent, mcpPackageRoot } from "./catalog.js";
 
 export type DocsApiTables = {
   summary?: string;
   meta?: Array<{ label: string; value: string }>;
-  props?: Array<{ name: string; type: string; typeExpanded?: string; default: string; description: string }>;
+  props?: Array<{
+    name: string;
+    type: string;
+    typeExpanded?: string;
+    default: string;
+    description: string;
+  }>;
   slots?: Array<{ name: string; description: string }>;
   parts?: Array<{ name: string; description: string }>;
   cssProps?: Array<{ name: string; description: string }>;
   events?: Array<{ name: string; type: string; typeExpanded?: string; description: string }>;
-  methods?: Array<{ name: string; description: string }>;
+  methods?: Array<{ name: string; signature?: string; description: string }>;
   typeDefs?: Array<{ name: string; definition: string }>;
 };
 
@@ -20,6 +27,7 @@ export type ComponentDocumentation = {
   name: string;
   category?: string;
   tier: "free" | "pro";
+  status?: string;
   summary: string;
   litImport: string;
   reactImport: string | null;
@@ -34,21 +42,21 @@ export type ComponentDocumentation = {
 };
 
 function loadSnapshotComponents(): ComponentDocumentation[] {
-  const path = join(mcpPackageRoot(), "data/docs-snapshot.json");
-  const raw = JSON.parse(readFileSync(path, "utf8")) as { components: ComponentDocumentation[] };
-  return raw.components.map((c) => ({ ...c, dataSource: "snapshot" as const }));
+  return getCached("velkin-component-docs", 60_000, () => {
+    const path = join(mcpPackageRoot(), "data/docs-snapshot.json");
+    const raw = JSON.parse(readFileSync(path, "utf8")) as { components: ComponentDocumentation[] };
+    return raw.components.map((c) => ({ ...c, dataSource: "snapshot" as const }));
+  });
 }
 
 export function getVelkinComponentDocs(name: string): ComponentDocumentation | null {
-  const components = loadSnapshotComponents();
-  const key = name.trim().toLowerCase().replace(/^vu-/, "").replace(/^@velkin\/(ui|react|vue)\//, "");
-  return (
-    components.find((c) => c.slug === key || c.tag === name || c.tag === `vu-${key}`) ?? null
-  );
+  return findComponent(loadSnapshotComponents(), name);
 }
 
 export function getVelkinComponentDocsBatch(names: string[]): ComponentDocumentation[] {
-  return names.map((n) => getVelkinComponentDocs(n)).filter((d): d is ComponentDocumentation => d !== null);
+  return names
+    .map((n) => getVelkinComponentDocs(n))
+    .filter((d): d is ComponentDocumentation => d !== null);
 }
 
 export function listAllComponentDocs(): ComponentDocumentation[] {
@@ -56,27 +64,21 @@ export function listAllComponentDocs(): ComponentDocumentation[] {
 }
 
 export function searchVelkinComponents(query: string, limit = 20): ComponentDocumentation[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return [];
-  return loadSnapshotComponents()
-    .filter(
-      (c) =>
-        c.slug.includes(q) ||
-        c.name.toLowerCase().includes(q) ||
-        c.tag.includes(q) ||
-        c.summary.toLowerCase().includes(q),
-    )
-    .slice(0, limit);
+  return findByText(loadSnapshotComponents(), query).slice(0, limit);
 }
 
-export function searchComponentsByApi(keyword: string, limit = 20): Array<{ slug: string; tag: string; matches: string[] }> {
+export function searchComponentsByApi(
+  keyword: string,
+  limit = 20,
+): Array<{ slug: string; tag: string; matches: string[] }> {
   const q = keyword.trim().toLowerCase();
   if (!q) return [];
   const results: Array<{ slug: string; tag: string; matches: string[] }> = [];
   for (const c of loadSnapshotComponents()) {
     const matches: string[] = [];
     for (const p of c.api.props ?? []) {
-      if (p.name.toLowerCase().includes(q) || p.type.toLowerCase().includes(q)) matches.push(`prop:${p.name}`);
+      if (p.name.toLowerCase().includes(q) || p.type.toLowerCase().includes(q))
+        matches.push(`prop:${p.name}`);
     }
     for (const e of c.api.events ?? []) {
       if (e.name.toLowerCase().includes(q)) matches.push(`event:${e.name}`);

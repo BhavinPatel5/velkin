@@ -8,7 +8,7 @@ import {
   VuComboboxInvalidDetail,
 } from "@velkin/ui/combobox";
 
-export const VuCombobox = createComponent({
+const component = createComponent({
   displayName: "Combobox",
   react: React,
   tagName: "vu-combobox",
@@ -20,4 +20,15 @@ export const VuCombobox = createComponent({
     onVuAdd: "vu-add" as EventName<CustomEvent<VuComboboxAddDetail>>,
   },
 });
+
+/** Adds the props @lit/react omits because they share a name with a native HTMLElement member. */
+export const VuCombobox = component as React.ForwardRefExoticComponent<
+  React.ComponentPropsWithRef<typeof component> &
+    Partial<
+      Pick<
+        VuComboboxElement,
+        "disabled" | "required" | "requiredMessage" | "ariaLabel" | "readonly"
+      >
+    >
+>;
 export type * from "@velkin/ui/combobox";

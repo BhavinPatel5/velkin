@@ -6,7 +6,10 @@ export class TableRowHeightController implements ReactiveController {
   private cells = new Map<Element, number>();
   private heights = new Map<string, number>();
 
-  constructor(private host: ReactiveControllerHost, private changed: () => void) {
+  constructor(
+    private host: ReactiveControllerHost,
+    private changed: () => void,
+  ) {
     host.addController(this);
   }
 
@@ -20,7 +23,8 @@ export class TableRowHeightController implements ReactiveController {
         }
       }
       for (const entry of entries) {
-        if (entry.target.isConnected) this.cells.set(entry.target, Math.ceil(entry.contentRect.height) + 1);
+        if (entry.target.isConnected)
+          this.cells.set(entry.target, Math.ceil(entry.contentRect.height) + 1);
       }
       const next = new Map<string, number>();
       for (const [node, height] of this.cells) {

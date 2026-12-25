@@ -13,6 +13,13 @@ export const FORM_ASSOCIATED_SELECTOR = [
   "vu-checkbox-group",
   "vu-radio",
   "vu-radio-group",
+  "vu-chip-group",
+  "vu-rich-text-editor",
+  "vu-color-field",
+  "vu-wheel-picker",
+  "vu-number-pad",
+  "vu-phone-input",
+  "vu-rating",
   "vu-otp",
   "vu-serial",
   "vu-range",
@@ -24,6 +31,7 @@ export const FORM_ASSOCIATED_SELECTOR = [
   "vu-color-slider",
   "vu-color-area",
   "vu-color-swatch-picker",
+  "vu-text-editor",
 ].join(",");
 
 /** Field hosts that may emit live value updates. */
@@ -39,6 +47,13 @@ export const FORM_FIELD_SELECTOR = [
   "vu-checkbox-group",
   "vu-radio",
   "vu-radio-group",
+  "vu-chip-group",
+  "vu-rich-text-editor",
+  "vu-color-field",
+  "vu-wheel-picker",
+  "vu-number-pad",
+  "vu-phone-input",
+  "vu-rating",
   "vu-otp",
   "vu-serial",
   "vu-range",
@@ -50,6 +65,7 @@ export const FORM_FIELD_SELECTOR = [
   "vu-color-slider",
   "vu-color-area",
   "vu-color-swatch-picker",
+  "vu-text-editor",
 ].join(",");
 
 /** Custom elements aggregated for `validationErrors` / `validateInput`. */
@@ -62,6 +78,13 @@ export const VU_FIELD_SELECTOR = [
   "vu-checkbox-group",
   "vu-radio",
   "vu-radio-group",
+  "vu-chip-group",
+  "vu-rich-text-editor",
+  "vu-color-field",
+  "vu-wheel-picker",
+  "vu-number-pad",
+  "vu-phone-input",
+  "vu-rating",
   "vu-otp",
   "vu-serial",
   "vu-range",
@@ -73,6 +96,7 @@ export const VU_FIELD_SELECTOR = [
   "vu-color-slider",
   "vu-color-area",
   "vu-color-swatch-picker",
+  "vu-text-editor",
 ].join(",");
 
 /** Subset of form-associated custom elements with optional validation surface. */
@@ -88,6 +112,7 @@ export type FormFieldHost = HTMLElement & {
   validationActive?: boolean;
   showErrors?: boolean;
   invalid?: boolean;
+  disabled?: boolean;
   willValidate?: boolean;
   validity?: ValidityState;
   validationMessage?: string;

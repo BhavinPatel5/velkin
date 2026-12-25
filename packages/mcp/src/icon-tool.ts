@@ -1,77 +1,75 @@
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { resolveCorePackageRoot } from "./catalog.js";
+import { mcpPackageRoot } from "./catalog.js";
 import { withVelkinMcpMeta } from "./mcp-response-meta.js";
 import { McpErrorCode, mcpToolErr } from "./mcp-tool-errors.js";
 
-// Common fallback icons in case the local file cannot be read
-const FALLBACK_ICONS = [
-  "add",
-  "arrow-back",
-  "arrow-down",
-  "arrow-forward",
-  "arrow-up",
-  "arrow-redo",
-  "arrow-undo",
-  "bulb",
-  "calendar",
-  "checkmark",
-  "checkmark-circle",
-  "chevron-back",
-  "chevron-down",
-  "chevron-forward",
-  "chevron-up",
-  "close",
-  "close-circle",
-  "cog",
-  "copy",
-  "document",
-  "ellipsis-horizontal",
-  "ellipsis-vertical",
-  "eye",
-  "eye-off",
-  "heart",
-  "home",
-  "image",
-  "information-circle",
-  "lock-closed",
-  "lock-open",
-  "mail",
-  "menu",
-  "moon",
-  "notifications",
-  "options",
-  "pencil",
-  "person",
-  "play",
-  "search",
-  "settings",
-  "share",
-  "star",
-  "sunny",
-  "trash",
-  "warning",
-  "volume-mute",
-  "volume-medium",
-  "volume-high",
-];
+/** Full names of the icons inside `@velkin/ui`, written by the package build. */
+function loadBundledIcons(): string[] {
+  return JSON.parse(readFileSync(join(mcpPackageRoot(), "data/icon-names.json"), "utf8"));
+}
 
-function loadLocalIcons(): string[] {
-  const coreRoot = resolveCorePackageRoot();
-  if (coreRoot) {
-    const srcPath = join(coreRoot, "src/icon/ion-local.json");
-    if (existsSync(srcPath)) {
-      try {
-        const raw = JSON.parse(readFileSync(srcPath, "utf8")) as {
-          icons?: Record<string, unknown>;
-        };
-        if (raw.icons) return Object.keys(raw.icons);
-      } catch {
-        /* ignore */
-      }
-    }
-  }
-  return FALLBACK_ICONS;
+/** Words that people use for an icon, and a part of its name. */
+const OTHER_WORDS: Record<string, string> = {
+  account: "person",
+  address: "location",
+  appointment: "calendar",
+  bank: "card",
+  bell: "notifications",
+  bill: "receipt",
+  block: "ban",
+  coffee: "cafe",
+  comment: "chatbubble",
+  company: "business",
+  customer: "people",
+  dashboard: "grid",
+  delete: "trash",
+  delivery: "car",
+  dentist: "medkit",
+  discount: "pricetag",
+  doctor: "medkit",
+  edit: "create",
+  email: "mail",
+  external: "open",
+  favorite: "heart",
+  health: "medkit",
+  invoice: "receipt",
+  logout: "log-out",
+  message: "chatbubble",
+  money: "cash",
+  order: "receipt",
+  package: "cube",
+  parcel: "cube",
+  password: "key",
+  payment: "card",
+  phone: "call",
+  photo: "image",
+  product: "cube",
+  refund: "arrow-undo",
+  report: "bar-chart",
+  scissors: "cut",
+  security: "shield",
+  shipping: "airplane",
+  shop: "storefront",
+  store: "storefront",
+  success: "checkmark",
+  tag: "pricetag",
+  team: "people",
+  truck: "bus",
+  undo: "arrow-undo",
+  upload: "cloud-upload",
+  user: "person",
+  video: "videocam",
+};
+
+/** Icons whose name has `word`, or what the word stands for. Outlined ones first. */
+function findIcons(icons: string[], word: string): string[] {
+  const singular = word.replace(/s$/, "");
+  const parts = [word, OTHER_WORDS[word] ?? OTHER_WORDS[singular], singular];
+  const found = parts.flatMap((part) => (part ? icons.filter((icon) => icon.includes(part)) : []));
+  return [...new Set(found)].sort(
+    (a, b) => Number(b.endsWith("-outline")) - Number(a.endsWith("-outline")),
+  );
 }
 
 export type IconRequest = {
@@ -81,14 +79,15 @@ export type IconRequest = {
 
 export function handleSearchIcons(req: IconRequest) {
   try {
-    const icons = loadLocalIcons();
+    const icons = loadBundledIcons();
     const q = req.query?.trim().toLowerCase() ?? "";
     const limit = req.limit ?? 20;
-    const prefix = "ion:";
 
-    const matched = q ? icons.filter((icon) => icon.includes(q)) : icons;
+    const matched = q
+      ? [...new Set([q, ...q.split(/\s+/)].flatMap((word) => findIcons(icons, word)))]
+      : icons;
 
-    const results = matched.slice(0, limit).map((name) => `${prefix}${name}`);
+    const results = matched.slice(0, limit);
 
     return {
       content: [
@@ -100,7 +99,7 @@ export function handleSearchIcons(req: IconRequest) {
                 query: q,
                 total: matched.length,
                 icons: results,
-                note: "Velkin uses the 'ion:' prefix for Ionicon elements (e.g. 'ion:home'). Use in 'icon' properties.",
+                note: "These icons ship with @velkin/ui and work offline. Use the full name in 'icon' properties. Any other Iconify name (e.g. 'ion:home-outline') also works; the browser then loads it from the Iconify API.",
               },
               { truthLayer: "authoritative" },
             ),

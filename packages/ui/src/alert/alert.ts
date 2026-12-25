@@ -10,8 +10,14 @@ import { hasLightChildrenInSlot } from "../internals/utils/slot.js";
 import { alertStyles } from "./alert.style.js";
 import { AnimationController } from "../internals/controllers/animation-controller.js";
 import { LayoutAnimateController } from "../internals/controllers/layout-animate-controller.js";
-import { devTag, devWarnOnceForHost } from "../internals/utils/dev-warn.js";
+import {
+  devTag,
+  devWarnInvalidPropValue,
+  devWarnOnceForHost,
+} from "../internals/utils/dev-warn.js";
 import { vuAnimate } from "../internals/utils/lit-animate.js";
+import { flipRemove } from "../internals/utils/flip-layout.js";
+import { handOffFocusBeforeRemoval } from "./internals/focus-handoff.js";
 import type {
   VuAlertCloseDetail,
   VuAlertColor,
@@ -19,6 +25,8 @@ import type {
   VuAlertVariant,
 } from "./alert.types.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
+import { SlotPresenceController } from "../internals/controllers/slot-presence.js";
+import { ignoreNestedOpenEvents } from "../internals/utils/nested-open-events.js";
 
 export type {
   VuAlertCloseDetail,
@@ -27,14 +35,19 @@ export type {
   VuAlertVariant,
 } from "./alert.types.js";
 
-/** Default iconify name per intent; `null` means "no auto icon". */
+/**
+ * Default iconify name per intent; `null` means "no auto icon". `default` shows the neutral
+ * info glyph so a mixed stack keeps one text column (pass `icon=""` for an iconless alert).
+ */
 const DEFAULT_INTENT_ICON: Record<VuAlertColor, string | null> = {
-  default: null,
+  default: ICONS.intentInfo,
   primary: ICONS.intentInfo,
   success: ICONS.intentSuccess,
   warning: ICONS.intentWarning,
   danger: ICONS.intentDanger,
 };
+
+const ALERT_VARIANTS: readonly VuAlertVariant[] = ["soft", "outline"];
 
 const DEFAULT_CLOSE_ICON = html`<vu-icon icon=${ICONS.close}></vu-icon>`;
 
@@ -55,15 +68,15 @@ const DEFAULT_CLOSE_ICON = html`<vu-icon icon=${ICONS.close}></vu-icon>`;
  * @slot actions - Trailing buttons or links.
  *
  * @property {VuAlertColor} color - Intent driving surface color. Default: `"default"`.
- * @property {VuAlertVariant} variant - Surface paint recipe. Default: `"soft"`.
+ * @property {VuAlertVariant} variant - Surface paint recipe: `soft` | `outline`. Default: `"soft"`.
  * @property {VuAlertSize} size - Padding, gap, and font scale. Default: `"md"`.
  * @property {string} heading - Heading text above the body.
  * @property {string} message - Body text when the default slot is empty.
  * @property {string | null} icon - Iconify name; `null` derives from `color`, `""` disables.
- * @property {boolean} removable - Shows a dismiss button. Default: `false`.
+ * @property {boolean} closable - Shows a dismiss button. Default: `false`.
  * @property {string} closeLabel - Dismiss accessible name (`closelabel` attr).
  *
- * @method close - Programmatic dismiss; fires `vu-close` then animates out.
+ * @method close - Programmatic dismiss; fires `vu-close` then animates out. When focus is inside the alert at removal, it moves to the next (else previous) focusable element.
  *
  * @fires {CustomEvent<VuAlertCloseDetail>} vu-close - Cancelable before exit animation.
  *
@@ -74,7 +87,7 @@ const DEFAULT_CLOSE_ICON = html`<vu-icon icon=${ICONS.close}></vu-icon>`;
  * @csspart body - Body region wrapper.
  * @csspart message - Body paragraph when `message` is set.
  * @csspart actions - Trailing controls cluster.
- * @csspart close - Dismiss button when `removable`.
+ * @csspart close - Dismiss button when `closable`.
  *
  * @cssproperty --alert-bg - Surface background.
  * @cssproperty --alert-fg - Surface text color.
@@ -88,10 +101,12 @@ const DEFAULT_CLOSE_ICON = html`<vu-icon icon=${ICONS.close}></vu-icon>`;
  * @cssproperty --alert-close-size - Dismiss button hit target.
  * @cssproperty --alert-close-icon-size - Dismiss glyph scale inside the control.
  */
-@localized()
 @customElement("vu-alert")
+@localized()
 @withComponentPresets
 export class VuAlert extends LitElement {
+  /* Marks filled slots on the host so empty regions hide in every engine. */
+  private readonly slotPresence = new SlotPresenceController(this);
   static override styles = alertStyles;
 
   static dependencies: Record<string, CustomElementConstructor> = {
@@ -129,7 +144,7 @@ export class VuAlert extends LitElement {
 
   /** Shows a dismiss button. */
   @property({ type: Boolean, reflect: true })
-  removable = false;
+  closable = false;
 
   /** Dismiss accessible name. */
   @property({ type: String })
@@ -183,7 +198,7 @@ export class VuAlert extends LitElement {
 
   /** True when the trailing actions wrapper should be visible. */
   private get _showActions(): boolean {
-    return this._hasActionsSlot || this.removable;
+    return this._hasActionsSlot || this.closable;
   }
 
   /** True when the heading wrapper should be visible (slot or string). */
@@ -206,6 +221,15 @@ export class VuAlert extends LitElement {
     return this.color === "danger" || this.color === "warning" ? "alert" : "status";
   }
 
+  /** Normalize a removed or unknown `variant` to `soft` (dev warning on invalid input). */
+  override willUpdate(changed: PropertyValues<this>): void {
+    super.willUpdate(changed);
+    if (changed.has("variant") && !ALERT_VARIANTS.includes(this.variant)) {
+      devWarnInvalidPropValue(this, "variant", this.variant, ALERT_VARIANTS, "soft");
+      this.variant = "soft";
+    }
+  }
+
   override firstUpdated(changed: PropertyValues): void {
     super.firstUpdated(changed);
     if (!this._showBody && !this._showHeading) {
@@ -215,6 +239,17 @@ export class VuAlert extends LitElement {
         `${devTag(this)} has no heading or body content. Set \`heading\`, \`message\`, or slotted content.`,
       );
     }
+  }
+
+  constructor() {
+    super();
+    ignoreNestedOpenEvents(this);
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    /* A re-inserted alert (shown again after a close) must be dismissable again. */
+    this._isClosing = false;
   }
 
   override updated(changed: PropertyValues): void {
@@ -244,7 +279,7 @@ export class VuAlert extends LitElement {
 
     const surface = this.renderRoot.querySelector('[part="alert"]') as HTMLElement | null;
     if (!surface) {
-      this.remove();
+      this._detach();
       return;
     }
 
@@ -256,8 +291,22 @@ export class VuAlert extends LitElement {
       });
       if (!animation) resolve();
     });
-    this.remove();
+    this._detach();
   }
+
+  /**
+   * Removes the host, first handing keyboard focus to a neighbour so it does not fall to
+   * `<body>`. Siblings FLIP into the gap (transform only) instead of snapping up a frame later.
+   */
+  private _detach(): void {
+    handOffFocusBeforeRemoval(this);
+    flipRemove(this, { scope: this });
+  }
+
+  /** Slot-presence getters drive heading/body ARIA wiring and the auto icon; re-render when content changes. */
+  private _onSlotChange = (): void => {
+    this.requestUpdate();
+  };
 
   private _handleCloseClick = (): void => {
     void this.close("user");
@@ -283,7 +332,7 @@ export class VuAlert extends LitElement {
         aria-describedby=${describedBy}
       >
         <span part="icon" aria-hidden="true">
-          <slot name="icon">
+          <slot name="icon" @slotchange=${this._onSlotChange}>
             <vu-icon icon=${resolvedIcon ?? ""} ?hidden=${!resolvedIcon}></vu-icon>
           </slot>
         </span>
@@ -294,35 +343,38 @@ export class VuAlert extends LitElement {
             id=${this._headingId}
             class=${classMap({ "has-text": this.heading.trim().length > 0 })}
           >
-            <slot name="heading">${this.heading}</slot>
+            <slot name="heading" @slotchange=${this._onSlotChange}>${this.heading}</slot>
           </span>
           <div
             part="body"
             id=${this._messageId}
             class=${classMap({ "has-text": this._showMessage })}
           >
-            ${this._showMessage
-              ? html`<p part="message">${this.message}</p>`
-              : nothing}
-            <slot ?hidden=${this._showMessage}></slot>
+            ${this._showMessage ? html`<p part="message">${this.message}</p>` : nothing}
+            <slot ?hidden=${this._showMessage} @slotchange=${this._onSlotChange}></slot>
           </div>
         </div>
 
         <div part="actions">
-          <slot name="actions"></slot>
-          ${when(this.removable, () => html`
-            <button
-              part="close"
-              type="button"
-              aria-label=${this.closeLabel.trim() ||
-              msg("Dismiss", {
-                desc: "Accessible name for the alert dismiss control.",
-              })}
-              @click=${this._handleCloseClick}
-            >
-              ${DEFAULT_CLOSE_ICON}
-            </button>
-          `)}
+          <slot name="actions" @slotchange=${this._onSlotChange}></slot>
+          ${when(
+            this.closable,
+            () => html`
+              <button
+                part="close"
+                type="button"
+                aria-label=${
+                  this.closeLabel.trim() ||
+                  msg("Dismiss", {
+                    desc: "Accessible name for the alert dismiss control.",
+                  })
+                }
+                @click=${this._handleCloseClick}
+              >
+                ${DEFAULT_CLOSE_ICON}
+              </button>
+            `,
+          )}
         </div>
       </div>
     `;

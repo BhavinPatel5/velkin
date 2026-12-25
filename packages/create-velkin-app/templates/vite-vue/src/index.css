@@ -1,19 +1,18 @@
-html,
 body {
   margin: 0;
-  min-height: 100%;
-  font-family: system-ui, sans-serif;
+  font: var(--vu-text-body-md);
 }
 
-.vu-dashboard {
-  display: flex;
-  min-height: calc(100vh - 3.5rem);
-}
-
-.vu-dashboard__main {
-  flex: 1;
-  padding: var(--vu-space-4, 1rem);
+.sign-in {
   display: grid;
-  gap: var(--vu-space-4, 1rem);
-  max-inline-size: 40rem;
+  gap: var(--vu-space-6);
+  box-sizing: border-box;
+  max-inline-size: 26rem;
+  margin-inline: auto;
+  padding: var(--vu-space-12) var(--vu-space-4);
+}
+
+.sign-in h1 {
+  margin: 0;
+  font: var(--vu-text-title-xl);
 }

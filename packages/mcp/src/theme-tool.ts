@@ -12,20 +12,20 @@ Wrap your app with \`VuThemeProvider\` (\`@velkin/react/theme-provider\` or \`<v
 
 ## Key props
 - \`preference\` — \`light\` | \`dark\` | \`system\`
-- \`persist\` — save preference to localStorage (key: \`theme\`)
+- \`persist\` — save preference to localStorage (key: \`vu-theme-preference\`)
 - \`scope\` — \`root\` | \`host\` | \`both\` (where CSS variables apply)
 - \`locale\` — BCP 47 locale for built-in localized strings
 
 ## Next.js / SSR
 Add a blocking script in \`<head>\` to set \`data-theme\` on \`<html>\` before hydration, and use \`suppressHydrationWarning\` on \`<html>\`.
 
-## Custom tokens
-Pass \`theme\` (\`VuThemeConfig\`): \`primary\`, \`success\`, \`warning\`, \`danger\`, \`neutral\`, \`tint\`, \`radius\`, \`spacing\`, \`fontSans\`, \`fontMono\`.
-Surfaces, borders, and every foreground derive automatically; per-mode seeds go in \`light\` / \`dark\`, and raw \`--vu-*\` overrides in \`vars\`.
+## Custom theme
+Pass \`theme\` (\`VuThemeConfig\`) with only these inputs: \`primary\` (any CSS colour), \`neutral\` (colour whose hue tints the greys), \`tint\` (\`none\` | \`subtle\`), \`radius\` (\`sharp\` | \`default\` | \`round\`), \`density\` (\`compact\` | \`default\` | \`comfortable\`), \`fontSans\`, \`fontMono\`.
+Everything else (surfaces, borders, focus, label and text colours, dark mode, elevation) derives from them and stays WCAG AA. There is no raw token override: keep \`primary\` ≥ 40° in hue from the success, warning and danger colours.
 
 Use \`VuThemeSwitcher\` for a built-in preference control.
 
-When authoring a custom palette (OKLCH accents, WCAG AA, hue separation from danger/warning/success), read \`get_docs\` path \`theme-guidelines.md\`. Do not pick solid fills by eye.
+Before choosing \`primary\`, read \`get_docs\` path \`theme-guidelines.md\`.
 `;
 
 export function handleGetTheme(req: ThemeRequest) {
@@ -36,7 +36,10 @@ export function handleGetTheme(req: ThemeRequest) {
           {
             type: "text" as const,
             text: JSON.stringify(
-              withVelkinMcpMeta({ guide: THEME_GUIDE }, { truthLayer: "authoritative", source: "theme-tool" }),
+              withVelkinMcpMeta(
+                { guide: THEME_GUIDE },
+                { truthLayer: "authoritative", source: "theme-tool" },
+              ),
               null,
               2,
             ),
@@ -84,9 +87,9 @@ export function handleGetTheme(req: ThemeRequest) {
                 {
                   example: {
                     theme: {
-                      primary: "oklch(62% 0.19 255)",
-                      radius: "0.75rem",
-                      dark: { primary: "oklch(70% 0.16 255)" },
+                      primary: "oklch(0.56 0.19 255)",
+                      radius: "round",
+                      density: "default",
                     },
                   },
                   react: `import { VuThemeProvider } from "@velkin/react/theme-provider";\n\n<VuThemeProvider theme={theme} persist>`,
@@ -103,12 +106,15 @@ export function handleGetTheme(req: ThemeRequest) {
 
     return mcpToolErr(McpErrorCode.THEME_GUIDE_FAILED, `Unknown operation: ${req.operation}`);
   } catch (err) {
-    return mcpToolErr(McpErrorCode.THEME_GUIDE_FAILED, err instanceof Error ? err.message : String(err));
+    return mcpToolErr(
+      McpErrorCode.THEME_GUIDE_FAILED,
+      err instanceof Error ? err.message : String(err),
+    );
   }
 }
 
 export type ThemeTokensRequest = {
-  category?: "colors" | "spacing" | "radius" | "all" | null;
+  category?: "colors" | "spacing" | "radius" | "typography" | "all" | null;
 };
 
 export function handleGetThemeTokens(req: ThemeTokensRequest) {
@@ -119,10 +125,10 @@ export function handleGetThemeTokens(req: ThemeTokensRequest) {
     if (category === "colors" || category === "all") {
       response.colors = {
         primitives: {
-          "--vu-primitives-white": "oklch(100% 0 0)",
-          "--vu-primitives-black": "oklch(0% 0 0)",
-          "--vu-primitives-snow": "oklch(0.9911 0 0)",
-          "--vu-primitives-eclipse": "oklch(0.27 0.065 285)"
+          "--vu-white": "oklch(100% 0 0)",
+          "--vu-black": "oklch(0% 0 0)",
+          "--vu-snow": "oklch(0.9911 0 0)",
+          "--vu-eclipse": "oklch(0.2103 0.0059 285.89)",
         },
         semantic: {
           "--vu-color-background": "Background color of the application screen",
@@ -138,31 +144,33 @@ export function handleGetThemeTokens(req: ThemeTokensRequest) {
           "--vu-color-muted": "Muted text/border helper color",
           "--vu-color-border": "Standard border boundary color",
           "--vu-color-separator": "Divider/separator boundary color",
-          "--vu-color-focus": "Outline/ring focus color for accessibility"
+          "--vu-color-focus": "Outline/ring focus color for accessibility",
         },
         derived: {
           hover: {
-            "--vu-color-surface-hover": "color-mix(in oklab, var(--vu-color-surface) 92%, var(--vu-color-surface-foreground) 8%)",
-            "--vu-color-accent-hover": "color-mix(in oklab, var(--vu-color-accent) 90%, var(--vu-color-accent-foreground) 10%)",
-            "--vu-color-success-hover": "color-mix(in oklab, var(--vu-color-success) 90%, var(--vu-color-success-foreground) 10%)",
-            "--vu-color-danger-hover": "color-mix(in oklab, var(--vu-color-danger) 90%, var(--vu-color-danger-foreground) 10%)",
-            "--vu-color-default-hover": "color-mix(in oklab, var(--vu-color-default) 96%, var(--vu-color-default-foreground) 4%)"
+            "--vu-color-surface-hover":
+              "color-mix(in oklab, var(--vu-color-surface) 92%, var(--vu-color-surface-foreground) 8%)",
+            "--vu-color-accent-hover":
+              "color-mix(in oklab, var(--vu-color-accent) 90%, var(--vu-color-accent-foreground) 10%)",
+            "--vu-color-success-hover":
+              "color-mix(in oklab, var(--vu-color-success) 90%, var(--vu-color-success-foreground) 10%)",
           },
           soft: {
             "--vu-color-accent-soft": "Accent color with 15% opacity",
-            "--vu-color-accent-soft-foreground": "Optimized high-contrast text color on soft accent background",
+            "--vu-color-accent-soft-foreground":
+              "Optimized high-contrast text color on soft accent background",
             "--vu-color-danger-soft": "Danger color with 15% opacity",
             "--vu-color-success-soft": "Success color with 15% opacity",
-            "--vu-color-warning-soft": "Warning color with 15% opacity"
-          }
-        }
+            "--vu-color-warning-soft": "Warning color with 15% opacity",
+          },
+        },
       };
     }
 
     if (category === "spacing" || category === "all") {
       response.spacing = {
         base: {
-          "--vu-spacing": "0.25rem (Base layout grid unit, equals 4px)"
+          "--vu-spacing": "0.25rem (Base layout grid unit, equals 4px)",
         },
         multiples: {
           "--vu-space-1": "calc(var(--vu-spacing) * 1) [4px]",
@@ -174,17 +182,14 @@ export function handleGetThemeTokens(req: ThemeTokensRequest) {
           "--vu-space-8": "calc(var(--vu-spacing) * 8) [32px]",
           "--vu-space-10": "calc(var(--vu-spacing) * 10) [40px]",
           "--vu-space-12": "calc(var(--vu-spacing) * 12) [48px]",
-          "--vu-space-16": "calc(var(--vu-spacing) * 16) [64px]",
-          "--vu-space-20": "calc(var(--vu-spacing) * 20) [80px]",
-          "--vu-space-24": "calc(var(--vu-spacing) * 24) [96px]"
-        }
+        },
       };
     }
 
     if (category === "radius" || category === "all") {
       response.radius = {
         base: {
-          "--vu-radius": "0.625rem (Base radius corner unit, equals 10px)"
+          "--vu-radius": "0.625rem (Base radius corner unit, equals 10px)",
         },
         variants: {
           "--vu-radius-xs": "calc(var(--vu-radius) * 0.25) [2.5px]",
@@ -193,18 +198,40 @@ export function handleGetThemeTokens(req: ThemeTokensRequest) {
           "--vu-radius-lg": "calc(var(--vu-radius) * 1.25) [12.5px]",
           "--vu-radius-xl": "calc(var(--vu-radius) * 1.5) [15px]",
           "--vu-radius-2xl": "calc(var(--vu-radius) * 2) [20px]",
-          "--vu-radius-3xl": "calc(var(--vu-radius) * 3) [30px]",
-          "--vu-radius-4xl": "calc(var(--vu-radius) * 4) [40px]",
           "--vu-radius-full": "9999px",
-          "--vu-radius-surface": "var(--vu-radius-2xl)",
-          "--vu-radius-overlay": "var(--vu-radius-2xl)"
+          "--vu-radius-surface": "var(--vu-radius-xl)",
+          "--vu-radius-overlay": "var(--vu-radius-xl)",
+          "--vu-radius-menu": "var(--vu-radius-md)",
         },
         controls: {
-          "--vu-control-radius-xs": "var(--vu-radius-sm) [5px]",
           "--vu-control-radius-sm": "var(--vu-radius-md) [10px]",
-          "--vu-control-radius-md": "var(--vu-radius-xl) [15px]",
-          "--vu-control-radius-lg": "calc(var(--vu-radius) * 1.75) [17.5px]"
-        }
+          "--vu-control-radius-md": "calc(var(--vu-radius) * 1.2) [12px]",
+          "--vu-control-radius-lg": "calc(var(--vu-radius) * 1.5) [15px]",
+          "--vu-control-radius-full": "var(--vu-radius-full) (capsule)",
+        },
+      };
+    }
+
+    if (category === "typography" || category === "all") {
+      response.typography = {
+        /* Each one sets weight, size, line height and family: `font: var(--vu-text-body-sm)`. */
+        usage: "font: var(--vu-text-<role>); secondary text also gets color: var(--vu-color-muted)",
+        roles: {
+          "--vu-text-display": "One large figure or page title",
+          "--vu-text-title-xl": "Page heading",
+          "--vu-text-title-lg": "Section heading",
+          "--vu-text-title-md": "Card or dialog heading",
+          "--vu-text-title-sm": "Small heading",
+          "--vu-text-body-md": "Text to read",
+          "--vu-text-body-sm": "Interface text",
+          "--vu-text-label-md": "Field label",
+          "--vu-text-label-sm": "Small label",
+          "--vu-text-caption": "Footnote or timestamp",
+        },
+        families: {
+          "--vu-font-sans": "Interface font",
+          "--vu-font-mono": "Code",
+        },
       };
     }
 
@@ -213,20 +240,23 @@ export function handleGetThemeTokens(req: ThemeTokensRequest) {
         {
           type: "text" as const,
           text: JSON.stringify(
-            withVelkinMcpMeta({
-              category,
-              tokens: response
-            }, { truthLayer: "authoritative", source: "theme-tool design-tokens" }),
+            withVelkinMcpMeta(
+              {
+                category,
+                tokens: response,
+              },
+              { truthLayer: "authoritative", source: "theme-tool design-tokens" },
+            ),
             null,
-            2
-          )
-        }
-      ]
+            2,
+          ),
+        },
+      ],
     };
   } catch (err) {
     return mcpToolErr(
       McpErrorCode.THEME_GUIDE_FAILED,
-      err instanceof Error ? err.message : String(err)
+      err instanceof Error ? err.message : String(err),
     );
   }
 }

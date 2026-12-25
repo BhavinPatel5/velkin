@@ -1,5 +1,6 @@
 import { css } from "lit";
 import { stepsSharedStyles } from "../steps/steps.style.js";
+import { directionHost } from "../internals/styles/direction.css.js";
 import {
   stepsVerticalPanelBorderStyles,
   stepsVerticalPanelStyles,
@@ -7,6 +8,8 @@ import {
 } from "../steps/steps.vertical.style.js";
 
 export const stepItemStyles = css`
+  ${directionHost}
+
   :host {
     display: block;
     color: inherit;
@@ -15,25 +18,115 @@ export const stepItemStyles = css`
 
   ${stepsSharedStyles}
 
-  :host-context(vu-steps[layout="horizontal"]) {
-    display: inline-flex;
-    align-items: center;
-    vertical-align: top;
-    gap: var(--steps-gap, var(--vu-space-3));
-    min-inline-size: max-content;
-    flex-shrink: 0;
+  /*
+   * Layout keys off the reflected orientation / labelplacement relays from
+   * vu-steps (:host-context() is unsupported in Firefox and Safari).
+   */
+  /*
+   * Horizontal: the host generates no box. Header, connector and panel become
+   * items of the parent vu-steps grid (row 1: headers + connectors, row 2: panels
+   * spanning every column), so panel content never leaves this element's light DOM.
+   */
+  :host([orientation="horizontal"]) {
+    display: contents;
   }
 
-  :host-context(vu-steps[layout="horizontal"][labelplacement="below"]) {
-    align-items: flex-start;
+  :host([orientation="horizontal"]) .v-header,
+  :host([orientation="horizontal"]) .connector {
+    grid-row: 1;
   }
 
-  :host-context(vu-steps[layout="horizontal"][compact]) .connector {
-    flex-basis: var(--vu-space-4);
-    min-inline-size: var(--vu-space-4);
+  /* Width comes from the parent grid column (narrowed via --steps-connector-min). */
+  :host([orientation="horizontal"]) .connector {
+    min-inline-size: 0;
   }
 
-  :host-context(vu-steps[layout="vertical"]) {
+  :host([orientation="horizontal"]) .h-panel {
+    display: none;
+    grid-row: 2;
+    grid-column: 1 / -1;
+    align-self: start;
+    box-sizing: border-box;
+    min-inline-size: 0;
+    padding: var(--vu-space-3) 0;
+  }
+
+  :host([orientation="horizontal"]) .h-panel.is-active,
+  :host([orientation="horizontal"]) .h-panel.is-leaving {
+    display: block;
+  }
+
+  /* Active and leaving panels share the same grid cell, so they overlap while sliding. */
+  :host([orientation="horizontal"]) .h-panel.is-active {
+    z-index: 1;
+    animation: steps-slide-in-right var(--steps-anim-ms, var(--vu-duration-normal))
+      var(--steps-anim-ease, var(--vu-ease-out-cubic)) both;
+  }
+
+  :host([orientation="horizontal"]) .h-panel.is-leaving {
+    z-index: 0;
+    pointer-events: none;
+    animation: steps-slide-out-left var(--steps-anim-ms, var(--vu-duration-normal))
+      var(--steps-anim-ease, var(--vu-ease-out-cubic)) both;
+  }
+
+  :host([orientation="horizontal"]) .h-panel.is-active.dir-back {
+    animation-name: steps-slide-in-left;
+  }
+
+  :host([orientation="horizontal"]) .h-panel.is-leaving.dir-back {
+    animation-name: steps-slide-out-right;
+  }
+
+  @keyframes steps-slide-in-right {
+    from {
+      transform: translateX(calc(var(--vu-dir, 1) * var(--vu-space-3)));
+      opacity: 0;
+    }
+    to {
+      transform: translateX(0);
+      opacity: 1;
+    }
+  }
+
+  @keyframes steps-slide-out-left {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(calc(-1 * var(--vu-dir, 1) * var(--vu-space-3)));
+      opacity: 0;
+    }
+  }
+
+  @keyframes steps-slide-in-left {
+    from {
+      transform: translateX(calc(-1 * var(--vu-dir, 1) * var(--vu-space-3)));
+      opacity: 0;
+    }
+    to {
+      transform: translateX(0);
+      opacity: 1;
+    }
+  }
+
+  @keyframes steps-slide-out-right {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(calc(var(--vu-dir, 1) * var(--vu-space-3)));
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :host([orientation="horizontal"]) .h-panel {
+      animation: none !important;
+    }
+  }
+
+  :host([orientation="vertical"]) {
     display: block;
     width: 100%;
     position: relative;
@@ -42,18 +135,18 @@ export const stepItemStyles = css`
     ${stepsVerticalPanelStyles}
   }
 
-  :host-context(vu-steps[layout="vertical"]) .v-header {
+  :host([orientation="vertical"]) .v-header {
     position: relative;
   }
 
-  :host-context(vu-steps[layout="vertical"]) .step-btn {
+  :host([orientation="vertical"]) .step-btn {
     align-items: flex-start;
   }
 
-  :host-context(vu-steps[layout="vertical"])[last] {
+  :host([orientation="vertical"][last]) {
     margin-bottom: 0;
   }
 
-  ${stepsVerticalPanelBorderStyles(':host-context(vu-steps[layout="vertical"])')}
-  ${stepsVerticalRailStyles(':host-context(vu-steps[layout="vertical"])')}
+  ${stepsVerticalPanelBorderStyles(':host([orientation="vertical"])')}
+  ${stepsVerticalRailStyles(':host([orientation="vertical"])')}
 `;

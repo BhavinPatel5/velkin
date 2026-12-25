@@ -13,24 +13,36 @@ export type RadioChangeHost = {
   dispatchEvent(event: Event): boolean;
 };
 
-/** Unchecks other radios with the same name in the group or document scope. */
-export function uncheckRadioPeers(host: HTMLElement & { name: string; checked: boolean }): void {
+type RadioPeerHost = HTMLElement & { name: string; checked: boolean; form?: unknown };
+
+/**
+ * Other radios in this radio's group, in DOM order (excluding `host`): members of the
+ * enclosing `vu-radio-group`, else same-`name` radios in the same root with the same
+ * form owner (native radio-group semantics — two forms never share a group).
+ */
+export function radioPeers<T extends RadioPeerHost>(host: T): T[] {
   const group = host.closest("vu-radio-group");
   if (group) {
-    for (const el of group.querySelectorAll("vu-radio")) {
-      if (el === host) continue;
-      (el as { checked: boolean }).checked = false;
-    }
-    return;
+    return Array.from(group.querySelectorAll("vu-radio")).filter(
+      (el) => (el as Element) !== host && el.closest("vu-radio-group") === group,
+    ) as unknown as T[];
   }
 
+  if (!host.name) return [];
   const root = host.getRootNode();
-  const scope = root instanceof Document || root instanceof ShadowRoot ? root : document;
-  for (const el of scope.querySelectorAll("vu-radio")) {
-    if (el === host) continue;
-    const r = el as { name: string; checked: boolean };
-    if (host.name && r.name === host.name) r.checked = false;
-  }
+  const scope = root instanceof Document || root instanceof ShadowRoot ? root : null;
+  if (!scope) return [];
+  const form = host.form ?? null;
+  return Array.from(scope.querySelectorAll("vu-radio")).filter((el) => {
+    if ((el as Element) === host) return false;
+    const r = el as unknown as RadioPeerHost;
+    return r.name === host.name && (r.form ?? null) === form;
+  }) as unknown as T[];
+}
+
+/** Unchecks other radios with the same name in the group or document scope. */
+export function uncheckRadioPeers(host: RadioPeerHost): void {
+  for (const el of radioPeers(host)) el.checked = false;
 }
 
 /** Syncs `.rdx` classList with checked prop. */

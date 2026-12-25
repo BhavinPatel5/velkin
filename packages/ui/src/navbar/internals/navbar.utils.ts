@@ -6,10 +6,12 @@ import {
   type VuNavbarRouteMatch,
 } from "../navbar.types.js";
 import type { VuNavPanelItem } from "../../nav-panel/nav-panel.types.js";
+import { labelSlug } from "../../internals/utils/label-slug.js";
+import { safeUrl } from "../../internals/utils/safe-url.js";
 
 /** Stable id for a nav item (explicit `id` or slugged label). */
 export function navbarItemId(item: VuNavbarItem): string {
-  return item.id ?? navbarSlug(item.label ?? "");
+  return item.id ?? labelSlug(item.label ?? "");
 }
 
 /** Visible bar items plus optional overflow bucket item. */
@@ -37,15 +39,6 @@ export function navbarItemAtPath(roots: VuNavbarItem[], path: string[]): VuNavba
     list = found.submenu ?? [];
   }
   return found;
-}
-
-/** Lowercase slug from a label for stable path segments when `id` is omitted. */
-export function navbarSlug(label: string): string {
-  return String(label || "")
-    .toLowerCase()
-    .replace(/\s+/g, "-")
-    .replace(/[^a-z0-9\-_]/g, "")
-    .replace(/-+/g, "-");
 }
 
 /** Build a path segment chain for nested items. */
@@ -116,7 +109,8 @@ export function navbarItemsToNavPanel(
     if (item.disabled && item.submenu?.length) continue;
     const path = navbarPath(parentPath, item);
     const icon = navbarIconName(item.iconL);
-    const href = item.href ?? item.route;
+    const rawHref = item.href ?? item.route;
+    const href = rawHref ? safeUrl(rawHref, { source: "vu-navbar" }) : undefined;
     const target = item.external ? "_blank" : item.target;
     const badge = item.badge ?? item.shortcut;
     const label = item.label ?? path;
@@ -154,12 +148,8 @@ export function navbarItemsToNavPanel(
   return rows;
 }
 
-/** Find the nav-panel value that best matches `activeRoute`. */
-export function navbarNavPanelValue(
-  activeRoute: string | null,
-  rows: VuNavPanelItem[],
-  items: VuNavbarItem[],
-): string {
+/** Find the nav-panel value that matches `activeRoute`, or `""` when no item does. */
+export function navbarNavPanelValue(activeRoute: string | null, items: VuNavbarItem[]): string {
   const walk = (list: VuNavbarItem[], parent: string | null): string => {
     for (const item of list) {
       if (item.divider || item.disabled) continue;
@@ -172,8 +162,7 @@ export function navbarNavPanelValue(
     }
     return "";
   };
-  const firstLeaf = rows.find((row) => row.value && row.kind !== "header" && row.kind !== "divider");
-  return walk(items, null) || firstLeaf?.value || "";
+  return walk(items, null);
 }
 
 /** Shallow array identity check for overflow measurement updates. */

@@ -6,14 +6,14 @@
 import { autoForegroundFor } from "./contrast-foreground.js";
 
 export type ColorToken =
-  | 'primary'
-  | 'secondary'
-  | 'success'
-  | 'danger'
-  | 'warning'
-  | 'light'
-  | 'dark'
-  | 'default'
+  | "primary"
+  | "secondary"
+  | "success"
+  | "danger"
+  | "warning"
+  | "light"
+  | "dark"
+  | "default"
   | string; // Custom CSS color
 
 export interface ColorResolverConfig {
@@ -27,20 +27,20 @@ export interface ColorResolverConfig {
  * Default color token mapping to CSS variables
  */
 export const DEFAULT_COLOR_TOKENS: Record<string, string> = {
-  primary: 'var(--vu-color-accent)',
-  active: 'var(--vu-color-accent)',
-  secondary: 'var(--vu-color-accent)',
-  success: 'var(--vu-color-success)',
-  danger: 'var(--vu-color-danger)',
-  warning: 'var(--vu-color-warning)',
-  info: 'var(--vu-color-accent)',
-  light: 'var(--vu-snow)',
-  dark: 'var(--vu-eclipse)',
+  primary: "var(--vu-color-accent)",
+  active: "var(--vu-color-accent)",
+  secondary: "var(--vu-color-accent)",
+  success: "var(--vu-color-success)",
+  danger: "var(--vu-color-danger)",
+  warning: "var(--vu-color-warning)",
+  info: "var(--vu-color-accent)",
+  light: "var(--vu-snow)",
+  dark: "var(--vu-eclipse)",
   /** Muted line/text; maps to `--vu-color-muted`. */
-  muted: 'var(--vu-color-muted)',
+  muted: "var(--vu-color-muted)",
   /** Light separator tone; maps to `--vu-color-separator`. */
-  'border-light': 'var(--vu-color-separator)',
-  default: 'var(--vu-color-default)',
+  "border-light": "var(--vu-color-separator)",
+  default: "var(--vu-color-default)",
 } as const;
 
 /**
@@ -49,10 +49,7 @@ export const DEFAULT_COLOR_TOKENS: Record<string, string> = {
  * @param customMap - Optional custom token mapping (overrides defaults)
  * @returns CSS color value
  */
-export function resolveColor(
-  input: string,
-  customMap: Record<string, string> = {}
-): string {
+export function resolveColor(input: string, customMap: Record<string, string> = {}): string {
   const map = { ...DEFAULT_COLOR_TOKENS, ...customMap };
   return map[input] || input || map.primary;
 }
@@ -124,7 +121,6 @@ export function lightShade(color: string, amount: number = 20): string {
   return `color-mix(in srgb, ${color} ${100 - amount}%, var(--vu-snow))`;
 }
 
-
 /**
  * Creates a faded/transparent version of a color
  * @param color - Base CSS color
@@ -143,7 +139,7 @@ export function fadeMix(color: string, amount: number = 15): string {
 export function resolveGradientStop(stop: string): string {
   const match = stop.match(/^(\S+)(\s.*)?$/);
   const head = match?.[1] ?? stop;
-  const tail = match?.[2] ?? '';
+  const tail = match?.[2] ?? "";
 
   const resolved = DEFAULT_COLOR_TOKENS[head] || head;
   return `${resolved}${tail}`;
@@ -153,7 +149,7 @@ export function resolveGradientStop(stop: string): string {
  * Parses a gradient specification string
  */
 export interface GradientSpec {
-  kind: 'linear' | 'radial' | 'conic';
+  kind: "linear" | "radial" | "conic";
   args: string;
   stops: string[];
 }
@@ -165,9 +161,9 @@ export interface GradientSpec {
  * Example: "radial@circle: primary, transparent"
  */
 export function parseGradientSpec(input: string): GradientSpec {
-  const raw = (input || '').trim();
-  const idx = raw.indexOf(':');
-  let prefix = '';
+  const raw = (input || "").trim();
+  const idx = raw.indexOf(":");
+  let prefix = "";
   let stopsStr = raw;
 
   if (idx !== -1) {
@@ -175,27 +171,24 @@ export function parseGradientSpec(input: string): GradientSpec {
     stopsStr = raw.slice(idx + 1).trim();
   }
 
-  let kind: 'linear' | 'radial' | 'conic' = 'linear';
-  let args = '90deg';
+  let kind: "linear" | "radial" | "conic" = "linear";
+  let args = "90deg";
 
   if (prefix) {
-    const [k, a] = prefix.split('@').map(s => s.trim());
-    const kLower = (k || '').toLowerCase();
-    if (kLower === 'linear' || kLower === 'radial' || kLower === 'conic') {
+    const [k, a] = prefix.split("@").map((s) => s.trim());
+    const kLower = (k || "").toLowerCase();
+    if (kLower === "linear" || kLower === "radial" || kLower === "conic") {
       kind = kLower;
-      args = a || (kind === 'linear'
-        ? '90deg'
-        : kind === 'radial'
-          ? 'circle'
-          : 'from 0deg at 50% 50%');
+      args =
+        a || (kind === "linear" ? "90deg" : kind === "radial" ? "circle" : "from 0deg at 50% 50%");
     } else {
       stopsStr = raw;
     }
   }
 
   const stops = stopsStr
-    .split(',')
-    .map(s => s.trim())
+    .split(",")
+    .map((s) => s.trim())
     .filter(Boolean);
 
   return { kind, args, stops };
@@ -209,26 +202,24 @@ export function parseGradientSpec(input: string): GradientSpec {
  */
 export function createGradient(
   specStr: string,
-  fallbackColor: string = 'var(--vu-color-accent)'
+  fallbackColor: string = "var(--vu-color-accent)",
 ): string {
   const spec = parseGradientSpec(specStr);
-  const stops = (
-    spec.stops.length
-      ? spec.stops
-      : [fallbackColor, fallbackColor]
-  ).map(st => resolveGradientStop(st));
+  const stops = (spec.stops.length ? spec.stops : [fallbackColor, fallbackColor]).map((st) =>
+    resolveGradientStop(st),
+  );
 
   const { kind, args } = spec;
 
   switch (kind) {
-    case 'linear':
-      return `linear-gradient(${args}, ${stops.join(', ')})`;
-    case 'radial':
-      return `radial-gradient(${args}, ${stops.join(', ')})`;
-    case 'conic':
-      return `conic-gradient(${args}, ${stops.join(', ')})`;
+    case "linear":
+      return `linear-gradient(${args}, ${stops.join(", ")})`;
+    case "radial":
+      return `radial-gradient(${args}, ${stops.join(", ")})`;
+    case "conic":
+      return `conic-gradient(${args}, ${stops.join(", ")})`;
     default:
-      return `linear-gradient(90deg, ${stops.join(', ')})`;
+      return `linear-gradient(90deg, ${stops.join(", ")})`;
   }
 }
 
@@ -249,9 +240,9 @@ export class ColorResolver {
    * Resolves a color with prefix-aware variable names
    */
   resolve(input: string): string {
-    if (input.startsWith('#')) return input;
-    if (input.startsWith('rgb') || input.startsWith('hsl')) return input;
-    if (input.startsWith('var(')) return input;
+    if (input.startsWith("#")) return input;
+    if (input.startsWith("rgb") || input.startsWith("hsl")) return input;
+    if (input.startsWith("var(")) return input;
 
     const customVar = `var(--${this.config.prefix}-${input})`;
     const defaultResolved = DEFAULT_COLOR_TOKENS[input];
@@ -283,4 +274,3 @@ export class ColorResolver {
  * Singleton instance for convenience
  */
 export const colorResolver = new ColorResolver();
-

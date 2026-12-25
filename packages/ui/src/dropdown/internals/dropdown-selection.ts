@@ -18,6 +18,15 @@ export function syncDropdownSelectedFromValue(value: string, items: VuDropdownIt
   }
 }
 
+/** Clears every value-driven highlight (`selected` rows and radio `checked`); checkboxes are independent. */
+export function clearDropdownSelection(items: VuDropdownItem[]): void {
+  for (const el of items) {
+    if (el.kind === "checkbox") continue;
+    if (el.kind === "radio") el.checked = false;
+    else el.selected = false;
+  }
+}
+
 export function clearDropdownDefaultSelections(items: VuDropdownItem[]): void {
   for (const el of items) {
     if (el.kind === "checkbox" || el.kind === "radio") continue;

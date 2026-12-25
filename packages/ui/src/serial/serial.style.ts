@@ -3,12 +3,14 @@ import { fieldChromeVariantStyles } from "../internals/form/field-chrome.style.j
 import { fieldValidationStyles } from "../internals/form/field-validation.style.js";
 import { fieldToneSoftHost } from "../internals/styles/field-tone-soft.css.js";
 import { controlSizeMetricsTokens } from "../internals/styles/control-size-metrics.css.js";
+import { fieldShell, fieldShellTokens } from "../internals/styles/field-shell.css.js";
 
 export const serialStyles = css`
   ${fieldValidationStyles}
   ${fieldChromeVariantStyles}
   ${fieldToneSoftHost}
   ${controlSizeMetricsTokens}
+  ${fieldShellTokens}
 
   :host {
     display: inline-block;
@@ -25,20 +27,20 @@ export const serialStyles = css`
     --serial-soft-hover: var(--fc-soft-hover);
     --serial-cell-size: var(--vu-csm-field-min-block-size);
     --serial-cell-font: var(--vu-csm-field-font-size);
-    --serial-gap: var(--vu-space-1);
+    /* Monotonic gap scale: cells sm 4 / md 6 / lg 8, groups sm 8 / md 12 / lg 16. */
+    --serial-gap: var(--vu-space-1-5);
     --serial-group-gap: var(--vu-space-3);
     --serial-field-gap: var(--vu-csm-field-gap);
 
     --serial-bg: var(--fc-bg);
     --serial-fg: var(--fc-fg);
-    --serial-border: var(--fc-border);
-    --serial-shadow: var(--fc-shadow);
     --serial-radius: var(--fc-radius);
-  }
 
-  :host([disabled]) {
-    pointer-events: none;
-    opacity: var(--vu-opacity-disabled-control);
+    /* Each cell is a Role E shell (fieldShell): one height, hover edge, ring, read-only. */
+    --field-shell-bg: var(--serial-bg);
+    --field-shell-fg: var(--serial-fg);
+    --field-shell-radius: var(--serial-radius);
+    --field-shell-block-size: var(--serial-cell-size);
   }
 
   :host([readonly]) .serial-label {
@@ -50,41 +52,14 @@ export const serialStyles = css`
     inline-size: 100%;
   }
 
-  :host([compact]) {
-    --serial-field-gap: var(--vu-space-1);
-  }
-
   :host([size="sm"]) {
-    --serial-gap: var(--vu-space-1-5);
-    --serial-group-gap: var(--vu-space-1-5);
+    --serial-gap: var(--vu-space-1);
+    --serial-group-gap: var(--vu-space-2);
   }
 
   :host([size="lg"]) {
-    --serial-gap: var(--vu-space-2-5);
-    --serial-group-gap: var(--vu-space-2-5);
-  }
-
-  :host([radius="none"]) {
-    --serial-radius: 0;
-    --fc-radius: 0;
-  }
-
-  :host([radius="sm"]) {
-    --serial-radius: var(--vu-control-radius-sm);
-  }
-  :host([radius="md"]) {
-    --serial-radius: var(--vu-control-radius-md);
-  }
-  :host([radius="lg"]) {
-    --serial-radius: var(--vu-control-radius-lg);
-  }
-  :host([radius="full"]) {
-    --serial-radius: var(--vu-radius-full);
-  }
-
-  :host([variant="underline"]) {
-    --serial-radius: 0;
-    --fc-radius: 0;
+    --serial-gap: var(--vu-space-2);
+    --serial-group-gap: var(--vu-space-4);
   }
 
   .serial-field {
@@ -97,7 +72,7 @@ export const serialStyles = css`
   .serial-label {
     display: block;
     color: var(--vu-color-foreground);
-    font-weight: var(--vu-font-weight-medium);
+    font-weight: var(--vu-font-weight-normal);
     font-size: inherit;
     line-height: var(--vu-line-height-snug);
     text-align: start;
@@ -109,6 +84,9 @@ export const serialStyles = css`
   }
 
   :host:not(:has([slot="label"])) .serial-label:not(:has([part="text"])) {
+    display: none;
+  }
+  :host([data-vu-slots]:not([data-vu-slots~="label"])) .serial-label:not(:has([part="text"])) {
     display: none;
   }
 
@@ -132,8 +110,11 @@ export const serialStyles = css`
     inline-size: 100%;
   }
 
+  /* A key keeps its written order under dir="rtl": groups AND the cells inside each group run
+     left-to-right (row-reverse here only flipped the groups, so each group read backwards). The
+     row itself still sits at the inline start of the field. */
   :dir(rtl) .serial-cells {
-    flex-direction: row-reverse;
+    direction: ltr;
   }
 
   .serial-cells.shake {
@@ -142,11 +123,21 @@ export const serialStyles = css`
   }
 
   @keyframes serial-shake {
-    0% { transform: translateX(0); }
-    25% { transform: translateX(calc(-1 * var(--vu-space-0-75))); }
-    50% { transform: translateX(var(--vu-space-0-75)); }
-    75% { transform: translateX(calc(-1 * var(--vu-space-0-75))); }
-    100% { transform: translateX(0); }
+    0% {
+      transform: translateX(0);
+    }
+    25% {
+      transform: translateX(calc(-1 * var(--vu-space-0-75)));
+    }
+    50% {
+      transform: translateX(var(--vu-space-0-75));
+    }
+    75% {
+      transform: translateX(calc(-1 * var(--vu-space-0-75)));
+    }
+    100% {
+      transform: translateX(0);
+    }
   }
 
   .serial-group {
@@ -166,10 +157,10 @@ export const serialStyles = css`
     padding-inline: var(--vu-space-half);
   }
 
+  ${fieldShell(".serial-cell")}
+
   .serial-cell {
-    box-sizing: border-box;
     inline-size: var(--serial-cell-size);
-    block-size: var(--serial-cell-size);
     padding: 0;
     margin: 0;
     text-align: center;
@@ -178,96 +169,23 @@ export const serialStyles = css`
     font-size: var(--serial-cell-font);
     font-weight: var(--vu-font-weight-medium);
     line-height: var(--vu-line-height-none);
-    color: var(--serial-fg);
-    background: var(--serial-bg);
-    border: var(--serial-border);
-    border-radius: var(--serial-radius);
-    corner-shape: var(--vu-corner-shape, round);
-    box-shadow: var(--serial-shadow);
-    transition:
-      background-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      border-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      box-shadow var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      color var(--vu-duration-normal) var(--vu-ease-out-cubic);
     caret-color: var(--fc-interaction-color);
   }
 
-  :host([variant="underline"]) .serial-cell {
-    background: transparent;
-    border: var(--serial-border);
-    border-block-end: var(--vu-border-width) solid var(--vu-color-border);
-    border-radius: 0;
-    box-shadow: none;
-  }
-
-  :host([variant="underline"]) .serial-cell:focus-visible {
-    border-block-end-color: var(--fc-interaction-color);
-    box-shadow: none;
-  }
-
-  @media (hover: hover) {
-    :host(:not([disabled]):not([readonly])) .serial-cell:hover {
-      background: var(--serial-soft);
-    }
-
-    :host([variant="underline"]:not([disabled]):not([readonly])) .serial-cell:hover {
-      background: transparent;
-      border-block-end-color: var(--fc-interaction-color);
-    }
-  }
-
-  .serial-cell:focus {
-    outline: none;
-  }
-
+  /* The fieldShell ring (box-shadow on :focus-within) replaces the UA outline. */
   .serial-cell:focus-visible {
     outline: none;
-    box-shadow: var(--vu-focus-ring);
-  }
-
-  :host([variant="underline"]) .serial-cell:focus-visible {
-    box-shadow: none;
-  }
-
-  .serial-cell:disabled {
-    cursor: not-allowed;
-  }
-
-  .serial-cell[readonly] {
-    cursor: default;
   }
 
   @media (prefers-contrast: more) {
-    :host([variant="outline"]) .serial-cell {
-      border-width: var(--vu-border-width-emphasis);
-    }
-
-    :host([variant="underline"]) .serial-cell {
-      border-block-end-width: var(--vu-border-width-emphasis);
-    }
-  }
-
-  @media (prefers-reduced-transparency: reduce) {
-    :host([disabled]) {
-      opacity: 1;
-      filter: grayscale(1);
-    }
-  }
-
-  @media (forced-colors: active) {
-    .serial-cell:focus-visible {
-      outline: var(--vu-border-width-emphasis) solid CanvasText;
-      box-shadow: none;
+    .serial-cell {
+      --field-shell-border-width: var(--vu-border-width-emphasis);
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .serial-cells.shake {
       animation: none;
-    }
-
-    .serial-cell {
-      transition-duration: var(--vu-duration-instant);
     }
   }
 `;

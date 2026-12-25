@@ -1,16 +1,21 @@
-import type { VuButtonColor, VuButtonSize, VuButtonVariant } from "../button/button.types.js";
+import type {
+  VuButtonColor,
+  VuButtonRadius,
+  VuButtonSize,
+  VuButtonVariant,
+} from "../button/button.types.js";
 
-/** Visual treatment forwarded to children. `link` is excluded — links don't form a segmented control. */
-export type VuButtonGroupVariant = Exclude<VuButtonVariant, "link">;
+/** Visual treatment forwarded to children. Mirrors `VuButtonVariant`. */
+export type VuButtonGroupVariant = VuButtonVariant;
 
-/** Token intent forwarded to children. Mirrors `VuButtonColor`. */
+/** Token intent forwarded to children (`default`/`primary`/`danger`). Mirrors `VuButtonColor`. */
 export type VuButtonGroupColor = VuButtonColor;
 
 /** Discrete size forwarded to children. Mirrors `VuButtonSize`. */
 export type VuButtonGroupSize = VuButtonSize;
 
-/** Explicit corner preset; `full` is capsule ends, `none` is square. */
-export type VuButtonGroupRadius = "none" | "sm" | "md" | "lg" | "full";
+/** Corner shape forwarded to children: `full` capsule or `md` rounded rectangle. Mirrors `VuButtonRadius`. */
+export type VuButtonGroupRadius = VuButtonRadius;
 
 /** Layout axis; `horizontal` (default) lays children inline, `vertical` stacks them. */
 export type VuButtonGroupOrientation = "horizontal" | "vertical";

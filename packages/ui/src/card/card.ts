@@ -1,26 +1,29 @@
-import { html, LitElement, nothing } from "lit";
+import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
+import { devWarnInvalidPropValue } from "../internals/utils/dev-warn.js";
 import { hasLightChildrenInSlot } from "../internals/utils/slot.js";
 import { VuDivider } from "../divider/divider.js";
 import { cardStyles } from "./card.style.js";
 import type {
   VuCardActivateDetail,
-  VuCardDivider,
   VuCardOrientation,
-  VuCardRadius,
   VuCardSize,
-  VuCardTone,
   VuCardVariant,
 } from "./card.types.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
+import { SlotPresenceController } from "../internals/controllers/slot-presence.js";
+
+/** Nested elements that own their own click activation inside an interactive card. */
+const NESTED_CONTROL_SELECTOR =
+  'a[href], button, input, select, textarea, summary, label, [contenteditable=""], [contenteditable="true"], ' +
+  '[role="button"], [role="link"], [role="checkbox"], [role="radio"], [role="switch"], [role="menuitem"], [role="option"], [role="tab"]';
+
+const CARD_VARIANTS: readonly VuCardVariant[] = ["elevated", "soft", "ghost"];
 
 export type {
   VuCardActivateDetail,
-  VuCardDivider,
   VuCardOrientation,
-  VuCardRadius,
   VuCardSize,
-  VuCardTone,
   VuCardVariant,
 } from "./card.types.js";
 
@@ -41,51 +44,49 @@ export type {
  * @slot - Body content (the default slot).
  * @slot footer - Bottom section. Renders as a flex row with `flex-end` (actions on the trailing edge — `Cancel` + `Save` pattern). For status-text + action layouts, add `margin-inline-start: auto` to the trailing item.
  *
- * @property {VuCardVariant} variant - Surface paint recipe. Default: `"elevated"` (border + shadow, shadcn Card).
- * @property {VuCardTone} tone - Neutral surface weight. Default: `"normal"`.
+ * @property {VuCardVariant} variant - Surface paint recipe: `elevated` | `soft` | `ghost`. Default: `"elevated"` (hairline + shadow).
  * @property {VuCardSize} size - Content shell padding and section gap. Default: `"md"`.
- * @property {VuCardRadius} radius - Corner radius preset. Default: `"md"`.
  * @property {VuCardOrientation} orientation - Layout axis. Default: `"vertical"`.
- * @property {VuCardDivider} divider - Section hairline strategy. Default: `"none"`.
+ * @property {boolean} divider - Hairline above the footer actions. Default: `false`.
  * @property {boolean} flush - Zeros content shell padding. Default: `false`.
  * @property {boolean} interactive - Focusable surface that dispatches `vu-activate`. Default: `false`.
- * @property {boolean} selected - Chosen-state ring; sets `aria-pressed` when `interactive`. Default: `false`.
+ * @property {boolean} selected - Chosen-state ring; sets `aria-pressed` when `interactive` and `selectable`. Default: `false`.
+ * @property {boolean} selectable - Toggle-card semantics: with `interactive`, exposes `aria-pressed` (from `selected`). Without it an interactive card is a plain button (e.g. navigation cards). Default: `false`.
  * @property {boolean} disabled - Blocks interaction when `interactive`. Default: `false`.
  * @property {string} label - Accessible name when `interactive` and no visible heading.
  *
  * @csspart base - The outer surface that lays the variant paint.
  * @csspart media - The media wrapper around the `media` slot. Acts as the positioning context for `media-actions`.
  * @csspart media-actions - The overlay wrapper around the `media-actions` slot. Top-end of `media` by default.
- * @csspart media-divider - Hairline between media and content when `divider` is `header` or `all`.
  * @csspart content - Column wrapping `header` / body / `footer`; holds the shared padding inset and vertical `gap` between sections.
  * @csspart header - The header section.
- * @csspart section-divider - Hairline between adjacent content sections when `divider` is set.
+ * @csspart section-divider - Hairline above the footer when `divider` is set.
  * @csspart body - The body section.
  * @csspart footer - The footer section.
  *
- * @cssproperty --card-strong-bg - Strong background channel (used by `filled` and as the gradient end-stop).
- * @cssproperty --card-strong-fg - Foreground that contrasts with `--card-strong-bg`.
- * @cssproperty --card-soft-bg - Soft background channel (used by `soft` and as the gradient start-stop).
+ * @cssproperty --card-soft-bg - Soft background channel (used by `soft`).
  * @cssproperty --card-soft-fg - Foreground that contrasts with `--card-soft-bg`.
- * @cssproperty --card-edge - Border / outline color (used by `outline` + `selected`).
- * @cssproperty --card-surface-bg - Neutral surface background (used by `elevated` / `outline` / `ghost` defaults). Override at the host to repaint without changing variant.
+ * @cssproperty --card-edge - Hairline border color (used by `elevated`).
+ * @cssproperty --card-surface-bg - Neutral surface background (used by `elevated`). Override at the host to repaint without changing variant.
  * @cssproperty --card-surface-fg - Foreground for the neutral surface.
- * @cssproperty --card-radius - Resolved corner radius. Override to bypass the `radius` preset.
+ * @cssproperty --card-radius - Corner radius. Default: `var(--vu-radius-surface)`.
  * @cssproperty --card-pad - Inset on 'content' part around the header/body/footer stack (one shell, not repeated per section).
  * @cssproperty --card-gap - Space between adjacent sections inside the content stack (paired with '--card-pad' by 'size').
  * @cssproperty --card-pad-header - Extra padding inside the header only (default 0). Typical with 'flush' to pad the title row while the body bleeds.
  * @cssproperty --card-pad-body - Extra padding inside the body only (default 0).
  * @cssproperty --card-pad-footer - Extra padding inside the footer only (default 0).
  * @cssproperty --card-media-size - Inline-size of the media sidecar in `orientation="horizontal"` (default `33%`). Ignored in vertical orientation.
- * @cssproperty --card-shadow - Shadow used by `elevated` / `gradient`.
+ * @cssproperty --card-shadow - Shadow used by `elevated`.
  * @cssproperty --card-shadow-hover - Shadow used on hover when `interactive` + `elevated`.
- * @cssproperty --card-divider - Hairline color for `vu-divider` sections (only when `divider` is set). Auto-derived from `currentColor` per variant.
+ * @cssproperty --card-divider - Hairline color for `vu-divider` sections (only when `divider` is set).
  *
  * @fires {CustomEvent<VuCardActivateDetail>} vu-activate - Fires on click or keyboard activation (Enter / Space) when `interactive` and not `disabled`. Detail: `{ source }` where `source` is the original `MouseEvent` / `KeyboardEvent`.
  */
 @customElement("vu-card")
 @withComponentPresets
 export class VuCard extends LitElement {
+  /* Marks filled slots on the host so empty regions hide in every engine. */
+  private readonly slotPresence = new SlotPresenceController(this);
   static override styles = cardStyles;
 
   static dependencies: Record<string, CustomElementConstructor> = {
@@ -96,25 +97,17 @@ export class VuCard extends LitElement {
   @property({ type: String, reflect: true })
   variant: VuCardVariant = "elevated";
 
-  /** Neutral surface weight. */
-  @property({ type: String, reflect: true })
-  tone: VuCardTone = "normal";
-
   /** Content shell padding and section gap scale. */
   @property({ type: String, reflect: true })
   size: VuCardSize = "md";
-
-  /** Corner radius preset. */
-  @property({ type: String, reflect: true })
-  radius: VuCardRadius = "md";
 
   /** Layout axis; vertical stacks media above content. */
   @property({ type: String, reflect: true })
   orientation: VuCardOrientation = "vertical";
 
-  /** Section hairline strategy (`none` | `footer` | `header` | `all`). */
-  @property({ type: String, reflect: true })
-  divider: VuCardDivider = "none";
+  /** Hairline above the footer actions. */
+  @property({ type: Boolean, reflect: true })
+  divider = false;
 
   /** Zeros content shell padding; pair with per-section pad vars. */
   @property({ type: Boolean, reflect: true })
@@ -124,9 +117,13 @@ export class VuCard extends LitElement {
   @property({ type: Boolean, reflect: true })
   interactive = false;
 
-  /** Chosen-state ring; sets `aria-pressed` when `interactive`. */
+  /** Chosen-state ring; sets `aria-pressed` when `interactive` and `selectable`. */
   @property({ type: Boolean, reflect: true })
   selected = false;
+
+  /** Toggle-card semantics: with `interactive`, the surface is a toggle button exposing `aria-pressed`. */
+  @property({ type: Boolean, reflect: true })
+  selectable = false;
 
   /** Blocks interaction when `interactive`. */
   @property({ type: Boolean, reflect: true })
@@ -163,41 +160,22 @@ export class VuCard extends LitElement {
     return this._hasHeader || this._hasBody || this._hasFooter;
   }
 
-  /** Media↔content hairline when `divider` is `header` or `all`. */
-  private get _showMediaDivider(): boolean {
-    return (
-      (this.divider === "header" || this.divider === "all") &&
-      this._hasMedia &&
-      this._hasContentSections
-    );
-  }
-
-  /** Header↔body hairline when `divider` is `header` or `all`. */
-  private get _showHeaderBodyDivider(): boolean {
-    return (
-      (this.divider === "header" || this.divider === "all") &&
-      this._hasHeader &&
-      this._hasBody
-    );
-  }
-
-  /** Body↔footer hairline when `divider` is `footer` or `all`. */
+  /** Body↔footer hairline when `divider` is set. */
   private get _showBodyFooterDivider(): boolean {
-    return (
-      (this.divider === "footer" || this.divider === "all") &&
-      this._hasBody &&
-      this._hasFooter
-    );
+    return this.divider && this._hasBody && this._hasFooter;
   }
 
-  /** Header↔footer hairline when body is empty and `divider` is `footer` or `all`. */
+  /** Header↔footer hairline when body is empty and `divider` is set. */
   private get _showHeaderFooterDivider(): boolean {
-    return (
-      (this.divider === "footer" || this.divider === "all") &&
-      this._hasHeader &&
-      this._hasFooter &&
-      !this._hasBody
-    );
+    return this.divider && this._hasHeader && this._hasFooter && !this._hasBody;
+  }
+
+  override willUpdate(changed: PropertyValues<this>): void {
+    super.willUpdate(changed);
+    if (changed.has("variant") && !CARD_VARIANTS.includes(this.variant)) {
+      devWarnInvalidPropValue(this, "variant", this.variant, CARD_VARIANTS, "elevated");
+      this.variant = "elevated";
+    }
   }
 
   /** True when the card is a non-interactive activation no-op. */
@@ -223,11 +201,25 @@ export class VuCard extends LitElement {
       }
       return;
     }
+    /* Clicks on nested controls (footer buttons, links, inputs) belong to them. */
+    if (this._fromNestedControl(event)) return;
     this._emitActivate(event);
   };
 
+  /** True when the event passed through an interactive element inside the card before reaching `base`. */
+  private _fromNestedControl(event: Event): boolean {
+    for (const node of event.composedPath()) {
+      if (node === event.currentTarget) return false;
+      if (node instanceof Element && node.matches(NESTED_CONTROL_SELECTOR)) return true;
+    }
+    return false;
+  }
+
   private _onKeydown = (event: KeyboardEvent): void => {
     if (this._isInert) return;
+    /* Only keys pressed on the card surface itself activate it; Enter/Space on
+       slotted links, buttons, or text fields keep their native behaviour. */
+    if (event.composedPath()[0] !== event.currentTarget) return;
     /* Enter / Space match native button semantics. preventDefault on Space
        stops page scroll; on Enter it's a no-op but kept for symmetry. */
     if (event.key !== "Enter" && event.key !== " ") return;
@@ -251,16 +243,15 @@ export class VuCard extends LitElement {
 
   override render() {
     /* Interactive cards are role="button" + tabindex 0 (or -1 when disabled,
-       so they remain queryable for AT but not in the tab order). Selected
-       toggles aria-pressed only when also interactive — a non-interactive
-       selected card is purely visual decoration. */
+       so they remain queryable for AT but not in the tab order). aria-pressed
+       is exposed only for toggle cards (interactive + selectable); a plain
+       interactive card is a button, and `selected` alone is visual decoration. */
     const role = this.interactive ? "button" : nothing;
     const tabIndex = this.interactive ? (this.disabled ? -1 : 0) : nothing;
     const ariaPressed =
-      this.interactive ? (this.selected ? "true" : "false") : nothing;
+      this.interactive && this.selectable ? (this.selected ? "true" : "false") : nothing;
     const ariaDisabled = this.disabled ? "true" : nothing;
     const ariaLabel = this.label.trim() || nothing;
-    const mediaDividerVertical = this.orientation === "horizontal";
 
     return html`
       <div
@@ -279,20 +270,10 @@ export class VuCard extends LitElement {
             <slot name="media-actions" @slotchange=${this._onSlotChange}></slot>
           </div>
         </div>
-        <vu-divider
-          part="media-divider"
-          direction=${mediaDividerVertical ? "vertical" : "horizontal"}
-          ?hidden=${!this._showMediaDivider}
-        ></vu-divider>
         <div part="content">
           <div part="header">
             <slot name="header" @slotchange=${this._onSlotChange}></slot>
           </div>
-          <vu-divider
-            part="section-divider"
-            data-between="header-body"
-            ?hidden=${!this._showHeaderBodyDivider}
-          ></vu-divider>
           <div part="body">
             <slot @slotchange=${this._onSlotChange}></slot>
           </div>

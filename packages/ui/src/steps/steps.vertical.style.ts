@@ -7,8 +7,10 @@ export const stepsVerticalPanelStyles = css`
     opacity: 0;
     overflow: hidden;
     transition:
-      grid-template-rows var(--steps-anim-ms, var(--vu-duration-normal)) var(--steps-anim-ease, var(--vu-ease-out-cubic)),
-      opacity var(--steps-anim-ms, var(--vu-duration-normal)) var(--steps-anim-ease, var(--vu-ease-out-cubic));
+      grid-template-rows var(--steps-anim-ms, var(--vu-duration-normal))
+        var(--steps-anim-ease, var(--vu-ease-out-cubic)),
+      opacity var(--steps-anim-ms, var(--vu-duration-normal))
+        var(--steps-anim-ease, var(--vu-ease-out-cubic));
   }
 
   .v-panel.is-open {
@@ -25,7 +27,8 @@ export const stepsVerticalPanelStyles = css`
     box-sizing: border-box;
     margin-inline-start: var(--steps-content-inset);
     border-inline-start: none;
-    transition: border-color var(--steps-anim-ms, var(--vu-duration-normal)) var(--steps-anim-ease, var(--vu-ease-out-cubic));
+    transition: border-color var(--steps-anim-ms, var(--vu-duration-normal))
+      var(--steps-anim-ease, var(--vu-ease-out-cubic));
   }
 
   .v-panel.is-open .v-inner {
@@ -68,14 +71,12 @@ export const stepsVerticalPanelStyles = css`
 
 function notLast(item: string): string {
   return item.includes(":host")
-    ? ':host([layout="vertical"]):not([last])'
+    ? ':host([orientation="vertical"]:not([last]))'
     : `${item}:not(.last)`;
 }
 
 function isLast(item: string): string {
-  return item.includes(":host")
-    ? ':host([layout="vertical"])[last]'
-    : `${item}.last`;
+  return item.includes(":host") ? ':host([orientation="vertical"][last])' : `${item}.last`;
 }
 
 export const stepsVerticalPanelBorderStyles = (item: string) => css`
@@ -95,11 +96,11 @@ export const stepsVerticalPanelBorderStyles = (item: string) => css`
 
 export const stepsVerticalRailStyles = (item: string) => {
   const completedRail = item.includes(":host")
-    ? ':host([layout="vertical"][completed]:not([last]))::after'
+    ? ':host([orientation="vertical"][completed]:not([last]))::after'
     : `${item}.completed:not(.last)::after`;
 
   return css`
-    :host(:not([layout="vertical"]))::after {
+    :host(:not([orientation="vertical"]))::after {
       content: none;
       display: none;
     }
@@ -112,16 +113,13 @@ export const stepsVerticalRailStyles = (item: string) => {
       top: var(--steps-rail-top);
       bottom: calc(-1 * var(--steps-gap, var(--vu-space-3)));
       width: var(--steps-rail-width);
-      background: var(--vu-color-muted);
+      background: var(--steps-connector-color, var(--vu-color-separator));
       z-index: 0;
-      transition: background-color var(--steps-anim-ms, var(--vu-duration-normal)) var(--steps-anim-ease, var(--vu-ease-out-cubic));
+      transition: background-color var(--steps-anim-ms, var(--vu-duration-normal))
+        var(--steps-anim-ease, var(--vu-ease-out-cubic));
     }
 
     ${unsafeCSS(completedRail)} {
-      background: var(--vu-color-accent);
-    }
-
-    ${unsafeCSS(`${notLast(item)}:has(.v-panel.is-open)::after`)} {
       background: var(--vu-color-accent);
     }
 
@@ -130,29 +128,30 @@ export const stepsVerticalRailStyles = (item: string) => {
       display: none;
     }
 
-    :host([layout="vertical"]) .v-rail {
+    :host([orientation="vertical"]) .v-rail {
       position: absolute;
       inset-inline-start: var(--steps-node-center);
       margin-inline-start: calc(var(--steps-rail-width) / -2);
       top: var(--steps-rail-top);
       bottom: calc(-1 * var(--steps-gap, var(--vu-space-3)));
       width: var(--steps-rail-width);
-      background: var(--vu-color-muted);
+      background: var(--steps-connector-color, var(--vu-color-separator));
       z-index: 0;
       pointer-events: none;
     }
 
-    :host([layout="vertical"][completed]:not([last])) .v-rail,
-    :host([layout="vertical"]:not([last]):has(.v-panel.is-open)) .v-rail {
+    /* Accent only once a step is done, as the horizontal connectors, so the line below the current
+       step never reads as already reached. */
+    :host([orientation="vertical"][completed]:not([last])) .v-rail {
       background: var(--vu-color-accent);
     }
 
-    :host([layout="vertical"])[last] .v-inner {
+    :host([orientation="vertical"][last]) .v-inner {
       border-inline-start: none;
     }
 
-    :host([layout="vertical"])[last] .v-rail,
-    :host(:not([layout="vertical"])) .v-rail {
+    :host([orientation="vertical"][last]) .v-rail,
+    :host(:not([orientation="vertical"])) .v-rail {
       display: none;
     }
 

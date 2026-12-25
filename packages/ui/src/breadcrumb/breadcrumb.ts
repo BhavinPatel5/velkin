@@ -1,9 +1,10 @@
 import { localized } from "@lit/localize";
-import { html, LitElement, nothing, type PropertyValues } from "lit";
+import { html, LitElement, type PropertyValues } from "lit";
 import { customElement, property, query, queryAll, state } from "lit/decorators.js";
 import { msg, str } from "../internals/utils/localize.js";
 import { isClient, isServer } from "../internals/utils/env.js";
 import { PopoverController } from "../internals/controllers/popover-controller.js";
+import { OVERLAY_PRESET_DEFAULTS } from "../internals/controllers/popover-presets.js";
 import { LayoutAnimateController } from "../internals/controllers/layout-animate-controller.js";
 import { ICONS } from "../internals/icon.js";
 import {
@@ -13,6 +14,7 @@ import {
   resetMenuTypeahead,
   type MenuTypeaheadState,
 } from "../internals/utils/menu.js";
+import { lightChildElements } from "../internals/utils/slot.js";
 import { VuIcon } from "../icon/icon.js";
 import { VuDivider } from "../divider/divider.js";
 import { VuBreadcrumbItem } from "../breadcrumb-item/breadcrumb-item.js";
@@ -29,8 +31,8 @@ import {
   type BreadcrumbCollapseInput,
 } from "./internals/breadcrumb-collapse.js";
 import {
+  BREADCRUMB_TRAILING_SLOT,
   breadcrumbForwardAttributes,
-  breadcrumbForwardSeparator,
 } from "./internals/breadcrumb-coordinator.js";
 import { renderBreadcrumbOverflow } from "./internals/breadcrumb-overflow.render.js";
 import {
@@ -47,6 +49,7 @@ import type {
   VuBreadcrumbOverflow,
   VuBreadcrumbSize,
 } from "./breadcrumb.types.js";
+import { defaultTruePresenceConverter } from "../internals/utils/boolean-attribute.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
 export type {
@@ -74,7 +77,6 @@ const ELLIPSIS_ICON = html`<vu-icon icon=${ICONS.ellipsis} aria-hidden="true"></
  *
  * @slot - One or more `<vu-breadcrumb-item>` children, in hierarchy order (root → leaf).
  *
- * @property {string} separator - Glyph between items; forwarded via `--breadcrumb-separator`. Default: `"/"`.
  * @property {VuBreadcrumbSize} size - Typography scale forwarded to children. Default: `"md"`.
  * @property {number} max - Collapse threshold; `0` never collapses by count. Default: `0`.
  * @property {number} itemsBefore - Leading items kept when collapsed; HTML attribute is `itemsbefore`. Default: `1`.
@@ -84,25 +86,24 @@ const ELLIPSIS_ICON = html`<vu-icon icon=${ICONS.ellipsis} aria-hidden="true"></
  * @property {boolean} expanded - Suspends collapse and reveals every item. Default: `false`.
  * @property {boolean} showExpandAction - Footer action to reveal the full trail when `overflow="menu"`. Default: `true`.
  * @property {string} expandActionLabel - Footer action label; empty uses the locale catalog.
- * @property {boolean} disabled - Dims the trail and disables pointer events. Default: `false`.
+ * @property {boolean} disabled - Dims the trail and makes every segment and the ellipsis non-interactive (no links, no tab stops; items keep their own `disabled`). Default: `false`.
  * @property {string} label - Accessible name for the wrapping `<nav>`. Default: `"Breadcrumb"`.
  *
  * @csspart base - The `<nav>` wrapper.
  * @csspart list - The `role="list"` container holding items + ellipsis.
  * @csspart ellipsis - The `<li>` housing the overflow trigger; only present while collapsed.
- * @csspart ellipsis-separator - The leading separator inside the ellipsis tile.
+ * @csspart ellipsis-separator - The leading chevron separator inside the ellipsis tile (mirrors in RTL).
  * @csspart ellipsis-button - The clickable button that opens the overflow menu or expands inline.
  * @csspart overflow-menu - The popover panel listing hidden segments (`overflow="menu"` only).
  * @csspart overflow-item - Each row button inside the overflow menu.
  * @csspart overflow-divider - Separator before the optional expand footer.
  * @csspart overflow-expand - Footer button that sets `expanded` to show the full trail.
  *
- * @cssproperty --breadcrumb-separator - Separator glyph used by both children and the ellipsis tile.
  *
  * @fires {CustomEvent<VuBreadcrumbRevealDetail>} vu-reveal - Fired when the full trail is revealed (`overflow="inline"` ellipsis click, or "Show full trail" in the menu).
  */
-@localized()
 @customElement("vu-breadcrumb")
+@localized()
 @withComponentPresets
 export class VuBreadcrumb extends LitElement {
   static override styles = breadcrumbStyles;
@@ -112,10 +113,6 @@ export class VuBreadcrumb extends LitElement {
     "vu-divider": VuDivider,
     "vu-breadcrumb-item": VuBreadcrumbItem,
   };
-
-  /** Glyph rendered between items; forwarded to every child via `--breadcrumb-separator`. */
-  @property({ type: String, reflect: true })
-  separator = "/";
 
   /** Forwarded to every child for uniform typography. */
   @property({ type: String, reflect: true })
@@ -146,7 +143,7 @@ export class VuBreadcrumb extends LitElement {
   expanded = false;
 
   /** When `overflow="menu"`, shows a footer that sets `expanded` to reveal the full trail. */
-  @property({ type: Boolean })
+  @property({ type: Boolean, converter: defaultTruePresenceConverter })
   showExpandAction = true;
 
   /** Label for the expand footer; empty uses the built-in "Show full trail" copy. */
@@ -196,11 +193,12 @@ export class VuBreadcrumb extends LitElement {
 
   private _overflowPop = new PopoverController(this, {
     getAnchor: () => this._ellipsisButton,
-    getPopover: () =>
-      this.overflow === "menu" ? this._overflowMenu : null,
-    cssVarLeft: "--vu-bc-left",
-    cssVarTop: "--vu-bc-top",
-    cssVarWidth: "--vu-bc-width",
+    getPopover: () => (this.overflow === "menu" ? this._overflowMenu : null),
+    cssVarLeft: "--breadcrumb-menu-left",
+    cssVarTop: "--breadcrumb-menu-top",
+    cssVarWidth: "--breadcrumb-menu-width",
+    /* Chrome flyout family preset (navbar / menubar / adaptive-bar). */
+    preset: OVERLAY_PRESET_DEFAULTS.chromeMenu,
     placement: "bottom",
     align: "start",
     gap: 4,
@@ -229,6 +227,9 @@ export class VuBreadcrumb extends LitElement {
   /** ResizeObserver bound to this host; created only while `responsive` is true. */
   _resizeObserver: ResizeObserver | null = null;
 
+  /** Watches the items' text while `responsive`; a new text needs new widths. */
+  _contentObserver: MutationObserver | null = null;
+
   /** rAF token for coalescing rapid resize/measure callbacks. */
   _rafToken = 0;
 
@@ -242,7 +243,9 @@ export class VuBreadcrumb extends LitElement {
     super.connectedCallback();
     if (isServer) return;
     if (this.responsive) {
-      breadcrumbEnsureResizeObserver(this._responsiveHost, () => this._scheduleResponsiveRecompute());
+      breadcrumbEnsureResizeObserver(this._responsiveHost, () =>
+        this._scheduleResponsiveRecompute(),
+      );
     }
   }
 
@@ -250,12 +253,16 @@ export class VuBreadcrumb extends LitElement {
     super.disconnectedCallback();
     breadcrumbDisposeResizeObserver(this._responsiveHost);
     if (isClient() && this._rafToken) cancelAnimationFrame(this._rafToken);
+    // A leftover token would block every later recompute after a move in the DOM.
+    this._rafToken = 0;
     resetMenuTypeahead(this._menuTypeahead);
   }
 
   override firstUpdated(): void {
     this._overflowPop.refreshTargets();
     this._wasCollapsed = this._isCollapsed;
+    /* Items in server HTML have their slot already, so no `slotchange` reports them. */
+    queueMicrotask(this._onSlotChange);
     if (this.responsive) this._requestMeasureAfterUpdate();
     this._forwardAttributes();
   }
@@ -302,19 +309,20 @@ export class VuBreadcrumb extends LitElement {
       changed.has("itemsBefore") ||
       changed.has("itemsAfter") ||
       changed.has("expanded") ||
+      changed.has("disabled") ||
       changed.has("_responsiveCollapse") ||
       changed.has("_measuring")
     ) {
       this._forwardAttributes();
     }
-    if (changed.has("separator")) breadcrumbForwardSeparator(this, this.separator);
-
-    const widthDeps = changed.has("size") || changed.has("separator");
+    const widthDeps = changed.has("size");
     if (widthDeps) this._widthsCached = false;
 
     if (changed.has("responsive")) {
       if (this.responsive) {
-        breadcrumbEnsureResizeObserver(this._responsiveHost, () => this._scheduleResponsiveRecompute());
+        breadcrumbEnsureResizeObserver(this._responsiveHost, () =>
+          this._scheduleResponsiveRecompute(),
+        );
         this._requestMeasureAfterUpdate();
       } else {
         breadcrumbDisposeResizeObserver(this._responsiveHost);
@@ -393,20 +401,25 @@ export class VuBreadcrumb extends LitElement {
     return breadcrumbHiddenItems(this._items, this._collapseInput);
   }
 
-  /** Mirrors group props onto every slotted item AND positions them via 'order'. */
+  /** Mirrors group props onto every slotted item AND places the trailing ones after the ellipsis. */
   private _forwardAttributes(): void {
     breadcrumbForwardAttributes(this._items, {
       size: this.size,
       collapsed: this._isCollapsed,
       leading: this._leadingVisible,
       trailing: this._trailingVisible,
+      disabled: this.disabled,
     });
   }
 
-  private _onSlotChange = (event: Event): void => {
-    this._slottedChildren = (event.currentTarget as HTMLSlotElement).assignedElements({
-      flatten: false,
-    });
+  private _onSlotChange = (): void => {
+    const children = lightChildElements(this).filter(
+      (el) => !el.slot || el.slot === BREADCRUMB_TRAILING_SLOT,
+    );
+    const known = this._slottedChildren;
+    /* Collapsing moves items between the two slots; that is not new content. */
+    if (children.length === known.length && children.every((el, i) => el === known[i])) return;
+    this._slottedChildren = children;
     this._forwardAttributes();
     this._widthsCached = false;
     if (this.responsive) this._requestMeasure();
@@ -414,7 +427,13 @@ export class VuBreadcrumb extends LitElement {
 
   private _expandAll(): void {
     const revealed = this._hiddenCount;
+    const firstRevealed = this._hiddenItems[0] ?? null;
+    /* The ellipsis (or the menu) holds focus and is about to be removed. */
+    const ownsFocus = this.shadowRoot?.activeElement != null;
     this.expanded = true;
+    if (firstRevealed && ownsFocus) {
+      void this.updateComplete.then(() => this._focusRevealedItem(firstRevealed));
+    }
     this.dispatchEvent(
       new CustomEvent<VuBreadcrumbRevealDetail>("vu-reveal", {
         detail: { revealed },
@@ -422,6 +441,19 @@ export class VuBreadcrumb extends LitElement {
         composed: true,
       }),
     );
+  }
+
+  /** After a reveal, focuses the first revealed segment's link (else the next linked segment). */
+  private _focusRevealedItem(first: VuBreadcrumbItem): void {
+    const items = this._items;
+    const start = Math.max(0, items.indexOf(first));
+    for (const item of [...items.slice(start), ...items.slice(0, start)]) {
+      const link = item.shadowRoot?.querySelector<HTMLElement>('a[part="link"]');
+      if (link) {
+        link.focus();
+        return;
+      }
+    }
   }
 
   private _onEllipsisClick = (): void => {
@@ -435,11 +467,15 @@ export class VuBreadcrumb extends LitElement {
     });
   };
 
+  /** The menu is still opening and has not taken the focus yet: Tab closes it as it does inside. */
+  private _onEllipsisKeydown = (event: KeyboardEvent): void => {
+    if (event.key === "Tab" && this._overflowPop.open) this._overflowPop.closeForTab();
+  };
+
   /** Activates the slotted item the same way a direct link click would (fires `vu-activate` on the item). */
   private _activateSlottedItem(item: VuBreadcrumbItem): void {
-    const anchor = item.shadowRoot?.querySelector(
-      'a[part="link"]',
-    ) as HTMLAnchorElement | undefined;
+    const anchor = item.shadowRoot?.querySelector('a[part="link"]') as
+      HTMLAnchorElement | undefined;
     anchor?.click();
   }
 
@@ -460,6 +496,12 @@ export class VuBreadcrumb extends LitElement {
 
   /** ARIA APG menu pattern: arrow nav + Home/End jumps + type-ahead letter search. */
   private _onMenuKeydown = (event: KeyboardEvent): void => {
+    if (event.key === "Tab" && !event.defaultPrevented) {
+      // Focus parks on the trigger, then the browser's own Tab moves on from there.
+      this._ellipsisButton?.focus();
+      this._overflowPop.closeForTab();
+      return;
+    }
     const items = Array.from(this._menuItems);
     handleMenuKeydown(
       event,
@@ -477,12 +519,13 @@ export class VuBreadcrumb extends LitElement {
 
   override render() {
     const collapsed = this._isCollapsed;
-    const ellipsisOrder = collapsed ? this._leadingVisible + 1 : 0;
     const hiddenCount = this._hiddenCount;
     const menuMode = this.overflow === "menu";
     const expandFooterLabel =
       this.expandActionLabel.trim() ||
-      String(msg("Show full trail", { desc: "Overflow menu action to expand the breadcrumb trail." }));
+      String(
+        msg("Show full trail", { desc: "Overflow menu action to expand the breadcrumb trail." }),
+      );
 
     const ellipsisAriaLabel = menuMode
       ? hiddenCount === 1
@@ -513,15 +556,16 @@ export class VuBreadcrumb extends LitElement {
     return html`
       <nav
         part="base"
-        aria-label=${this.label.trim() ||
-        msg("Breadcrumb", { desc: "Accessible name for the breadcrumb navigation." })}
+        aria-label=${
+          this.label.trim() ||
+          msg("Breadcrumb", { desc: "Accessible name for the breadcrumb navigation." })
+        }
       >
         <div part="list" role="list">
           <slot @slotchange=${this._onSlotChange}></slot>
           ${renderBreadcrumbOverflow({
             layoutAnimateHost: this,
             collapsed,
-            ellipsisOrder,
             hiddenCount,
             menuMode,
             menuOpen: this._menuOpen,
@@ -529,14 +573,17 @@ export class VuBreadcrumb extends LitElement {
             ellipsisAriaLabel,
             hiddenItems,
             showExpandAction: this.showExpandAction,
+            disabled: this.disabled,
             ellipsisIcon: ELLIPSIS_ICON,
             overflowItemLabel: (item) => this._overflowItemLabel(item),
             onEllipsisClick: this._onEllipsisClick,
+            onEllipsisKeydown: this._onEllipsisKeydown,
             onOverflowToggle: this._overflowPop.onToggle,
             onMenuKeydown: this._onMenuKeydown,
             onOverflowItemClick: (item) => this._onOverflowItemClick(item),
             onShowFullTrailFromMenu: this._onShowFullTrailFromMenu,
           })}
+          <slot name=${BREADCRUMB_TRAILING_SLOT} @slotchange=${this._onSlotChange}></slot>
         </div>
       </nav>
     `;

@@ -1,5 +1,6 @@
 import { VuDivider } from "../../divider/divider.js";
 import { VuDropdownItem } from "../../dropdown-item/dropdown-item.js";
+import { getDeepActiveElement, isComposedWithin } from "../../internals/utils/focus.js";
 
 /** Collects focusable menu rows in slot order (includes disabled; skips dividers). */
 export function collectDropdownMenuRows(assigned: Element[]): HTMLElement[] {
@@ -40,11 +41,8 @@ export function resetDropdownRovingTabindex(rows: HTMLElement[]): void {
 }
 
 export function findActiveDropdownMenuRow(rows: HTMLElement[]): Element | null {
-  const active = document.activeElement;
+  // `document.activeElement` is retargeted to the outermost shadow host; read the deep focus.
+  const active = getDeepActiveElement();
   if (!active) return null;
-  for (const row of rows) {
-    if (row === active || row.contains(active)) return row;
-    if (row instanceof VuDropdownItem && row.shadowRoot?.contains(active)) return row;
-  }
-  return null;
+  return rows.find((row) => isComposedWithin(row, active)) ?? null;
 }

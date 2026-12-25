@@ -1,6 +1,6 @@
 import type { FormState } from "../../internals/form/form-control-base.js";
 import type { VuComboboxOption, VuComboboxValue } from "../combobox.types.js";
-import { getOptionValue, type ComboboxOptionsHost } from "./combobox-options.js";
+import { getOptionValue, waitingKeys, type ComboboxOptionsHost } from "./combobox-options.js";
 
 export type ComboboxFormHost = ComboboxOptionsHost & {
   disabled: boolean;
@@ -17,19 +17,20 @@ export type ComboboxFormHost = ComboboxOptionsHost & {
 export function getComboboxFormValue(host: ComboboxFormHost): FormState {
   if (host.disabled || !host.name) return null;
 
+  const chosen = host.selectedItems.map((item) => String(getOptionValue(item)));
+  /* The options may still be loading when the form is sent. */
+  const values = [...chosen, ...waitingKeys(host).filter((key) => !chosen.includes(key))];
+
   if (host.multiple) {
     const formData = new FormData();
-    host.selectedItems.forEach((item) => {
-      formData.append(host.name, String(getOptionValue(item)));
-    });
-    if (host.selectedItems.length === 0 && host.required) {
+    values.forEach((value) => formData.append(host.name, value));
+    if (values.length === 0 && host.required) {
       formData.append(host.name, "");
     }
     return formData;
   }
 
-  if (host.selectedItems.length === 0) return "";
-  return String(getOptionValue(host.selectedItems[0]!));
+  return values[0] ?? "";
 }
 
 /** Restores selection from a saved form state or reset. */
@@ -37,6 +38,7 @@ export function setValueFromFormState(host: ComboboxFormHost, state: FormState):
   if (state === null || state === "") {
     host.value = host.multiple ? [] : "";
     host.selectedItems = [];
+    host.keyStates.clear();
     return;
   }
 
@@ -67,10 +69,6 @@ export function setValueFromFormState(host: ComboboxFormHost, state: FormState):
 
 /** Maps submitted primitive values back onto full option objects. */
 export function setValueFromArray(host: ComboboxFormHost, values: unknown[]): void {
-  const optionsArray = Array.isArray(host.options) ? host.options : [];
-  host.selectedItems = optionsArray.filter((option) => {
-    const optionValueString = String(getOptionValue(option));
-    return values.some((value) => String(value) === optionValueString);
-  });
-  host.value = host.selectedItems.map((item) => String(getOptionValue(item))) as VuComboboxValue;
+  host.value = values.map(String) as VuComboboxValue;
+  host.syncSelectedItemsWithValue();
 }

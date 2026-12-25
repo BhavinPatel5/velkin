@@ -1,27 +1,23 @@
 <script lang="ts">
-export type { VuIconFlip, VuIconRotateValue, VuIconSizeValue } from "@velkin/ui/icon";
+export type { VuIconFlip, VuIconRotateValue } from "@velkin/ui/icon";
 </script>
 <script setup lang="ts">
 import { h, useSlots, reactive, useAttrs } from "vue";
 import { assignSlotNodes, Slots } from "@lit-labs/vue-utils/wrapper-utils.js";
 import "@velkin/ui/icon";
-import { VuIconFlip, VuIconRotateValue, VuIconSizeValue } from "@velkin/ui/icon";
+import { VuIconFlip, VuIconRotateValue } from "@velkin/ui/icon";
 
 export interface Props {
   icon?: string;
-  width?: VuIconSizeValue;
-  height?: VuIconSizeValue;
-  color?: string;
   inline?: boolean;
   flip?: VuIconFlip;
-  hFlip?: boolean;
-  vFlip?: boolean;
   rotate?: VuIconRotateValue;
   lazy?: boolean;
+  label?: string;
 }
 defineOptions({ name: "Icon" });
 
-const vueProps = defineProps<Props>();
+const vueProps = withDefaults(defineProps<Props>(), { inline: undefined, lazy: undefined });
 
 const attrs = useAttrs();
 const defaults = reactive({} as Props);
@@ -33,7 +29,8 @@ const vDefaults = {
   },
 };
 
-let hasRendered = false;
+/** Props that the app has passed at least once. */
+const passed = new Set<string>();
 
 const slots = useSlots() as Slots;
 
@@ -43,12 +40,11 @@ const render = () => {
 
   for (const p in vueProps) {
     const v = vueProps[p as keyof Props];
-    if (v !== undefined || hasRendered) {
+    if (v !== undefined) passed.add(p);
+    if (passed.has(p)) {
       (props[p as keyof Props] as unknown) = v ?? defaults[p as keyof Props];
     }
   }
-
-  hasRendered = true;
 
   return h("vu-icon", { ...attrs, ...props }, assignSlotNodes(slots));
 };

@@ -13,14 +13,20 @@ export type VuColorPickerPlaneChannel = VuColorAreaChannel;
 /** Passed to inner `<vu-color-slider>` `orientation` for hue and alpha tracks. */
 export type VuColorPickerSliderOrientation = VuColorSliderOrientation;
 
+/** Control scale of the text field, format select, preview and swatch trigger. */
+export type VuColorPickerSize = "sm" | "md" | "lg";
+
 /** Output format used by the textual input and the `value` round-trip. */
 export type VuColorPickerFormat = "hex" | "rgb" | "hsl";
 
 /** Visual mode. `inline` renders the full picker as a stationary panel (default). `swatch` renders a small swatch button that opens the picker in a popover on click — the typical "click chip → pick a color" UX from design tools. */
 export type VuColorPickerTrigger = "inline" | "swatch";
 
-/** Anchor placement of the popover relative to the swatch trigger. Only consulted when `trigger="swatch"`. */
-export type VuColorPickerPlacement = "bottom-start" | "bottom-end" | "top-start" | "top-end";
+/** Side of the swatch trigger the popover opens on. Only consulted when `trigger="swatch"`. */
+export type VuColorPickerPlacement = "top" | "bottom";
+
+/** Alignment of the popover along the swatch trigger edge. Only consulted when `trigger="swatch"`. */
+export type VuColorPickerAlign = "start" | "end";
 
 /** Detail payload for `vu-input` (continuous) and `vu-change` (commit). */
 export type VuColorPickerChangeDetail = {

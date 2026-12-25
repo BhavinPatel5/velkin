@@ -1,36 +1,33 @@
-import { html, LitElement, nothing, type PropertyValues } from "lit";
+import { html, LitElement, nothing, svg, type PropertyValues } from "lit";
 import { localized } from "@lit/localize";
 import { customElement, property } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { when } from "lit/directives/when.js";
 import { styleMap } from "lit/directives/style-map.js";
-import { devTag, devWarnOnceForHost } from "../internals/utils/dev-warn.js";
-import { isServer } from "../internals/utils/env.js";
-import { msg } from "../internals/utils/localize.js";
-import { normalizeSurfaceTone } from "../internals/utils/surface-tone.js";
 import {
-  indeterminateAnimationName,
+  devTag,
+  devWarnInvalidPropValue,
+  devWarnOnceForHost,
+} from "../internals/utils/dev-warn.js";
+import { msg } from "../internals/utils/localize.js";
+import {
+  clampProgressValue,
+  normalizeProgressMax,
+  progressPercent,
   progressWidths,
 } from "./internals/progress-value.js";
 import { progressStyles } from "./progress.style.js";
-import type {
-  VuProgressColor,
-  VuProgressSize,
-  VuProgressTone,
-  VuProgressVariant,
-} from "./progress.types.js";
+import type { VuProgressColor, VuProgressSize, VuProgressVariant } from "./progress.types.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
 export type {
   VuProgressColor,
   VuProgressSize,
-  VuProgressTone,
   VuProgressVariant,
   VuProgressWidths,
 } from "./progress.types.js";
 
-const VARIANTS = ["default", "outline", "underline", "ring"] as const;
-const VARIANT_SET = new Set<string>(VARIANTS);
+const VARIANTS: readonly VuProgressVariant[] = ["default", "ring"];
 
 /**
  * @element vu-progress
@@ -46,6 +43,7 @@ const VARIANT_SET = new Set<string>(VARIANTS);
  * @csspart bar - Foreground fill in determinate mode.
  * @csspart buffer - Buffered segment behind the fill.
  * @csspart indeterminate - Animated segment in indeterminate mode.
+ * @csspart ring - Ring SVG (`variant="ring"` only).
  * @csspart track - Ring track stroke (`variant="ring"` only).
  *
  * @cssproperty --progress-track-size - Track block size; overridden by `size`.
@@ -54,29 +52,27 @@ const VARIANT_SET = new Set<string>(VARIANTS);
  * @cssproperty --progress-buffer-bg - Buffer segment color.
  * @cssproperty --progress-fill-bg - Foreground fill color.
  * @cssproperty --progress-indeterminate-width - Indeterminate segment width.
- * @cssproperty --progress-indeterminate-speed - Indeterminate animation duration.
- * @cssproperty --progress-ring-size - Ring diameter when `variant="ring"`.
- * @cssproperty --progress-ring-stroke - Ring stroke width when `variant="ring"`.
+ * @cssproperty --progress-indeterminate-speed - Indeterminate animation duration. Default: `var(--vu-duration-pulse)`.
+ * @cssproperty --progress-ring-size - Ring diameter when `variant="ring"` (default: the shared indicator scale).
+ * @cssproperty --progress-ring-stroke - Ring stroke width when `variant="ring"` (default `max(2px, size / 8)`).
  *
- * @property {VuProgressVariant} variant - Linear rail style or ring mode. Default: `"default"`.
+ * @property {VuProgressVariant} variant - Linear bar (`default`) or circular `ring`. Default: `"default"`.
  * @property {number} value - Determinate fill from 0 to max. Default: `0`.
  * @property {number} max - Maximum value for normalization. Default: `100`.
  * @property {number} buffer - Buffered amount behind the fill. Default: `0`.
  * @property {boolean} indeterminate - Animated unknown-progress mode. Default: `false`.
  * @property {VuProgressSize} size - Track thickness preset. Default: `"md"`.
- * @property {VuProgressTone} tone - Neutral rail weight behind the fill. Default: `"normal"`.
  * @property {boolean} block - Stretches to the container width. Default: `false`.
  * @property {VuProgressColor} color - Foreground fill intent token. Default: `"primary"`.
- * @property {string} speed - Indeterminate animation duration. Default: `"1s"`.
  * @property {string} label - Accessible name; empty uses locale catalog. Default: `""`.
  */
-@localized()
 @customElement("vu-progress")
+@localized()
 @withComponentPresets
 export class VuProgress extends LitElement {
   static override styles = progressStyles;
 
-  /** Linear rail style or ring mode. */
+  /** Linear bar (`default`) or circular `ring`. */
   @property({ type: String, reflect: true }) variant: VuProgressVariant = "default";
   /** Determinate fill from 0 to max. */
   @property({ type: Number }) value = 0;
@@ -88,14 +84,10 @@ export class VuProgress extends LitElement {
   @property({ type: Boolean, reflect: true }) indeterminate = false;
   /** Track thickness preset. */
   @property({ type: String, reflect: true }) size: VuProgressSize = "md";
-  /** Neutral rail weight behind the fill. */
-  @property({ type: String, reflect: true }) tone: VuProgressTone = "normal";
   /** Stretches to the container width. */
   @property({ type: Boolean, reflect: true }) block = false;
   /** Foreground fill intent token. */
   @property({ type: String, reflect: true }) color: VuProgressColor = "primary";
-  /** Indeterminate animation duration. */
-  @property({ type: String }) speed = "1s";
   /** Accessible name; empty uses locale catalog. */
   @property({ type: String }) label = "";
 
@@ -107,23 +99,25 @@ export class VuProgress extends LitElement {
     const explicit = this.label.trim();
     return (
       explicit ||
-      String(msg("Progress", {
-        id: "nu.progress.aria-label",
-        desc: "Accessible name for a progress bar.",
-      }))
+      String(
+        msg("Progress", {
+          id: "nu.progress.aria-label",
+          desc: "Accessible name for a progress bar.",
+        }),
+      )
     );
   }
 
+  /* ARIA and the drawn bar share one normalisation: non-finite value → 0,
+     non-finite / non-positive max → 100. */
   private _ariaValueNow(): number | typeof nothing {
     if (this.indeterminate) return nothing;
-    return Math.max(0, Math.min(this.value, this.max));
+    return clampProgressValue(this.value, this.max);
   }
 
   private _ariaValueText(): string | typeof nothing {
     if (this.indeterminate) return nothing;
-    const clamped = Math.max(0, Math.min(this.value, this.max));
-    const pct = this.max > 0 ? Math.round((clamped / this.max) * 100) : 0;
-    return `${pct}%`;
+    return `${Math.round(progressPercent(this.value, this.max))}%`;
   }
 
   override connectedCallback(): void {
@@ -131,19 +125,14 @@ export class VuProgress extends LitElement {
     this._syncHostVars();
   }
 
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("variant") && !VARIANTS.includes(this.variant)) {
+      devWarnInvalidPropValue(this, "variant", this.variant, VARIANTS, "default");
+      this.variant = "default";
+    }
+  }
+
   override updated(changed: PropertyValues<this>): void {
-    if (changed.has("variant") && !VARIANT_SET.has(this.variant)) {
-      devWarnOnceForHost(
-        this,
-        `invalid-variant:${this.variant}`,
-        `${devTag(this)} received invalid \`variant="${this.variant}"\`. Allowed: ${VARIANTS.join(", ")}.`,
-      );
-    }
-
-    if (changed.has("tone")) {
-      normalizeSurfaceTone(this.tone, this);
-    }
-
     if (
       this.indeterminate &&
       this.value > 0 &&
@@ -156,72 +145,62 @@ export class VuProgress extends LitElement {
       );
     }
 
-    if (
-      changed.has("speed") ||
-      changed.has("indeterminate") ||
-      changed.has("value")
-    ) {
+    if (changed.has("indeterminate") || changed.has("value")) {
       this._syncHostVars();
     }
   }
 
   private _syncHostVars(): void {
-    this.style.setProperty("--progress-indeterminate-speed", this.speed);
-    if (this.indeterminate && this.value > 0) {
-      const segment = Math.min(100, Math.max(0, this.value));
+    const raw = Number(this.value);
+    if (this.indeterminate && Number.isFinite(raw) && raw > 0) {
+      const segment = Math.min(100, raw);
       this.style.setProperty("--progress-indeterminate-width", `${segment}%`);
+      this.style.setProperty("--progress-indeterminate-scale", String(segment / 100));
     } else {
       this.style.removeProperty("--progress-indeterminate-width");
+      this.style.removeProperty("--progress-indeterminate-scale");
     }
   }
 
   private _renderLinear(widths: ReturnType<typeof progressWidths>) {
     return when(
       this.indeterminate,
-      () => html`
-        <div
-          part="indeterminate"
-          style=${styleMap({ animationName: indeterminateAnimationName(this, isServer) })}
-        ></div>
-      `,
+      () => html` <div part="indeterminate" class="linear-sweep"></div> `,
       () => html`
         <div
           part="buffer"
-          style=${styleMap({ inlineSize: `${widths.buffer}%` })}
+          class="linear-fill"
+          style=${styleMap({ "--progress-pct": `${widths.buffer}%` })}
         ></div>
         <div
           part="bar"
-          style=${styleMap({ inlineSize: `${widths.progress}%` })}
+          class="linear-fill"
+          style=${styleMap({ "--progress-pct": `${widths.progress}%` })}
         ></div>
       `,
     );
   }
 
-  private _ringArcStyle(percent: number) {
-    return styleMap({ "--progress-ring-pct": `${percent}%` });
+  /** Arc length as a pathLength-100 number; `stroke-dashoffset` eases between values. */
+  private _ringArc(part: "bar" | "buffer", percent: number) {
+    return svg`<circle
+      part=${part}
+      class=${percent > 0 ? "ring-arc" : "ring-arc is-empty"}
+      pathLength="100"
+      style=${styleMap({ "--progress-ring-pct": `${percent}%`, "--progress-ring-value": String(percent) })}
+    ></circle>`;
   }
 
   private _renderRing(widths: ReturnType<typeof progressWidths>) {
+    if (this.indeterminate) {
+      return html`<span part="indeterminate" class="ring-spinner" aria-hidden="true"></span>`;
+    }
     return html`
-      <div part="ring" aria-hidden="true">
-        <div part="track"></div>
-        ${when(
-          this.indeterminate,
-          () => html`<div part="indeterminate"></div>`,
-          () => html`
-            ${when(
-              this.buffer > 0,
-              () => html`
-                <div
-                  part="buffer"
-                  style=${this._ringArcStyle(widths.buffer)}
-                ></div>
-              `,
-            )}
-            <div part="bar" style=${this._ringArcStyle(widths.progress)}></div>
-          `,
-        )}
-      </div>
+      <svg part="ring" aria-hidden="true" focusable="false">
+        <circle part="track"></circle>
+        ${this.buffer > 0 ? this._ringArc("buffer", widths.buffer) : nothing}
+        ${this._ringArc("bar", widths.progress)}
+      </svg>
     `;
   }
 
@@ -234,7 +213,7 @@ export class VuProgress extends LitElement {
         role="progressbar"
         aria-label=${this._ariaLabel()}
         aria-valuemin="0"
-        aria-valuemax=${this.max}
+        aria-valuemax=${normalizeProgressMax(this.max)}
         aria-valuenow=${this._ariaValueNow()}
         aria-valuetext=${ifDefined(this._ariaValueText())}
       >

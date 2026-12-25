@@ -5,12 +5,20 @@ import {
   glassReducedTransparency,
 } from "../internals/styles/glass-surface.css.js";
 import { controlSizeMetricsTokens } from "../internals/styles/control-size-metrics.css.js";
+import {
+  overlaySurface,
+  overlaySurfaceModal,
+  overlaySurfaceTokens,
+} from "../internals/styles/overlay-surface.css.js";
+import { iconButton, iconButtonTokens } from "../internals/styles/icon-button.css.js";
 
 export const drawerStyles = css`
   ${overlaySurfaceGuard}
   ${glassOverlayHost}
   ${glassReducedTransparency}
   ${controlSizeMetricsTokens}
+  ${overlaySurfaceTokens}
+  ${iconButtonTokens}
 
   :host {
     display: block;
@@ -18,18 +26,19 @@ export const drawerStyles = css`
     font-family: var(--vu-font-sans);
     position: fixed;
     inset: 0;
-    z-index: 1000;
+    /* Scrim layer (the panel itself sits in the top layer). */
+    z-index: var(--vu-z-modal);
 
     --drawer-panel-bg: var(--vu-color-overlay);
     --drawer-panel-fg: var(--vu-color-overlay-foreground);
-    --drawer-panel-hover: var(--vu-color-overlay-hover);
-    --drawer-soft-bg: var(--vu-color-surface-secondary);
-    --drawer-soft-fg: var(--vu-color-surface-secondary-foreground);
-    --drawer-strong-bg: var(--vu-color-surface-tertiary);
-    --drawer-strong-fg: var(--vu-color-surface-tertiary-foreground);
-
-    --drawer-edge: var(--vu-color-border);
-    --drawer-shadow: var(--vu-shadow-overlay);
+    /* Content-side corners: one system constant for every overlay. */
+    --drawer-radius: var(--vu-radius-overlay);
+    /* Resolved surface pair (overlay material). */
+    --drawer-surface-bg: var(--drawer-panel-bg);
+    --drawer-surface-fg: var(--drawer-panel-fg);
+    /* Material: nearly opaque, so the dark scrim never greys the panel. It ignores the lower
+       glass fill on purpose; reduced transparency goes fully opaque (module). */
+    --drawer-fill: 96%;
 
     --drawer-pad-sm: var(--vu-space-2);
     --drawer-pad-md: var(--vu-space-3-5);
@@ -38,55 +47,52 @@ export const drawerStyles = css`
     --drawer-header-pad: var(--drawer-pad-md);
     --drawer-body-pad: var(--drawer-pad-md);
     --drawer-footer-pad: var(--drawer-pad-md);
-    --drawer-radius: var(--vu-radius-md);
     --drawer-width: 20rem;
     --drawer-height: 100%;
     --drawer-backdrop-color: var(--vu-color-backdrop);
     /* Dense overlay dismiss — below Role A sm hit targets so chrome doesn't dominate the panel. */
     --drawer-close-size: var(--vu-space-7);
     --drawer-close-icon-size: var(--vu-font-size-sm);
+    --drawer-inset: var(--vu-space-3);
     --drawer-panel-left: 0px;
     --drawer-panel-top: 0px;
+
+    /* Role C′ overlay surface (shared module), one elevation step up for modals. */
+    ${overlaySurfaceModal}
+    --overlay-surface-bg: color-mix(
+      in oklab,
+      var(--drawer-surface-bg) var(--drawer-fill),
+      transparent
+    );
+    --overlay-surface-fg: var(--drawer-surface-fg);
+    /* Edge-attached corners stay square; the side rules round the content-side corners. */
+    --overlay-surface-radius: 0;
+    --overlay-surface-pad: 0;
+    --overlay-surface-backdrop-filter: blur(var(--vu-blur-lg)) saturate(1.8);
+
+    --icon-button-size: var(--drawer-close-size);
+    --icon-button-icon-size: var(--drawer-close-icon-size);
+    /* Panel-relative muted glyph. */
+    --icon-button-fg: color-mix(in oklab, currentColor 65%, transparent);
   }
 
   .edge-anchor {
     position: fixed;
     top: 0;
     block-size: 100vh;
+    block-size: 100dvh;
     inline-size: 0;
     pointer-events: none;
     visibility: hidden;
   }
 
+  /* side is logical: left = inline-start, right = inline-end (mirrors in RTL). */
   :host([side="left"]) .edge-anchor {
     inset-inline-start: 0;
   }
 
   :host([side="right"]) .edge-anchor {
     inset-inline-end: 0;
-  }
-
-  :host([tone="subtle"]) {
-    --drawer-panel-bg: var(--vu-color-surface-secondary);
-    --drawer-panel-fg: var(--vu-color-surface-secondary-foreground);
-    --drawer-soft-bg: var(--vu-color-surface-secondary);
-    --drawer-soft-fg: var(--vu-color-surface-secondary-foreground);
-    --drawer-strong-bg: var(--vu-color-surface-secondary);
-    --drawer-strong-fg: var(--vu-color-surface-secondary-foreground);
-  }
-
-  :host([tone="strong"]) {
-    --drawer-panel-bg: var(--vu-color-surface-tertiary);
-    --drawer-panel-fg: var(--vu-color-surface-tertiary-foreground);
-    --drawer-panel-hover: color-mix(
-      in oklab,
-      var(--drawer-panel-bg) 92%,
-      var(--drawer-panel-fg) 8%
-    );
-    --drawer-soft-bg: var(--vu-color-surface-tertiary);
-    --drawer-soft-fg: var(--vu-color-surface-tertiary-foreground);
-    --drawer-strong-bg: var(--vu-color-foreground);
-    --drawer-strong-fg: var(--vu-color-background);
   }
 
   :host([size="sm"]) {
@@ -113,18 +119,7 @@ export const drawerStyles = css`
     --drawer-close-icon-size: var(--vu-font-size-md);
   }
 
-  :host([radius="sm"]) {
-    --drawer-radius: var(--vu-radius-sm);
-  }
-
-  :host([radius="md"]) {
-    --drawer-radius: var(--vu-radius-md);
-  }
-
-  :host([radius="lg"]) {
-    --drawer-radius: var(--vu-radius-lg);
-  }
-
+  /* Scrim: opacity faded by WAAPI (scrim.ts) on open / close; never a CSS transition. */
   .overlay {
     position: absolute;
     inset: 0;
@@ -132,7 +127,6 @@ export const drawerStyles = css`
     background: var(--drawer-backdrop-color);
     opacity: 0;
     pointer-events: none;
-    transition: opacity var(--vu-duration-normal) var(--vu-ease-out-cubic);
   }
 
   :host([open]) .overlay {
@@ -140,31 +134,20 @@ export const drawerStyles = css`
     pointer-events: auto;
   }
 
+  ${overlaySurface(".panel")}
+
   .panel {
     position: fixed;
     inset-block-start: var(--drawer-panel-top, 0);
     inset-inline-start: var(--drawer-panel-left, 0);
     display: flex;
     flex-direction: column;
-    box-sizing: border-box;
     inline-size: var(--drawer-width);
     block-size: 100vh;
+    block-size: 100dvh;
     max-block-size: 100vh;
+    max-block-size: 100dvh;
     margin: 0;
-    border-radius: var(--drawer-radius);
-    color: var(--drawer-panel-fg);
-    background: color-mix(
-      in oklab,
-      var(--drawer-panel-bg) var(--vu-overlay-fill, 100%),
-      transparent
-    );
-
-    box-shadow: none;
-    backdrop-filter: var(--vu-overlay-backdrop-filter);
-    -webkit-backdrop-filter: var(--vu-overlay-backdrop-filter);
-
-    border: var(--vu-border-width) solid transparent;
-    z-index: 2;
     /* Body scrolls; keep panel visible so close-button focus ring is not cropped. */
     overflow: visible;
     pointer-events: none;
@@ -185,48 +168,146 @@ export const drawerStyles = css`
   :host([side="left"]) .panel {
     inset-block-start: 0;
     inset-inline-start: 0;
+    /* Release the popover UA style's 0: in an RTL section of an LTR page it would win. */
+    inset-inline-end: auto;
+    border-start-end-radius: var(--drawer-radius);
+    border-end-end-radius: var(--drawer-radius);
   }
 
   :host([side="right"]) .panel {
     inset-block-start: 0;
     inset-inline-end: 0;
     inset-inline-start: auto;
+    border-start-start-radius: var(--drawer-radius);
+    border-end-start-radius: var(--drawer-radius);
   }
 
-  :host([variant="elevated"]) .panel {
-    border-color: var(--drawer-edge);
-    box-shadow: var(--drawer-shadow);
+  /* ── Bottom sheet: viewport-wide anchor, centred panel, rounded top, grabber ── */
+  :host([side="bottom"]) .edge-anchor {
+    inset-block: auto 0;
+    inset-inline: 0;
+    block-size: 0;
+    inline-size: auto;
   }
 
-  :host([variant="outline"]) .panel {
-    border-color: var(--drawer-edge);
-    background: transparent;
+  :host([side="bottom"]) .panel {
+    /* The popover UA style sets every inset to 0; with top also set an auto-height panel would
+       stretch to fill the gap. Release the far edges so it hugs its content. */
+    inset-block-end: auto;
+    inset-inline-end: auto;
+    inline-size: min(100vw, var(--drawer-sheet-width, 36rem));
+    block-size: auto;
+    max-block-size: min(88vh, var(--drawer-sheet-max-height, 40rem));
+    max-block-size: min(88dvh, var(--drawer-sheet-max-height, 40rem));
+    border-start-start-radius: var(--drawer-sheet-radius, var(--vu-radius-2xl));
+    border-start-end-radius: var(--drawer-sheet-radius, var(--vu-radius-2xl));
   }
 
-  :host([variant="soft"]) .panel {
-    background: color-mix(
-      in oklab,
-      var(--drawer-soft-bg) var(--vu-overlay-fill, 100%),
-      transparent
-    );
-    color: var(--drawer-soft-fg);
+  /* Snap points: the sheet stands on the bottom edge and only its height changes. */
+  :host([side="bottom"]) .panel.snaps {
+    inset-block: auto 0;
+    block-size: var(--drawer-snap-size);
+    max-block-size: 100vh;
+    max-block-size: 100dvh;
   }
 
-  :host([variant="filled"]) .panel {
-    background: color-mix(
-      in oklab,
-      var(--drawer-strong-bg) var(--vu-overlay-fill, 100%),
-      transparent
-    );
-    color: var(--drawer-strong-fg);
-    box-shadow: var(--drawer-shadow);
+  /* Detached: inset from the window edges, every corner rounded. */
+  :host([detached][side]) .panel {
+    border-radius: var(--drawer-radius);
+    /* Its translate is animated by script; nothing may transition it as well. */
+    transition: none;
   }
 
-  :host([variant="ghost"]) .panel {
-    background: transparent;
-    box-shadow: none;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
+  :host([detached]:is([side="left"], [side="right"])) .panel {
+    inset-block-start: var(--drawer-inset);
+    block-size: calc(100vh - 2 * var(--drawer-inset));
+    block-size: calc(100dvh - 2 * var(--drawer-inset));
+    max-inline-size: calc(100vw - 2 * var(--drawer-inset));
+  }
+
+  :host([detached][side="left"]) .panel {
+    inset-inline-start: var(--drawer-inset);
+  }
+
+  :host([detached][side="right"]) .panel {
+    inset-inline-end: var(--drawer-inset);
+  }
+
+  :host([detached][side="bottom"]) .panel {
+    inset-block: auto var(--drawer-inset);
+    inline-size: min(100vw - 2 * var(--drawer-inset), var(--drawer-sheet-width, 36rem));
+    border-radius: var(--drawer-sheet-radius, var(--vu-radius-2xl));
+  }
+
+  :host([detached][side="bottom"]) .panel.snaps {
+    max-block-size: calc(100vh - 2 * var(--drawer-inset));
+    max-block-size: calc(100dvh - 2 * var(--drawer-inset));
+  }
+
+  .grabber-zone {
+    display: none;
+  }
+
+  :host([side="bottom"]) .grabber-zone {
+    display: flex;
+    flex-shrink: 0;
+    align-items: flex-start;
+    justify-content: center;
+    /* Short strip: the header below is a drag handle too, so the title can sit close to the grabber. */
+    block-size: var(--vu-space-3);
+    padding-block-start: var(--vu-space-2);
+    position: relative;
+    z-index: 1;
+    pointer-events: auto;
+    /* Vertical drag belongs to the sheet, not to page scroll. */
+    touch-action: none;
+    cursor: grab;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :host([side="bottom"]) .grabber-zone:active {
+    cursor: grabbing;
+  }
+
+  .grabber {
+    inline-size: var(--vu-space-9);
+    block-size: var(--vu-space-1-25);
+    border-radius: var(--vu-radius-full);
+    background: color-mix(in oklab, var(--vu-color-foreground) 28%, transparent);
+  }
+
+  /* A handle to resize with: full target size, taken from the header padding below it. */
+  :host([side="bottom"]) .snaps .grabber-zone {
+    align-items: center;
+    block-size: var(--vu-target-min);
+    padding: 0;
+  }
+
+  :host([side="bottom"]) .snaps .header {
+    padding-block-start: var(--vu-space-1);
+  }
+
+  .snaps .grabber {
+    transition: background-color var(--vu-duration-normal) var(--vu-ease-out-cubic);
+  }
+
+  .snaps .grabber-zone:focus-visible {
+    outline: none;
+  }
+
+  .snaps .grabber-zone:focus-visible .grabber {
+    background: var(--vu-color-accent-text);
+    box-shadow: var(--vu-focus-ring);
+  }
+
+  @media (hover: hover) {
+    .snaps .grabber-zone:hover .grabber {
+      background: color-mix(in oklab, var(--vu-color-foreground) 50%, transparent);
+    }
+  }
+
+  :host([side="bottom"]:not([handleonly])) .header {
+    touch-action: none;
   }
 
   /* Panel is a focus fallback for empty drawers — never paint a control focus ring on the sheet. */
@@ -265,6 +346,10 @@ export const drawerStyles = css`
   :host:not(:has([slot="header"])):not([closable]) .header {
     display: none;
   }
+  /* Hide empty header only when there is no dismiss chrome to host. */
+  :host([data-vu-slots]:not([data-vu-slots~="header"]):not([closable])) .header {
+    display: none;
+  }
 
   .body {
     display: block;
@@ -276,6 +361,13 @@ export const drawerStyles = css`
     -webkit-overflow-scrolling: touch;
   }
 
+  /* Inside the edge: the panel clips anything drawn around the body. */
+  .body:focus-visible {
+    outline: none;
+    border-radius: var(--vu-radius-sm);
+    box-shadow: var(--vu-focus-ring-inset);
+  }
+
   .body[hidden] {
     display: none;
   }
@@ -283,10 +375,25 @@ export const drawerStyles = css`
   :host:not(:has([slot="body"])) .body {
     display: none;
   }
+  :host([data-vu-slots]:not([data-vu-slots~="body"])) .body {
+    display: none;
+  }
 
   .footer {
     display: block;
     padding: var(--drawer-footer-pad);
+  }
+
+  /* Actions keep a gap, alone or in a wrapper: JSX drops the white space between two buttons. */
+  .footer slot,
+  .footer ::slotted(div) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--vu-space-2);
+  }
+  .footer ::slotted(:not(vu-button)) {
+    flex: 1 1 auto;
   }
 
   .footer[hidden] {
@@ -296,65 +403,51 @@ export const drawerStyles = css`
   :host:not(:has([slot="footer"])) .footer {
     display: none;
   }
+  :host([data-vu-slots]:not([data-vu-slots~="footer"])) .footer {
+    display: none;
+  }
 
   [part="header-divider"][hidden],
   [part="footer-divider"][hidden] {
     display: none !important;
   }
 
+  ${iconButton(".close-button")}
+
+  /* Dismiss: a small filled circle in the neutral fill scale with a muted glyph. */
   .close-button {
+    background: var(--vu-color-fill);
+    --icon-button-hover-bg: color-mix(in oklab, var(--vu-color-foreground) 18%, transparent);
     position: absolute;
-    top: var(--drawer-header-pad);
+    inset-block-start: var(--drawer-header-pad);
     inset-inline-end: var(--drawer-header-pad);
-    z-index: 10;
+    /* Above the header row (z-index 0), which spans the same corner. */
+    z-index: 1;
     pointer-events: auto;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    inline-size: var(--drawer-close-size);
-    block-size: var(--drawer-close-size);
-    padding: 0;
-    border: 0;
-    border-radius: var(--vu-radius-full);
-    background: transparent;
-    color: var(--vu-color-muted);
-    font-size: var(--drawer-close-icon-size);
     line-height: 0;
-    cursor: var(--vu-cursor-interactive);
     -webkit-tap-highlight-color: transparent;
-    transition:
-      color var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      background-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      transform var(--vu-duration-fast) var(--vu-ease-out-cubic);
   }
 
-  .close-button vu-icon {
-    display: inline-flex;
-    font-size: 1em;
-    width: 1em;
-    height: 1em;
+  /* Bottom sheet: the grabber strip sits above the header, so the dismiss drops by its height (12 + 8) to
+     share the title row instead of floating in the grabber strip. */
+  :host([side="bottom"]) .close-button {
+    inset-block-start: calc(var(--vu-space-3) + var(--vu-space-2) + var(--drawer-header-pad));
   }
 
-  .close-button:active {
-    transform: scale(0.94);
-    background: color-mix(in oklab, var(--vu-color-foreground) 18%, transparent);
+  :host([side="bottom"]) .snaps .close-button {
+    inset-block-start: var(--vu-target-min);
   }
 
   @media (hover: hover) {
     .close-button:hover {
-      color: var(--vu-color-foreground);
-      background: color-mix(in oklab, var(--vu-color-foreground) 12%, transparent);
+      --icon-button-fg: currentColor;
     }
-  }
-
-  .close-button:focus-visible {
-    outline: none;
-    box-shadow: var(--vu-focus-ring);
   }
 
   ::slotted([slot="header"]) {
     font-size: var(--vu-font-size-md);
     font-weight: var(--vu-font-weight-semibold);
+    letter-spacing: var(--vu-tracking-title);
     color: inherit;
     box-sizing: border-box;
   }
@@ -365,21 +458,7 @@ export const drawerStyles = css`
     height: 1em;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .overlay,
-    .close-button {
-      transition-duration: var(--vu-duration-instant);
-    }
-    .close-button:active {
-      transform: none;
-    }
-  }
-
   @media (prefers-contrast: more) {
-    :host([variant="outline"]) .panel {
-      border-color: var(--drawer-edge);
-    }
-
     .close-button:focus-visible {
       box-shadow: none;
       outline: calc(var(--vu-border-width-emphasis) * 2) solid currentColor;
@@ -388,31 +467,47 @@ export const drawerStyles = css`
   }
 
   @media (prefers-reduced-transparency: reduce) {
+    /* glassReducedTransparency forces the fill to 100%; keep the panel colour. */
+    .panel {
+      background-color: var(--overlay-surface-bg);
+    }
+
     .overlay {
-      background-color: color-mix(
-        in oklab,
-        var(--drawer-backdrop-color) 95%,
-        CanvasText 5%
-      );
+      background-color: color-mix(in oklab, var(--drawer-backdrop-color) 95%, CanvasText 5%);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .snaps .grabber {
+      transition-duration: var(--vu-duration-instant);
     }
   }
 
   @media (forced-colors: active) {
+    .grabber {
+      background: CanvasText;
+    }
+
+    .snaps .grabber-zone:focus-visible .grabber {
+      background: Highlight;
+      outline: var(--vu-border-width-emphasis) solid Highlight;
+      outline-offset: var(--vu-border-width-emphasis);
+    }
+
+    .body:focus-visible {
+      outline: var(--vu-border-width-emphasis) solid Highlight;
+      outline-offset: calc(-1 * var(--vu-border-width-emphasis));
+    }
+
     .panel {
       border: var(--vu-border-width-emphasis) solid CanvasText;
       box-shadow: none;
     }
 
-    .overlay {
+    :host([open]) .overlay {
       forced-color-adjust: none;
       background: Canvas;
       opacity: 0.85;
-    }
-
-    .close-button:focus-visible {
-      outline: var(--vu-border-width-emphasis) solid CanvasText;
-      outline-offset: var(--vu-space-half);
-      box-shadow: none;
     }
   }
 `;

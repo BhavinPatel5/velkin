@@ -36,7 +36,11 @@ export interface Props {
 }
 defineOptions({ name: "Pagination" });
 
-const vueProps = defineProps<Props>();
+const vueProps = withDefaults(defineProps<Props>(), {
+  loading: undefined,
+  progress: undefined,
+  jump: undefined,
+});
 
 const attrs = useAttrs();
 const __velkinM0 = defineModel<Props["currentPage"] | undefined>("currentPage", {
@@ -51,7 +55,8 @@ const vDefaults = {
   },
 };
 
-let hasRendered = false;
+/** Props that the app has passed at least once. */
+const passed = new Set<string>();
 
 const emit = defineEmits<{
   (e: "vu-change", payload: CustomEvent<VuPaginationChangeDetail>): void;
@@ -62,13 +67,15 @@ const slots = useSlots() as Slots;
 const render = () => {
   const eventProps = {
     onVuChange: (event: CustomEvent<VuPaginationChangeDetail>) => {
-      const __d = (event as CustomEvent<Record<string, unknown>>).detail;
-      __velkinM0.value =
-        __d != null &&
-        typeof __d === "object" &&
-        Object.prototype.hasOwnProperty.call(__d, "currentPage")
-          ? ((__d as Record<string, unknown>)["currentPage"] as Props["currentPage"])
-          : undefined;
+      if (event.target === event.currentTarget) {
+        const __d = (event as CustomEvent<Record<string, unknown>>).detail;
+        __velkinM0.value =
+          __d != null &&
+          typeof __d === "object" &&
+          Object.prototype.hasOwnProperty.call(__d, "currentPage")
+            ? ((__d as Record<string, unknown>)["currentPage"] as Props["currentPage"])
+            : undefined;
+      }
       emit("vu-change", event as CustomEvent<VuPaginationChangeDetail>);
     },
   };
@@ -76,14 +83,14 @@ const render = () => {
 
   for (const p in vueProps) {
     const v = vueProps[p as keyof Props];
-    if (v !== undefined || hasRendered) {
+    if (v !== undefined) passed.add(p);
+    if (passed.has(p)) {
       (props[p as keyof Props] as unknown) = v ?? defaults[p as keyof Props];
     }
   }
 
-  hasRendered = true;
-
-  (props as unknown as Record<string, unknown>)["currentPage"] = __velkinM0.value;
+  if (__velkinM0.value !== undefined)
+    (props as unknown as Record<string, unknown>)["currentPage"] = __velkinM0.value;
 
   return h("vu-pagination", { ...attrs, ...props }, assignSlotNodes(slots));
 };

@@ -1,3 +1,4 @@
+import { localized } from "@lit/localize";
 import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, queryAssignedElements } from "lit/decorators.js";
 import { VuListitem } from "../list-item/list-item.js";
@@ -6,24 +7,16 @@ import {
   applyListSelectedValues,
   isListSubheader,
   listFocusableItems,
+  listProposedSelection,
   listSelectionAfterActivate,
 } from "./internals/list-selection.js";
 import { findListTypeaheadMatch, listItemLabel } from "./internals/list-typeahead.js";
 import { listStyles } from "./list.style.js";
-import type {
-  VuListChangeDetail,
-  VuListSelectionMode,
-  VuListSize,
-  VuListTone,
-} from "./list.types.js";
+import type { VuListChangeDetail, VuListSelectionMode, VuListSize } from "./list.types.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
+import { msg } from "../internals/utils/localize.js";
 
-export type {
-  VuListChangeDetail,
-  VuListSelectionMode,
-  VuListSize,
-  VuListTone,
-} from "./list.types.js";
+export type { VuListChangeDetail, VuListSelectionMode, VuListSize } from "./list.types.js";
 export type { VuListitemActivateDetail, VuListitemSize } from "../list-item/list-item.types.js";
 
 const TYPEAHEAD_RESET_MS = 500;
@@ -47,8 +40,6 @@ const TYPEAHEAD_RESET_MS = 500;
  * @property {string[] | undefined} selectedValues - Controlled selection tokens; omit for uncontrolled mode.
  * @property {string[]} defaultSelectedValues - Initial selection when uncontrolled. Default: `[]`.
  * @property {VuListSize} size - Default row density. Default: `"md"`.
- * @property {VuListTone} tone - Neutral surface weight for the list shell. Default: `"normal"`.
- * @property {boolean} dense - Compact rows on the list and items. Default: `false`.
  * @property {boolean} autofocus - Focuses the first row after first render. Default: `false`.
  * @property {string} ariaLabel - Accessible name when there is no visible list label. Default: `""`.
  *
@@ -61,6 +52,7 @@ const TYPEAHEAD_RESET_MS = 500;
  * @csspart base - Bordered list surface wrapping the default slot.
  */
 @customElement("vu-list")
+@localized()
 @withComponentPresets
 export class VuList extends LitElement implements ListRowKeyboardHost {
   static override styles = listStyles;
@@ -85,14 +77,6 @@ export class VuList extends LitElement implements ListRowKeyboardHost {
   @property({ type: String, reflect: true })
   size: VuListSize = "md";
 
-  /** Neutral surface weight for the list shell. */
-  @property({ type: String, reflect: true })
-  tone: VuListTone = "normal";
-
-  /** Compact rows on the list and items. */
-  @property({ type: Boolean, reflect: true })
-  dense = false;
-
   /** Focuses the first row after first render. */
   @property({ type: Boolean, reflect: true })
   override autofocus = false;
@@ -109,9 +93,6 @@ export class VuList extends LitElement implements ListRowKeyboardHost {
   private _typeaheadBuffer = "";
   private _typeaheadTimer: ReturnType<typeof setTimeout> | undefined;
 
-  /** Suppresses prop→item sync while pushing selection from an activation. */
-  private _syncingSelectedValues = false;
-
   private _defaultsApplied = false;
 
   private _onItemActivate = (event: Event) => {
@@ -119,8 +100,26 @@ export class VuList extends LitElement implements ListRowKeyboardHost {
     const item = custom.detail?.item;
     if (!item || this.selection === "none") return;
 
+    /* Controlled: emit the proposal only — rows and `selectedValues` stay untouched
+       until the parent assigns new `selectedValues` (it may veto the change). */
+    if (this.selectedValues !== undefined) {
+      const proposed = listProposedSelection(this._items, this.selection, item);
+      this._emitChange(proposed.items, proposed.values);
+      return;
+    }
+
     const selectedValues = listSelectionAfterActivate(this._items, this.selection, item);
     this._commitSelection(selectedValues);
+  };
+
+  /** Keeps the roving tab stop on the row the user last focused (click or keyboard). */
+  private _onFocusIn = (event: FocusEvent) => {
+    const row = event.composedPath().find((node): node is VuListitem => node instanceof VuListitem);
+    if (!row) return;
+    const index = this.focusableItems().indexOf(row);
+    if (index < 0 || index === this._focusedIndex) return;
+    this._focusedIndex = index;
+    this._syncTabIndices();
   };
 
   private get _listRole(): "list" | "listbox" {
@@ -132,9 +131,15 @@ export class VuList extends LitElement implements ListRowKeyboardHost {
     return this._internalSelectedValues;
   }
 
+  /** `ariaLabel` prop, else the `aria-label` attribute; a listbox falls back to a default name. */
   private get _ariaLabel(): string | typeof nothing {
-    const label = this.ariaLabel.trim();
-    return label ? label : nothing;
+    const label = this.ariaLabel.trim() || (this.getAttribute("aria-label") ?? "").trim();
+    if (label) return label;
+    if (this._listRole !== "listbox") return nothing;
+    return msg("Options", {
+      id: "nu.list.default-label",
+      desc: "Accessible name of a selectable list when the author gives none.",
+    });
   }
 
   focusableItems(): VuListitem[] {
@@ -184,22 +189,40 @@ export class VuList extends LitElement implements ListRowKeyboardHost {
   override connectedCallback(): void {
     super.connectedCallback();
     this.addEventListener("vu-activate", this._onItemActivate);
+    this.addEventListener("focusin", this._onFocusIn);
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.removeEventListener("vu-activate", this._onItemActivate);
+    this.removeEventListener("focusin", this._onFocusIn);
     if (this._typeaheadTimer) clearTimeout(this._typeaheadTimer);
+  }
+
+  /* The standard `aria-label` attribute is not the `ariaLabel` prop's attribute
+     (`arialabel`); observe it so the inner role element is renamed. */
+  static override get observedAttributes(): string[] {
+    return [...super.observedAttributes, "aria-label"];
+  }
+
+  override attributeChangedCallback(
+    name: string,
+    oldValue: string | null,
+    value: string | null,
+  ): void {
+    super.attributeChangedCallback(name, oldValue, value);
+    if (name === "aria-label") this.requestUpdate();
   }
 
   override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
 
+    if (changed.has("size")) this._relayListContext();
+
     if (
-      (changed.has("selectedValues") ||
-        changed.has("selection") ||
-        changed.has("defaultSelectedValues")) &&
-      !this._syncingSelectedValues
+      changed.has("selectedValues") ||
+      changed.has("selection") ||
+      changed.has("defaultSelectedValues")
     ) {
       this._applySelectionFromHost();
       this._syncTabIndices();
@@ -239,15 +262,11 @@ export class VuList extends LitElement implements ListRowKeyboardHost {
 
   private _commitSelection(selectedValues: string[]): void {
     const selectedItems = this._items.filter((i) => i.selected && !isListSubheader(i));
+    this._internalSelectedValues = [...selectedValues];
+    this._emitChange(selectedItems, selectedValues);
+  }
 
-    this._syncingSelectedValues = true;
-    if (this.selectedValues === undefined) {
-      this._internalSelectedValues = [...selectedValues];
-    } else {
-      this.selectedValues = [...selectedValues];
-    }
-    this._syncingSelectedValues = false;
-
+  private _emitChange(selectedItems: VuListitem[], selectedValues: string[]): void {
     this.dispatchEvent(
       new CustomEvent<VuListChangeDetail>("vu-change", {
         detail: { selectedItems, selectedValues },
@@ -276,6 +295,7 @@ export class VuList extends LitElement implements ListRowKeyboardHost {
   private _relayListContext(): void {
     for (const item of this._items ?? []) {
       item.listSelectionMode = this.selection;
+      item.listSize = this.size;
     }
   }
 
@@ -290,7 +310,6 @@ export class VuList extends LitElement implements ListRowKeyboardHost {
   }
 
   private _onSlotChange(): void {
-    if (this._syncingSelectedValues) return;
     this._applyDefaultSelectionIfNeeded();
     this._applySelectionFromHost();
     const focusable = this.focusableItems();

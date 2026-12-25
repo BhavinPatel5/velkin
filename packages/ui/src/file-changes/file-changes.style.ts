@@ -1,0 +1,263 @@
+import { css } from "lit";
+import { forcedColorsFocusRing } from "../internals/styles/forced-colors.css.js";
+
+export const fileChangesStyles = css`
+  :host {
+    display: block;
+    box-sizing: border-box;
+    font-family: var(--vu-font-sans);
+    color: var(--vu-color-foreground);
+    --fc-font-size: var(--vu-font-size-sm);
+    --fc-row: var(--vu-row-height-sm);
+  }
+
+  :host([size="sm"]) {
+    --fc-font-size: var(--vu-font-size-xs);
+  }
+
+  :host([size="lg"]) {
+    --fc-font-size: var(--vu-font-size-md);
+    --fc-row: var(--vu-row-height-md);
+  }
+
+  :host([hidden]) {
+    display: none !important;
+  }
+
+  [part="base"] {
+    background: var(--vu-color-surface);
+    border: var(--vu-border-width) solid var(--vu-color-border);
+    border-radius: var(--vu-radius-lg);
+    overflow: hidden;
+  }
+
+  [part="header"] {
+    display: flex;
+    align-items: center;
+    gap: var(--vu-space-2-5);
+    min-block-size: calc(var(--vu-space-1) * 10);
+    padding-inline: var(--vu-space-3) var(--vu-space-1-5);
+    border-block-end: var(--vu-border-width) solid var(--vu-color-separator);
+    font-size: var(--fc-font-size);
+  }
+
+  [part="title"] {
+    font-weight: var(--vu-font-weight-semibold);
+  }
+
+  [part="stats"],
+  .counts {
+    display: inline-flex;
+    gap: var(--vu-space-1-5);
+    font-family: var(--vu-font-mono);
+    font-size: var(--vu-font-size-xs);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .added {
+    color: var(--vu-color-success-text);
+  }
+
+  /* On the hover fill the plain success text falls below 4.5:1. */
+  .file:hover .added {
+    color: color-mix(in oklab, var(--vu-color-success-text) 80%, var(--vu-color-foreground));
+  }
+
+  .removed {
+    color: var(--vu-color-danger-text);
+  }
+
+  .all-actions {
+    display: flex;
+    gap: var(--vu-space-half);
+    margin-inline-start: auto;
+  }
+
+  .action-text {
+    font-size: var(--vu-font-size-xs);
+    font-weight: var(--vu-font-weight-medium);
+    color: var(--vu-color-muted);
+  }
+
+  .action-text.strong {
+    color: inherit;
+    font-weight: var(--vu-font-weight-semibold);
+  }
+
+  [part="list"] {
+    margin: 0;
+    padding: var(--vu-space-1);
+    list-style: none;
+  }
+
+  .file {
+    display: flex;
+    align-items: center;
+    gap: var(--vu-space-1);
+    border-radius: var(--vu-radius-md);
+  }
+
+  @media (hover: hover) {
+    .file:hover {
+      background: var(--vu-color-fill-secondary);
+    }
+  }
+
+  .open {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--vu-space-2-5);
+    min-block-size: var(--fc-row);
+    padding-inline: var(--vu-space-2);
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: var(--fc-font-size);
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .open:focus-visible {
+    outline: none;
+    box-shadow: var(--vu-focus-ring);
+  }
+
+  ${forcedColorsFocusRing(".open:focus-visible")}
+
+  /* A, M, D, R in a small tile tinted by the kind. */
+  .kind {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    border-radius: var(--vu-radius-sm);
+    font-family: var(--vu-font-mono);
+    font-size: var(--vu-font-size-2xs);
+    font-weight: var(--vu-font-weight-bold);
+    color: var(--vu-color-warning-soft-foreground);
+    background: var(--vu-color-warning-soft);
+  }
+
+  .file[data-kind="added"] .kind {
+    color: var(--vu-color-success-soft-foreground);
+    background: var(--vu-color-success-soft);
+  }
+
+  .file[data-kind="deleted"] .kind {
+    color: var(--vu-color-danger-soft-foreground);
+    background: var(--vu-color-danger-soft);
+  }
+
+  .file[data-kind="renamed"] .kind {
+    color: var(--vu-color-accent-soft-foreground);
+    background: var(--vu-color-accent-soft);
+  }
+
+  /* File name first, its folder after it in secondary text (truncates first). */
+  .path {
+    flex: 1 1 auto;
+    min-inline-size: 0;
+    display: flex;
+    align-items: baseline;
+    gap: var(--vu-space-1-5);
+    overflow: hidden;
+    white-space: nowrap;
+    direction: ltr;
+    text-align: left;
+  }
+
+  .base {
+    flex: 0 0 auto;
+    font-weight: var(--vu-font-weight-medium);
+  }
+
+  .dir {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--vu-color-muted);
+    font-size: var(--vu-font-size-xs);
+  }
+
+  .file[data-kind="deleted"] .base {
+    text-decoration: line-through;
+    text-decoration-color: color-mix(in oklab, var(--vu-color-danger-text) 60%, transparent);
+  }
+
+  .row-actions {
+    display: flex;
+    flex: 0 0 auto;
+    gap: var(--vu-space-half);
+    opacity: 0;
+    transition: opacity var(--vu-duration-fast) var(--vu-ease-out-cubic);
+  }
+
+  .row-actions vu-icon {
+    color: var(--vu-color-muted);
+  }
+
+  /* Row actions show on hover and keyboard focus, and always on touch screens. */
+  .file:hover .row-actions,
+  .file:focus-within .row-actions {
+    opacity: 1;
+  }
+
+  @media (hover: none) {
+    .row-actions {
+      opacity: 1;
+    }
+  }
+
+  .decision {
+    flex: 0 0 auto;
+    margin-inline-end: var(--vu-space-2);
+    padding: 0 var(--vu-space-1-5);
+    border-radius: var(--vu-radius-full);
+    background: var(--vu-color-fill-secondary);
+    font-size: var(--vu-font-size-xs);
+    font-weight: var(--vu-font-weight-medium);
+  }
+
+  /* Grey text instead of opacity, so a reviewed row stays readable. */
+  .file.undone .open,
+  .file.undone .counts > * {
+    color: var(--vu-color-muted);
+  }
+
+  .file.undone .kind {
+    color: var(--vu-color-muted);
+    background: var(--vu-color-fill-secondary);
+  }
+
+  .visually-hidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .row-actions {
+      transition: none;
+    }
+  }
+
+  .scopes {
+    display: block;
+    margin: var(--vu-space-2) var(--vu-space-3) var(--vu-space-1);
+  }
+
+  /* Signed counts ("+5", "−4") keep the sign in front in right-to-left layouts. */
+  .added,
+  .removed {
+    unicode-bidi: isolate;
+    direction: ltr;
+  }
+`;

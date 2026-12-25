@@ -16,7 +16,14 @@ export type NavbarActivateHost = {
 /** Dispatches vu-navigate and updates activeRoute. */
 export function navigateNavbarRoute(host: NavbarActivateHost, route: string): void {
   if (route.startsWith("#") && route.length > 1) {
-    document.querySelector(route)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    // Hash ids are not always valid CSS selectors (`#1-intro`, `#a.b`); look them up by id.
+    let target: HTMLElement | null;
+    try {
+      target = document.getElementById(decodeURIComponent(route.slice(1)));
+    } catch {
+      target = document.getElementById(route.slice(1));
+    }
+    target?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
   host.dispatchEvent(
     new CustomEvent<VuNavbarNavigateDetail>("vu-navigate", {
@@ -35,6 +42,7 @@ export function activateNavbarItem(
   path: string | null,
   event?: Event,
 ): void {
+  if (item.disabled) return;
   if (item.action) {
     runNavbarAction(item.action, { item, path, host: host as unknown as HTMLElement, event });
     host.closeAfterActivate();

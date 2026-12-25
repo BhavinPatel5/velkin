@@ -11,17 +11,28 @@ export const checkboxGroupStyles = css`
     box-sizing: border-box;
     font-family: var(--vu-font-sans);
     font-size: var(--vu-csm-field-font-size);
-    /* Stack gap from CSM; column gap steps with size for horizontal wrap. */
-    --cbg-gap: var(--vu-csm-field-gap);
-    --cbg-column-gap: var(--vu-space-4);
+    /* Shared with vu-radio-group: one selection-group rhythm. With the label
+       line box, the row pitch stays at or above the 24px target at every size. */
+    --selection-group-gap: var(--vu-space-2);
+    --selection-group-column-gap: var(--vu-space-4);
+    --cbg-gap: var(--selection-group-gap);
+    --cbg-column-gap: var(--selection-group-column-gap);
+  }
+
+  /* Cards and columns fill the row in vu-form and vu-fieldset, which align fields to the start. */
+  :host([variant="card"]),
+  :host([columns]:not([columns="0"])) {
+    align-self: stretch;
   }
 
   :host([size="sm"]) {
-    --cbg-column-gap: var(--vu-space-3);
+    --selection-group-gap: var(--vu-space-1-5);
+    --selection-group-column-gap: var(--vu-space-3);
   }
 
   :host([size="lg"]) {
-    --cbg-column-gap: var(--vu-space-5);
+    --selection-group-gap: var(--vu-space-2-5);
+    --selection-group-column-gap: var(--vu-space-5);
   }
 
   .checkbox-field {
@@ -31,18 +42,14 @@ export const checkboxGroupStyles = css`
     min-inline-size: 0;
   }
 
-  :host([compact]) .checkbox-hint,
-  :host([compact]) .error-message {
-    margin-block-start: 2px;
-  }
-
   .cbg-label {
     text-align: start;
     color: var(--vu-color-foreground);
     font-size: var(--vu-csm-field-font-size);
     font-weight: var(--vu-font-weight-semibold);
     line-height: var(--vu-line-height-snug);
-    margin-block-end: var(--vu-space-half);
+    /* 6px to the first option, as a field label sits above its field (2px crowded it). */
+    margin-block-end: var(--vu-space-1-5);
   }
 
   .cbg-label-text {
@@ -60,12 +67,6 @@ export const checkboxGroupStyles = css`
     align-items: stretch;
     gap: var(--cbg-gap);
     min-inline-size: 0;
-  }
-
-  :host([orientation="horizontal"]) [part="base"] {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: flex-start;
   }
 
   [part="legend"] {
@@ -97,6 +98,37 @@ export const checkboxGroupStyles = css`
     min-inline-size: 0;
   }
 
+  [part="fields"].cards,
+  :host([orientation="horizontal"]) [part="fields"].cards {
+    gap: var(--vu-space-3);
+    align-items: stretch;
+  }
+
+  /* Up to --_columns equal columns, fewer when one would be narrower than the minimum. */
+  [part="fields"].grid,
+  :host([orientation="horizontal"]) [part="fields"].grid {
+    --_gap: var(--cbg-column-gap);
+    display: grid;
+    column-gap: var(--_gap);
+    align-items: stretch;
+    grid-template-columns: repeat(
+      auto-fit,
+      minmax(
+        min(
+          100%,
+          max(
+            var(--checkbox-group-column-min, 12rem),
+            (100% - (var(--_columns) - 1) * var(--_gap)) / var(--_columns)
+          )
+        ),
+        1fr
+      )
+    );
+  }
+  [part="fields"].grid.cards {
+    --_gap: var(--vu-space-3);
+  }
+
   .checkbox-hint {
     font-size: var(--vu-font-size-xs);
     line-height: var(--vu-line-height-normal);
@@ -105,7 +137,6 @@ export const checkboxGroupStyles = css`
     pointer-events: none;
     margin-inline-start: 0;
     margin-block-start: var(--vu-space-half);
-    inline-size: 100%;
     max-inline-size: 100%;
     text-align: start;
     font-family: var(--vu-font-sans);
@@ -114,12 +145,11 @@ export const checkboxGroupStyles = css`
   .error-message {
     font-size: var(--vu-font-size-xs);
     line-height: var(--vu-line-height-normal);
-    color: var(--vu-color-danger);
+    color: var(--vu-color-danger-text);
     white-space: normal;
     pointer-events: none;
     margin-inline-start: 0;
     margin-block-start: var(--vu-space-half);
-    inline-size: 100%;
     max-inline-size: 100%;
     text-align: start;
     font-family: var(--vu-font-sans);
@@ -136,14 +166,6 @@ export const checkboxGroupStyles = css`
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
     border: 0;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    :host,
-    [part="base"],
-    [part="fields"] {
-      transition-duration: var(--vu-duration-instant);
-    }
   }
 
   @media (prefers-contrast: more) {
@@ -163,7 +185,7 @@ export const checkboxGroupStyles = css`
 
   @media (forced-colors: active) {
     .error-message {
-      color: LinkText;
+      color: CanvasText;
     }
   }
 `;

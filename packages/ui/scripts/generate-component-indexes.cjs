@@ -16,6 +16,8 @@ const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf-8"));
 // emitting *.d.ts. Pro packages import those barrels — restore JS (strip `export type`).
 const TYPE_EXPORT_RE =
   /export\s+type\s*(?:\{[\s\S]*?\}|[^\n]+)\s*(?:from\s*['"][^'"]+['"])?\s*;?\s*/g;
+/** Type-only modules have a .d.ts but no .js. */
+const STAR_EXPORT_RE = /^export \* from ["'](\.[^"']+)["'];?$/gm;
 /** Strip `type Foo` members from mixed `export { value, type Foo }` lists for JS runtime. */
 const INLINE_TYPE_MEMBER_RE = /(?:,\s*)?type\s+[A-Za-z_][\w.]*(?:\s+as\s+[A-Za-z_]\w*)?/g;
 
@@ -57,11 +59,17 @@ function restoreInternalsBarrels() {
     const rel = path.relative(srcRoot, src);
     const outFile = path.join(distRoot, rel.replace(/\.ts$/, ".js"));
     fs.mkdirSync(path.dirname(outFile), { recursive: true });
-    fs.writeFileSync(outFile, stripTypeOnlyExports(fs.readFileSync(src, "utf8")));
+    const code = stripTypeOnlyExports(fs.readFileSync(src, "utf8")).replace(
+      STAR_EXPORT_RE,
+      (line, specifier) => {
+        const barrel = path.join(path.dirname(src), specifier.replace(/\.js$/, ".ts"));
+        const built = fs.existsSync(path.join(path.dirname(outFile), specifier));
+        return built || (barrel.endsWith("index.ts") && fs.existsSync(barrel)) ? line : "";
+      },
+    );
+    fs.writeFileSync(outFile, `${code.replace(/\n{2,}/g, "\n").trim()}\n`);
   }
 }
-
-restoreInternalsBarrels();
 
 // Rollup tree-shakes `localize.ts` (re-exports only) while still emitting localize.d.ts.
 const localizeJs = path.join(dist, "internals", "utils", "localize.js");
@@ -84,6 +92,8 @@ if (!fs.existsSync(localizeJs) && fs.existsSync(localizeDts)) {
   );
 }
 
+restoreInternalsBarrels();
+
 const SKIP_DIRS = new Set(["internals", "generated", "legacy"]);
 /** Non-component export keys that must survive package.json rewrites. */
 const FIXED_EXPORT_KEYS = new Set([
@@ -94,6 +104,7 @@ const FIXED_EXPORT_KEYS = new Set([
   "./vite",
   "./webpack",
   "./rollup",
+  "./ssr",
 ]);
 const { isProComponent } = require(path.join(root, "..", "..", "scripts", "component-tier.cjs"));
 
@@ -145,19 +156,12 @@ for (const dir of dirs) {
   }
 }
 
-// Insert component + internals exports after ./vite, before deep wildcards and "./*"
+// Insert component + internals exports after ./vite, before "./*".
+// A pattern takes exactly one "*", which also stands for "/": Vite cannot resolve keys with more.
 const exp = pkg.exports;
 const newExports = {};
 for (const [k, v] of Object.entries(exp)) {
-  if (
-    k === "./*" ||
-    k === "./*/*" ||
-    k === "./*/*/*" ||
-    k === "./*/*/*/*" ||
-    k.startsWith("./internals")
-  ) {
-    continue;
-  }
+  if (k === "./*" || k.split("*").length > 2 || k.startsWith("./internals")) continue;
   /* Drop stale ./component keys — rebuilt from dist after ./vite (avoids Pro leftovers). */
   if (!FIXED_EXPORT_KEYS.has(k) && /^\.\/[a-z0-9-]+$/.test(k)) continue;
   newExports[k] = v;
@@ -169,37 +173,12 @@ for (const [k, v] of Object.entries(exp)) {
       types: "./dist/internals/*",
       module: "./dist/internals/*",
     };
-    newExports["./internals/*/*"] = {
-      import: "./dist/internals/*/*",
-      types: "./dist/internals/*/*",
-      module: "./dist/internals/*/*",
-    };
-    newExports["./internals/*/*/*"] = {
-      import: "./dist/internals/*/*/*",
-      types: "./dist/internals/*/*/*",
-      module: "./dist/internals/*/*/*",
-    };
   }
 }
 newExports["./*"] = exp["./*"] ?? {
   import: "./dist/*/index.js",
   types: "./dist/*/index.d.ts",
   module: "./dist/*/index.js",
-};
-newExports["./*/*"] = exp["./*/*"] ?? {
-  import: "./dist/*/*",
-  types: "./dist/*/*.d.ts",
-  module: "./dist/*/*",
-};
-newExports["./*/*/*"] = exp["./*/*/*"] ?? {
-  import: "./dist/*/*/*",
-  types: "./dist/*/*/*.d.ts",
-  module: "./dist/*/*/*",
-};
-newExports["./*/*/*/*"] = exp["./*/*/*/*"] ?? {
-  import: "./dist/*/*/*/*",
-  types: "./dist/*/*/*/*.d.ts",
-  module: "./dist/*/*/*/*",
 };
 pkg.exports = newExports;
 fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + "\n");

@@ -1,0 +1,41 @@
+.dashboard {
+  display: grid;
+  gap: var(--vu-space-8);
+  max-inline-size: 72rem;
+  margin-inline: auto;
+  padding: var(--vu-space-6) var(--vu-space-4) var(--vu-space-12);
+}
+
+.dashboard h1,
+.dashboard h2 {
+  margin: 0;
+}
+
+.dashboard h1 {
+  font: var(--vu-text-title-xl);
+}
+
+.dashboard h2 {
+  font: var(--vu-text-title-lg);
+}
+
+.dashboard-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vu-space-3);
+}
+
+/* Four in a row, two on a tablet or phone. */
+.dashboard-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(10rem, 22%), 1fr));
+  gap: var(--vu-space-4);
+}
+
+.dashboard-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--vu-space-4);
+}

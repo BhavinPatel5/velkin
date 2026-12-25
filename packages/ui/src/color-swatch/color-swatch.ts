@@ -1,5 +1,5 @@
 import { localized } from "@lit/localize";
-import { html, LitElement, type PropertyValues } from "lit";
+import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { msg, str } from "../internals/utils/localize.js";
 import { colorSwatchStyles } from "./color-swatch.style.js";
@@ -17,7 +17,7 @@ export type {
 } from "./color-swatch.types.js";
 import { reflectString } from "../internals/utils/reflect-string.js";
 
-const SIZES = new Set<VuColorSwatchSize>(["xs", "sm", "md", "lg", "xl"]);
+const SIZES = new Set<VuColorSwatchSize>(["sm", "md", "lg"]);
 
 function normalizeSize(raw: string): VuColorSwatchSize {
   return SIZES.has(raw as VuColorSwatchSize) ? (raw as VuColorSwatchSize) : "md";
@@ -41,7 +41,7 @@ function normalizeSize(raw: string): VuColorSwatchSize {
  * @property {boolean} selected - Contrast ring and checkmark (`selected` attr). Default: `false`.
  * @property {boolean} selectable - Focusable and clickable; emits `vu-select` (`selectable` attr).
  * @property {boolean} disabled - Disables interaction when `selectable` (`disabled` attr).
- * @property {boolean} readonly - Focusable but does not emit `vu-select` when `selectable`.
+ * @property {boolean} readonly - Focusable but does not emit `vu-select` when `selectable` (exposed as `aria-disabled`).
  * @property {string} colorName - Accessible name; blank defaults to `Color {color}`.
  *
  * @csspart base - The colored chip (`<button>` when selectable, `<div>` otherwise).
@@ -51,8 +51,8 @@ function normalizeSize(raw: string): VuColorSwatchSize {
  *
  * @fires {CustomEvent<VuColorSwatchSelectDetail>} vu-select - A `selectable` swatch was activated.
  */
-@localized()
 @customElement("vu-color-swatch")
+@localized()
 @withComponentPresets
 export class VuColorSwatch extends LitElement {
   static override styles = colorSwatchStyles;
@@ -97,6 +97,41 @@ export class VuColorSwatch extends LitElement {
   @property({ type: String })
   colorName = "";
 
+  /**
+   * `vu-color-swatch-picker` sets `role="radio"` on composed swatches after they may
+   * already have rendered; observe it so the inner button is dropped (no nested control).
+   */
+  static override get observedAttributes(): string[] {
+    return [...super.observedAttributes, "role"];
+  }
+
+  override attributeChangedCallback(
+    name: string,
+    oldValue: string | null,
+    newValue: string | null,
+  ): void {
+    super.attributeChangedCallback(name, oldValue, newValue);
+    if (name === "role" && oldValue !== newValue) this.requestUpdate();
+  }
+
+  /** Host `aria-label` this swatch wrote as a radio (never overwrites an authored one). */
+  private _ownedHostLabel: string | null = null;
+
+  /** As a radio the host carries the name; keep it in step with `color` / `colorName`. */
+  private _syncRadioHostLabel(): void {
+    const current = this.getAttribute("aria-label");
+    const owned = current !== null && current === this._ownedHostLabel;
+    if (!this._isRadioSwatch) {
+      if (owned) this.removeAttribute("aria-label");
+      this._ownedHostLabel = null;
+      return;
+    }
+    if (current !== null && !owned) return;
+    const next = this._ariaLabel();
+    if (current !== next) this.setAttribute("aria-label", next);
+    this._ownedHostLabel = next;
+  }
+
   override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
     if (changed.has("disabled")) {
@@ -118,6 +153,7 @@ export class VuColorSwatch extends LitElement {
     if (changed.has("color")) {
       this.style.setProperty("--color-swatch-color", this.color);
     }
+    this._syncRadioHostLabel();
     super.updated(changed);
   }
 
@@ -155,17 +191,17 @@ export class VuColorSwatch extends LitElement {
           type="button"
           aria-label=${aria}
           aria-pressed=${this.selected ? "true" : "false"}
+          aria-disabled=${this.readonly && !this.disabled ? "true" : nothing}
           ?disabled=${this.disabled}
           @click=${this._onClick}
         ></button>
       `;
     }
     if (this.selectable) {
+      // eslint-disable-next-line lit-a11y/click-events-have-key-events -- role=radio host is focusable; keyboard selection is handled by vu-color-swatch-picker
       return html`<div part="base" @click=${this._onClick}></div>`;
     }
-    return html`
-      <div part="base" role="img" aria-label=${aria}></div>
-    `;
+    return html` <div part="base" role="img" aria-label=${aria}></div> `;
   }
 }
 

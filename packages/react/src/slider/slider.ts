@@ -7,7 +7,7 @@ import {
   VuSliderInvalidDetail,
 } from "@velkin/ui/slider";
 
-export const VuSlider = createComponent({
+const component = createComponent({
   displayName: "Slider",
   react: React,
   tagName: "vu-slider",
@@ -18,4 +18,10 @@ export const VuSlider = createComponent({
     onVuClear: "vu-clear" as EventName<CustomEvent<VuSliderClearDetail>>,
   },
 });
+
+/** Adds the props @lit/react omits because they share a name with a native HTMLElement member. */
+export const VuSlider = component as React.ForwardRefExoticComponent<
+  React.ComponentPropsWithRef<typeof component> &
+    Partial<Pick<VuSliderElement, "prefix" | "ariaLabel">>
+>;
 export type * from "@velkin/ui/slider";

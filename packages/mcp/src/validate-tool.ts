@@ -15,19 +15,28 @@ export type PropValidationIssue = {
   suggestion?: string;
 };
 
-function inferExpectedType(typeStr: string): "string" | "boolean" | "number" | "enum" | "unknown" {
-  const t = typeStr.toLowerCase().replace(/\s/g, "");
-  if (t === "boolean" || t === "bool") return "boolean";
-  if (t === "number" || t === "int" || t === "float") return "number";
-  // Detect enum: 'a' | 'b' | 'c'
-  if (t.includes("|") && t.includes("'")) return "enum";
-  if (t === "string") return "string";
-  return "unknown";
-}
+type ExpectedValues = {
+  /** `boolean` and `number`, when the type allows any value of that kind. */
+  kinds: string[];
+  literals: Array<string | number | boolean | null>;
+};
 
-function extractEnumValues(typeStr: string): string[] {
-  const matches = typeStr.match(/'([^']+)'/g);
-  return matches ? matches.map((m) => m.replace(/'/g, "")) : [];
+/** What a type accepts, or null when it also takes strings or something this check cannot judge. */
+export function parseExpectedValues(type: string): ExpectedValues | null {
+  const expected: ExpectedValues = { kinds: [], literals: [] };
+  for (const part of type.split("|").map((p) => p.trim())) {
+    if (part === "" || part === "undefined") continue;
+    if (part === "null") expected.literals.push(null);
+    else if (part === "boolean" || part === "number") expected.kinds.push(part);
+    else if (part === "true" || part === "false") expected.literals.push(part === "true");
+    else if (/^(["'])[^"']*\1$/.test(part)) expected.literals.push(part.slice(1, -1));
+    else if (/^-?\d+(\.\d+)?$/.test(part)) expected.literals.push(Number(part));
+    else return null;
+  }
+  /* A single text is the default value of an untyped property, not the only one allowed. */
+  const { kinds, literals } = expected;
+  if (!kinds.length && literals.length === 1 && typeof literals[0] === "string") return null;
+  return expected;
 }
 
 export function handleValidateComponentUsage(req: ValidateUsageRequest) {
@@ -70,11 +79,43 @@ export function handleValidateComponentUsage(req: ValidateUsageRequest) {
         continue;
       }
 
-      // Type checking
-      const expectedKind = inferExpectedType(propDef.type);
+      /* `type` is often only an alias name such as `VuButtonVariant`. */
+      const expected = parseExpectedValues(propDef.typeExpanded || propDef.type);
       const receivedKind = typeof value;
 
-      if (expectedKind === "boolean" && receivedKind !== "boolean") {
+      if (
+        !expected ||
+        value === undefined ||
+        expected.kinds.includes(receivedKind) ||
+        expected.literals.some((literal) => literal === value)
+      ) {
+        validProps.push(key);
+        continue;
+      }
+
+      const choices = expected.literals.filter(
+        (l) => typeof l === "string" || typeof l === "number",
+      );
+      if (choices.length) {
+        issues.push({
+          prop: key,
+          issue: "invalid_enum",
+          expected: choices.join(" | "),
+          received: String(value),
+          suggestion: `Valid values: ${choices.map((v) => JSON.stringify(v)).join(", ")}`,
+        });
+      } else if (expected.kinds.includes("number")) {
+        const number = Number(value);
+        issues.push({
+          prop: key,
+          issue: "type_mismatch",
+          expected: "number",
+          received: receivedKind,
+          suggestion: Number.isNaN(number)
+            ? `Pass "${key}" as a number.`
+            : `Pass "${key}" as a number: ${key}={${number}}`,
+        });
+      } else {
         issues.push({
           prop: key,
           issue: "type_mismatch",
@@ -82,29 +123,6 @@ export function handleValidateComponentUsage(req: ValidateUsageRequest) {
           received: receivedKind,
           suggestion: `Pass "${key}" as a boolean: ${key}={${!!value}}`,
         });
-      } else if (expectedKind === "number" && receivedKind !== "number") {
-        issues.push({
-          prop: key,
-          issue: "type_mismatch",
-          expected: "number",
-          received: receivedKind,
-          suggestion: `Pass "${key}" as a number: ${key}={${Number(value)}}`,
-        });
-      } else if (expectedKind === "enum" && receivedKind === "string") {
-        const enumVals = extractEnumValues(propDef.type);
-        if (enumVals.length && !enumVals.includes(value as string)) {
-          issues.push({
-            prop: key,
-            issue: "invalid_enum",
-            expected: enumVals.join(" | "),
-            received: String(value),
-            suggestion: `Valid values: ${enumVals.map((v) => `"${v}"`).join(", ")}`,
-          });
-        } else {
-          validProps.push(key);
-        }
-      } else {
-        validProps.push(key);
       }
     }
 

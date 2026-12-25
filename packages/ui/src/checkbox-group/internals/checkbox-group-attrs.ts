@@ -1,9 +1,14 @@
 import type { VuCheckbox } from "../../checkbox/checkbox.js";
+import { isUserSetProp } from "../../internals/utils/component-presets.js";
 
 /** Tracks which forwarded props on a group member were set by the coordinator. */
 export type CheckboxGroupAttrOwnership = WeakMap<Element, Set<string>>;
 
-export function checkboxGroupOwns(owned: CheckboxGroupAttrOwnership, el: Element, prop: string): boolean {
+export function checkboxGroupOwns(
+  owned: CheckboxGroupAttrOwnership,
+  el: Element,
+  prop: string,
+): boolean {
   return owned.get(el)?.has(prop) ?? false;
 }
 
@@ -26,16 +31,13 @@ export function checkboxGroupSetOwnership(
 export function checkboxGroupClaimAttribute(
   owned: CheckboxGroupAttrOwnership,
   el: VuCheckbox,
-  prop: "variant" | "color" | "tone" | "size" | "radius",
+  prop: "size",
   value: string,
 ): void {
   const isOwned = checkboxGroupOwns(owned, el, prop);
-  if (isOwned || !el.hasAttribute(prop)) {
-    if (prop === "variant") el.variant = value as VuCheckbox["variant"];
-    else if (prop === "color") el.color = value as VuCheckbox["color"];
-    else if (prop === "tone") el.tone = value as VuCheckbox["tone"];
-    else if (prop === "size") el.size = value as VuCheckbox["size"];
-    else el.radius = value as VuCheckbox["radius"];
+  /* A default size the member reflected itself is not the consumer's choice. */
+  if (isOwned || !el.hasAttribute(prop) || !isUserSetProp(el, prop)) {
+    el.size = value as VuCheckbox["size"];
     checkboxGroupSetOwnership(owned, el, prop, true);
   }
 }
@@ -43,7 +45,7 @@ export function checkboxGroupClaimAttribute(
 export function checkboxGroupClaimBooleanAttribute(
   owned: CheckboxGroupAttrOwnership,
   el: VuCheckbox,
-  prop: "disabled",
+  prop: "disabled" | "readonly",
   value: boolean,
 ): void {
   if (value) {
@@ -64,8 +66,22 @@ export function checkboxGroupReleaseAttribute(
 ): void {
   if (!checkboxGroupOwns(owned, el, prop)) return;
   if (prop === "disabled") el.disabled = false;
-  else if (prop === "variant" || prop === "color" || prop === "tone" || prop === "size" || prop === "radius") {
+  else if (prop === "readonly") el.readonly = false;
+  else if (prop === "size") {
     el.removeAttribute(prop);
   }
   checkboxGroupSetOwnership(owned, el, prop, false);
+}
+
+/** Gives a member the group's `variant` unless it has its own; back to `plain` when the group is. */
+export function checkboxGroupForwardVariant(
+  owned: CheckboxGroupAttrOwnership,
+  el: VuCheckbox,
+  variant: VuCheckbox["variant"],
+): void {
+  if (!checkboxGroupOwns(owned, el, "variant")) {
+    if (variant === "plain" || isUserSetProp(el, "variant")) return;
+    checkboxGroupSetOwnership(owned, el, "variant", true);
+  }
+  el.variant = variant;
 }

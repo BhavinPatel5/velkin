@@ -4,8 +4,8 @@ export type VuPaginationLayout = "bar" | "menu";
 /** Row density preset. */
 export type VuPaginationSize = "sm" | "md" | "lg";
 
-/** Explicit corner preset; `full` is capsule ends, `none` is square. */
-export type VuPaginationRadius = "none" | "sm" | "md" | "lg" | "full";
+/** Page-item corner shape: `full` capsule or `md` rounded rectangle (same rule as `vu-button`). */
+export type VuPaginationRadius = "full" | "md";
 
 /** `vu-change` when `currentPage` changes. */
 export type VuPaginationChangeDetail = { currentPage: number };

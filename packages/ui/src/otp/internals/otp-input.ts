@@ -37,6 +37,11 @@ function syncCanonicalFromDisplay(host: OtpInputHost): void {
   host.value = host.displayValues.join("").slice(0, host.length);
 }
 
+/** Strips characters the current mode does not accept. */
+function filterOtpChars(host: OtpInputHost, raw: string): string {
+  return host.alphanumeric ? raw.replace(/[^a-zA-Z0-9]/g, "") : raw.replace(/\D/g, "");
+}
+
 /** Handles native `input` on one OTP cell. */
 export function handleOtpCellInput(host: OtpInputHost, event: Event, index: number): void {
   if (host.disabled || host.readonly) {
@@ -49,16 +54,34 @@ export function handleOtpCellInput(host: OtpInputHost, event: Event, index: numb
   const target = event.target as HTMLInputElement;
   const ie = event as InputEvent;
   const raw = (typeof ie.data === "string" ? ie.data : target.value) ?? "";
-  const char = raw.slice(-1);
 
-  if (char && !isValidOtpChar(host, char)) {
-    target.value = "";
-    host.displayValues[index] = "";
+  /* SMS autofill / keyboard suggestions / insertReplacementText deliver the whole code
+     into one cell without a `paste` event — spread it like a paste. */
+  const multi = filterOtpChars(host, raw);
+  if (multi.length > 1) {
+    const chars = multi.slice(0, host.length).split("");
+    const start = chars.length >= host.length ? 0 : index;
+    chars.forEach((c, i) => {
+      if (start + i < host.length) host.displayValues[start + i] = c;
+    });
+    target.value = host.displayValues[index] ?? "";
     syncCanonicalFromDisplay(host);
     host.requestUpdate("value");
+    focusOtpAfterPaste(host);
     return;
   }
 
+  const char = raw.slice(-1);
+
+  if (char && !isValidOtpChar(host, char)) {
+    /* Typing has already replaced the selected character: put it back, selected as before. */
+    target.value = host.displayValues[index] ?? "";
+    target.select();
+    return;
+  }
+
+  /* Cell 0 has no `maxlength` (autofill target) — keep exactly one glyph per cell. */
+  if (target.value !== char) target.value = char;
   host.displayValues[index] = char;
   syncCanonicalFromDisplay(host);
   host.requestUpdate("value");
@@ -77,6 +100,7 @@ export function handleOtpCellKeydown(
 
   switch (event.key) {
     case "Backspace": {
+      if (host.disabled || host.readonly) break;
       if (!inputs[index].value && index > 0) {
         inputs[index - 1].focus();
       } else {
@@ -95,6 +119,11 @@ export function handleOtpCellKeydown(
       if (index < host.length - 1) inputs[index + 1].focus();
       break;
     default:
+      /* Safari puts the caret back into the cell after a click: select the character again, so that
+         typing replaces it. */
+      if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && inputs[index].value) {
+        inputs[index].select();
+      }
       break;
   }
 }
@@ -108,9 +137,9 @@ export function handleOtpPaste(host: OtpInputHost, event: ClipboardEvent): strin
 
   event.preventDefault();
   const clipboardData = event.clipboardData?.getData("text") ?? "";
-  const filtered = host.alphanumeric
-    ? clipboardData.replace(/[^a-zA-Z0-9]/g, "")
-    : clipboardData.replace(/\D/g, "");
+  const filtered = filterOtpChars(host, clipboardData);
+  /* Nothing usable, such as a copied word: the code stays. */
+  if (!filtered) return host.displayValues;
   const chars = filtered.slice(0, host.length).split("");
   host.displayValues = Array.from({ length: host.length }, (_, i) => chars[i] ?? "");
   syncCanonicalFromDisplay(host);
@@ -125,14 +154,6 @@ export function focusOtpAfterPaste(host: OtpInputHost): void {
   const firstEmpty = Array.from(inputs).find((_, i) => !host.displayValues[i]);
   if (firstEmpty) firstEmpty.focus();
   else inputs[host.length - 1]?.focus();
-}
-
-/** Clears native input values after programmatic reset. */
-export function clearOtpNativeInputs(host: OtpInputHost): void {
-  const inputs = host.shadowRoot?.querySelectorAll<HTMLInputElement>(".otp-cell");
-  inputs?.forEach((input) => {
-    input.value = "";
-  });
 }
 
 /** Replays shake affordance when `focus()` targets the control. */

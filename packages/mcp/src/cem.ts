@@ -41,7 +41,11 @@ export function readCustomElementsManifestFromRoots(
 export function readCustomElementsManifestText(): string {
   const manifest = readCustomElementsManifest();
   if (manifest) return JSON.stringify(manifest, null, 2);
-  return JSON.stringify({ error: "custom-elements.json not found — build @velkin/ui first" }, null, 2);
+  return JSON.stringify(
+    { error: "custom-elements.json not found — build @velkin/ui first" },
+    null,
+    2,
+  );
 }
 
 export function isCemManifestPresent(): boolean {

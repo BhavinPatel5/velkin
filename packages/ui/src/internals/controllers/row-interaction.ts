@@ -7,7 +7,9 @@ export class RowInteractionController implements ReactiveController {
   private hovered: string | null = null;
   private focused: string | null = null;
 
-  constructor(host: ReactiveControllerHost) { host.addController(this); }
+  constructor(host: ReactiveControllerHost) {
+    host.addController(this);
+  }
 
   bind(root: HTMLElement | null): void {
     if (root === this.root) return;

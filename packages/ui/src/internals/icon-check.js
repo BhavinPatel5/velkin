@@ -243,7 +243,9 @@ function runCheck(options) {
   if (allMissing.size > 0) {
     exitCode = 1;
     const sortedMissing = Array.from(allMissing).sort();
-    const namesOnly = sortedMissing.map((s) => s.replace(new RegExp(`^${escapeRegExp(prefix)}:`), ""));
+    const namesOnly = sortedMissing.map((s) =>
+      s.replace(new RegExp(`^${escapeRegExp(prefix)}:`), ""),
+    );
     console.warn(`[icon-check] Missing ${prefix} icons (not in local set):`);
     console.warn("  " + sortedMissing.join(", "));
     console.warn("  Names to add to build: " + namesOnly.join(", "));

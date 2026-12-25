@@ -1,8 +1,8 @@
 /** Intent palette — token keys only. */
 export type VuAlertColor = "default" | "primary" | "success" | "warning" | "danger";
 
-/** Visual treatment — aligned with `vu-button` / `vu-chip` vocabulary. */
-export type VuAlertVariant = "solid" | "soft" | "outline" | "ghost";
+/** Visual treatment: tinted fill (`soft`) or transparent with an intent stroke (`outline`). */
+export type VuAlertVariant = "soft" | "outline";
 
 /** Discrete padding + type scale. */
 export type VuAlertSize = "sm" | "md" | "lg";

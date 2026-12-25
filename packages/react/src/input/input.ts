@@ -8,7 +8,7 @@ import {
   VuInputInvalidDetail,
 } from "@velkin/ui/input";
 
-export const VuInput = createComponent({
+const component = createComponent({
   displayName: "Input",
   react: React,
   tagName: "vu-input",
@@ -20,4 +20,15 @@ export const VuInput = createComponent({
     onVuFile: "vu-file" as EventName<CustomEvent<VuInputFileDetail>>,
   },
 });
+
+/** Adds the props @lit/react omits because they share a name with a native HTMLElement member. */
+export const VuInput = component as React.ForwardRefExoticComponent<
+  React.ComponentPropsWithRef<typeof component> &
+    Partial<
+      Pick<
+        VuInputElement,
+        "required" | "autocapitalize" | "spellcheck" | "dir" | "autofocus" | "ariaLabel"
+      >
+    >
+>;
 export type * from "@velkin/ui/input";

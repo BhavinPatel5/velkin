@@ -38,20 +38,7 @@ function coreRollupSideEffectsPlugin(options: VelkinRollupSideEffectsOptions = {
   const treeShake = options.treeShake !== false;
   return {
     name: "velkin",
-    options(inputOptions) {
-      if (!treeShake) return;
-      const prev = inputOptions.treeshake;
-      const prevSideEffects = typeof prev === "object" && prev !== null && prev.moduleSideEffects;
-      inputOptions.treeshake = {
-        ...(typeof prev === "object" && prev !== null ? prev : {}),
-        moduleSideEffects(id: string) {
-          if (isCoreModule(id)) return true;
-          if (typeof prevSideEffects === "function") return prevSideEffects(id, false);
-          if (Array.isArray(prevSideEffects)) return prevSideEffects.some((s) => id.includes(s));
-          return prevSideEffects !== false;
-        },
-      };
-    },
+    /* Only marks our own modules: the app keeps its own tree-shaking settings. */
     transform(_, id) {
       if (!treeShake) return null;
       if (isCoreModule(id)) return { moduleSideEffects: true };
@@ -96,8 +83,11 @@ function coreAutoImportRollupPlugin(options: VelkinAutoImportOptions = {}): Plug
 
       const pluginDir = path.dirname(fileURLToPath(import.meta.url));
       const autoImportPath = path.resolve(pluginDir, "..", "auto-import.js");
-      const { VELKIN_UI_TAG_NAMES } = (await import(pathToFileURL(autoImportPath).href)) as {
+      const { VELKIN_UI_TAG_NAMES, getCoreImportPath } = (await import(
+        pathToFileURL(autoImportPath).href
+      )) as {
         VELKIN_UI_TAG_NAMES: Set<string>;
+        getCoreImportPath: (tag: string, packageName: string) => string;
       };
 
       const used = new Set<string>();
@@ -111,7 +101,7 @@ function coreAutoImportRollupPlugin(options: VelkinAutoImportOptions = {}): Plug
       }
       const imports = [...used]
         .sort()
-        .map((tag) => `import '${packageName}/${tag}';`)
+        .map((tag) => `import '${getCoreImportPath(tag, packageName)}';`)
         .join("\n");
       generatedImports = imports ? `/** Auto-imported by @velkin/ui */\n${imports}\n` : "";
     },

@@ -15,7 +15,8 @@ export default {
     sourcemap: true,
     preserveModules: true,
     preserveModulesRoot: "src",
-    entryFileNames: "[name].js",
+    // npm leaves out every "node_modules" folder, so the bundled helpers get another path.
+    entryFileNames: ({ name }) => (/(^|\/)tslib\//.test(name) ? "internals/tslib.js" : "[name].js"),
     chunkFileNames: "[name].js",
   },
   plugins: [
@@ -33,7 +34,8 @@ export default {
     }),
     terser(),
   ],
-  external: (id) => !id.startsWith(".") && !path.isAbsolute(id),
+  // Bundled: the decorator helpers are a few lines, and an own copy needs no dependency.
+  external: (id) => id !== "tslib" && !id.startsWith(".") && !path.isAbsolute(id),
   onwarn(warning, warn) {
     if (warning.code === "PLUGIN_WARNING" || warning.code === "CIRCULAR_DEPENDENCY") return;
     warn(warning);

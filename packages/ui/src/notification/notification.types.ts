@@ -2,21 +2,13 @@ import type { TemplateResult } from "lit";
 
 /** Screen corner/center where the toast region anchors. */
 export type VuNotificationPosition =
-  | "top-start"
-  | "top-center"
-  | "top-end"
-  | "bottom-start"
-  | "bottom-center"
-  | "bottom-end";
+  "top-start" | "top-center" | "top-end" | "bottom-start" | "bottom-center" | "bottom-end";
 
 /** `list` stacks vertically; `stack` fans cards with peek on hover. */
 export type VuNotificationLayout = "list" | "stack";
 
 /** Intent palette — token keys only. */
 export type VuNotificationColor = "default" | "primary" | "success" | "warning" | "danger";
-
-/** Status surface recipe — not overlay `elevated`|`outline`|`soft`. */
-export type VuNotificationVariant = "flat" | "soft" | "solid" | "bordered";
 
 /** Message alignment inside a toast item. */
 export type VuNotificationTextAlign = "start" | "center" | "end";
@@ -37,16 +29,13 @@ export type VuNotificationContentContext = {
 };
 
 /** Lit template factory for fully custom toast bodies. */
-export type VuNotificationContentFn = (
-  ctx: VuNotificationContentContext,
-) => TemplateResult;
+export type VuNotificationContentFn = (ctx: VuNotificationContentContext) => TemplateResult;
 
 /** Input for `addNotification()` / `notify()`. */
 export type VuNotificationAddInput = {
   title?: string;
   message?: string;
   color?: VuNotificationColor;
-  variant?: VuNotificationVariant;
   /** Ms until auto-dismiss; omit for provider `defaultDuration`; `0` keeps the toast open. */
   duration?: number | null;
   image?: string;
@@ -56,8 +45,8 @@ export type VuNotificationAddInput = {
   state?: VuNotificationState;
   action?: VuNotificationAction;
   onClose?: () => void;
-  /** Per-toast dismiss control; defaults to host `removable`. */
-  removable?: boolean;
+  /** Per-toast dismiss control; defaults to host `closable`. */
+  closable?: boolean;
   /** Custom body; skips the preset title/message layout when set. */
   content?: TemplateResult | VuNotificationContentFn;
   /** Routes to `<vu-notification-provider providerid="…">`; uses the default provider when omitted. */
@@ -77,7 +66,6 @@ export type VuNotificationItem = {
   title: string;
   message: string;
   color: VuNotificationColor;
-  variant: VuNotificationVariant;
   textAlign: VuNotificationTextAlign;
   state: VuNotificationState;
   removing: boolean;
@@ -88,7 +76,7 @@ export type VuNotificationItem = {
   imageAlt?: string;
   icon?: string | null;
   actionLabel?: string;
-  removable: boolean;
+  closable: boolean;
   itemClass?: string;
   itemStyle?: Record<string, string>;
   /** Resolved auto-dismiss ms used for the progress bar; `null` when persistent. */
@@ -104,7 +92,7 @@ export type VuNotificationRemoveDetail = { id: number };
 /** `vu-clear-all` after all items are dismissed. */
 export type VuNotificationClearAllDetail = Record<string, never>;
 
-/** Messages for `notify.promise()`. */
+/** Messages for `notify.promise()`; an error stays until dismissed unless it sets a `duration`. */
 export type VuNotificationPromiseMessages<T> = {
   loading: string | VuNotificationAddInput;
   success: string | ((value: T) => string | VuNotificationAddInput);

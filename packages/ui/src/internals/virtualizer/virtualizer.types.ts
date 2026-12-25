@@ -264,4 +264,9 @@ export type VirtualizeGridDirectiveConfig = {
   stickyColumnRightCount?: number;
   /** Wrap visible cells in `role="row"` containers (`display:contents`) for ARIA grids. */
   gridRows?: boolean;
+  /**
+   * With `gridRows`: `aria-selected` for a row wrapper (multi-select grids). Return `undefined` to
+   * leave the attribute off (e.g. group or detail rows).
+   */
+  rowSelected?: (row: number) => boolean | undefined;
 };

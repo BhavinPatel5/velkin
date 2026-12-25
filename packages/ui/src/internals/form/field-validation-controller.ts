@@ -36,8 +36,9 @@ export class FieldValidationController implements ReactiveController {
     return this.host.hint ?? "";
   }
 
+  /** The error takes the hint's place while it shows (one line of help under a field, not two). */
   get showHint(): boolean {
-    return slotOrPropVisible(this.host, "hint", this.hintText);
+    return slotOrPropVisible(this.host, "hint", this.hintText) && !this.showError;
   }
 
   get showError(): boolean {
@@ -60,7 +61,9 @@ export class FieldValidationController implements ReactiveController {
     if (!this.host.validationActive) return true;
     const extra = this.host.runCustomValidations;
     const all =
-      typeof extra === "function" ? [...validators, () => extra.call(this.host) || null] : validators;
+      typeof extra === "function"
+        ? [...validators, () => extra.call(this.host) || null]
+        : validators;
     const result = runFieldValidation(true, all);
     return applyFieldValidationResult(this.host, result, options);
   }

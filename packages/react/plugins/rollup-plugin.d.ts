@@ -5,7 +5,7 @@ import { Plugin } from 'rollup';
  */
 
 interface VelkinReactPluginOptions {
-  treeShake?: boolean;
+    treeShake?: boolean;
 }
 declare function velkinReact(options?: VelkinReactPluginOptions): Plugin;
 

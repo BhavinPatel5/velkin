@@ -1,0 +1,147 @@
+import { css } from "lit";
+
+export const linkStyles = css`
+  /* Inline and without a line height of its own, so a paragraph keeps its lines. */
+  :host {
+    display: inline;
+    --link-color: var(--vu-color-accent-text);
+    --link-gap: 0.25em;
+  }
+
+  :host([hidden]) {
+    display: none !important;
+  }
+
+  :host([color="default"]) {
+    --link-color: inherit;
+  }
+  :host([color="success"]) {
+    --link-color: var(--vu-color-success-text);
+  }
+  :host([color="warning"]) {
+    --link-color: var(--vu-color-warning-text);
+  }
+  :host([color="danger"]) {
+    --link-color: var(--vu-color-danger-text);
+  }
+
+  :host([size="sm"]) {
+    font-size: var(--vu-font-size-sm);
+  }
+  :host([size="md"]) {
+    font-size: var(--vu-font-size-md);
+  }
+  :host([size="lg"]) {
+    font-size: var(--vu-font-size-lg);
+  }
+
+  [part="base"] {
+    color: var(--link-color);
+    border-radius: var(--vu-radius-sm);
+    text-decoration-line: underline;
+    text-decoration-thickness: from-font;
+    text-decoration-color: color-mix(in oklab, currentColor 50%, transparent);
+    text-underline-offset: 0.2em;
+    transition: text-decoration-color var(--vu-duration-fast) var(--vu-ease-out-cubic);
+  }
+
+  :host([color="default"]) [part="base"] {
+    color: inherit;
+  }
+
+  /* A link on its own is one box and a 24px target. */
+  :host([size]) [part="base"] {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--vu-target-min);
+    vertical-align: middle;
+  }
+  :host([size]) [part="label"] {
+    min-inline-size: 0;
+  }
+
+  :host(:is([underline="hover"], [underline="none"])) [part="base"] {
+    text-decoration-color: transparent;
+  }
+
+  [part="base"][href] {
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  @media (hover: hover) {
+    :host(:not([underline="none"])) [part="base"][href]:hover {
+      text-decoration-color: currentColor;
+    }
+  }
+  :host(:not([underline="none"])) [part="base"][href]:focus-visible {
+    text-decoration-color: currentColor;
+  }
+
+  [part="base"][href]:active {
+    opacity: var(--vu-opacity-subtle);
+  }
+
+  [part="base"]:focus-visible {
+    /* The usual ring is flush and would touch the letters. */
+    outline: 2px solid var(--vu-color-focus);
+    outline-offset: 2px;
+  }
+
+  :host([disabled]) [part="base"] {
+    cursor: var(--vu-cursor-disabled);
+    opacity: var(--vu-opacity-disabled-control);
+  }
+
+  ::slotted([slot="start"]) {
+    margin-inline-end: var(--link-gap);
+  }
+  ::slotted([slot="end"]) {
+    margin-inline-start: var(--link-gap);
+  }
+
+  /* The word joiner keeps the icon on the line of the last word. */
+  .glyph {
+    white-space: nowrap;
+  }
+  .glyph::before {
+    content: "\\2060";
+  }
+  [part="icon"] {
+    margin-inline-start: var(--link-gap);
+    font-size: 0.875em;
+  }
+
+  /* Keeps the hidden text in the scroll box of the link; against the page it would lengthen it. */
+  .note {
+    position: relative;
+  }
+
+  .visually-hidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [part="base"] {
+      transition: none;
+    }
+  }
+
+  @media (forced-colors: active) {
+    [part="base"][href] {
+      color: LinkText;
+    }
+    [part="base"]:not([href]) {
+      color: GrayText;
+      opacity: 1;
+    }
+    [part="base"]:focus-visible {
+      outline-color: CanvasText;
+    }
+  }
+`;

@@ -1,49 +1,69 @@
 <script lang="ts">
 export type {
-  VuSurfaceTone,
   VuSwitchChangeDetail,
-  VuSwitchColor,
   VuSwitchSize,
+  VuSwitchValidationErrorDetail,
   VuSwitchValueClearedDetail,
-  VuSwitchVariant,
 } from "@velkin/ui/switch";
 </script>
 <script setup lang="ts">
+import type { VuFormValidation } from "@velkin/ui/switch";
 import { h, useSlots, reactive, useAttrs } from "vue";
 import { assignSlotNodes, Slots } from "@lit-labs/vue-utils/wrapper-utils.js";
 import "@velkin/ui/switch";
 import {
-  VuSurfaceTone,
   VuSwitchChangeDetail,
-  VuSwitchColor,
   VuSwitchSize,
+  VuSwitchValidationErrorDetail,
   VuSwitchValueClearedDetail,
-  VuSwitchVariant,
 } from "@velkin/ui/switch";
 
 export interface Props {
   label?: string;
   hint?: string;
-  id?: string;
   value?: string;
-  color?: VuSwitchColor;
-  tone?: VuSurfaceTone;
   size?: VuSwitchSize;
-  variant?: VuSwitchVariant;
   ariaLabel?: string;
-  compact?: boolean;
   defaultChecked?: boolean;
   showErrors?: boolean;
   validationActive?: boolean;
   invalid?: boolean;
   checked?: boolean;
+  /** Inherited from `FormControlBase`. */
+  name?: string;
+  /** Inherited from `FormControlBase`. */
+  defaultValue?: string;
+  /** Inherited from `FormControlBase`. */
+  formId?: string | null;
+  /** Inherited from `FormControlBase`. */
+  disabled?: boolean;
+  /** Inherited from `FormControlBase`. */
+  readonly?: boolean;
+  /** Inherited from `FormControlBase`. */
+  required?: boolean;
+  /** Inherited from `FormControlBase`. */
+  requiredMessage?: string;
+  /** Inherited from `FormControlBase`. */
+  validations?: VuFormValidation[];
 }
 defineOptions({ name: "Switch" });
 
-const vueProps = defineProps<Props>();
+const vueProps = withDefaults(defineProps<Props>(), {
+  defaultChecked: undefined,
+  showErrors: undefined,
+  validationActive: undefined,
+  invalid: undefined,
+  checked: undefined,
+  disabled: undefined,
+  readonly: undefined,
+  required: undefined,
+});
 
 const attrs = useAttrs();
-const __velkinM0 = defineModel<Props["checked"] | undefined>("checked", { required: false });
+const __velkinM0 = defineModel<Props["checked"] | undefined>("checked", {
+  required: false,
+  default: undefined,
+});
 const defaults = reactive({} as Props);
 const vDefaults = {
   created(el: any) {
@@ -53,7 +73,8 @@ const vDefaults = {
   },
 };
 
-let hasRendered = false;
+/** Props that the app has passed at least once. */
+const passed = new Set<string>();
 
 const emit = defineEmits<{
   (e: "vu-change", payload: CustomEvent<VuSwitchChangeDetail>): void;
@@ -66,13 +87,15 @@ const slots = useSlots() as Slots;
 const render = () => {
   const eventProps = {
     onVuChange: (event: CustomEvent<VuSwitchChangeDetail>) => {
-      const __d = (event as CustomEvent<Record<string, unknown>>).detail;
-      __velkinM0.value =
-        __d != null &&
-        typeof __d === "object" &&
-        Object.prototype.hasOwnProperty.call(__d, "checked")
-          ? ((__d as Record<string, unknown>)["checked"] as Props["checked"])
-          : undefined;
+      if (event.target === event.currentTarget) {
+        const __d = (event as CustomEvent<Record<string, unknown>>).detail;
+        __velkinM0.value =
+          __d != null &&
+          typeof __d === "object" &&
+          Object.prototype.hasOwnProperty.call(__d, "checked")
+            ? ((__d as Record<string, unknown>)["checked"] as Props["checked"])
+            : undefined;
+      }
       emit("vu-change", event as CustomEvent<VuSwitchChangeDetail>);
     },
     onVuInvalid: (event: CustomEvent<VuSwitchValidationErrorDetail>) =>
@@ -84,14 +107,14 @@ const render = () => {
 
   for (const p in vueProps) {
     const v = vueProps[p as keyof Props];
-    if (v !== undefined || hasRendered) {
+    if (v !== undefined) passed.add(p);
+    if (passed.has(p)) {
       (props[p as keyof Props] as unknown) = v ?? defaults[p as keyof Props];
     }
   }
 
-  hasRendered = true;
-
-  (props as unknown as Record<string, unknown>)["checked"] = __velkinM0.value;
+  if (__velkinM0.value !== undefined)
+    (props as unknown as Record<string, unknown>)["checked"] = __velkinM0.value;
 
   return h("vu-switch", { ...attrs, ...props }, assignSlotNodes(slots));
 };

@@ -2,11 +2,30 @@ import { css } from "lit";
 import { fieldChromeVariantStyles } from "../internals/form/field-chrome.style.js";
 import { fieldValidationStyles } from "../internals/form/field-validation.style.js";
 import { controlSizeMetricsTokens } from "../internals/styles/control-size-metrics.css.js";
+import { directionHost } from "../internals/styles/direction.css.js";
+import { forcedColorsIndicator } from "../internals/styles/forced-colors.css.js";
+import {
+  valueThumb,
+  valueThumbGeometry,
+  valueThumbTokens,
+} from "../internals/styles/value-thumb.css.js";
 
+/**
+ * Track anatomy (all layers span the full track width W, so they share one geometry):
+ * - `.slider-rail` — clipped rail; `.slider-highlight` inside is the fill.
+ * - `.slider-thumb-rail` — carries the visual thumb.
+ * - `.slider-thumb-input` — native range; only its thumb takes pointer input.
+ *
+ * Fill end, visual thumb centre and native thumb centre all sit at `tw/2 + p·(W − tw)`
+ * (`valueThumbGeometry`, `--value-thumb-w` = native thumb width = `--slider-hit`), so the thumb
+ * you see is the thumb you press. Track presses seek in JS.
+ */
 export const sliderStyles = css`
   ${fieldValidationStyles}
   ${fieldChromeVariantStyles}
   ${controlSizeMetricsTokens}
+  ${directionHost}
+  ${valueThumbTokens}
 
   :host {
     display: inline-block;
@@ -20,30 +39,30 @@ export const sliderStyles = css`
     -webkit-tap-highlight-color: transparent;
 
     --slider-fill-pct: 50%;
-    --slider-track-size: var(--vu-space-3);
-    --slider-thumb-height: var(--slider-track-size);
-    --slider-thumb-width: calc(var(--slider-thumb-height) * 2);
+    /* A 4px rail at every size; the thumb carries the size (20 / 24 / 28). */
+    --slider-track-size: var(--vu-space-1);
+    --value-thumb-size: var(--vu-space-6);
+    --slider-thumb-size: var(--value-thumb-size);
+    /* Native thumb = pointer target: never under the 24px minimum, centred on the visual. */
+    --slider-hit: max(var(--slider-thumb-size), var(--vu-target-min));
+    --value-thumb-w: var(--slider-hit);
     --slider-field-gap: var(--vu-csm-field-gap);
-
-    --slider-bg: var(--fc-bg);
-    --slider-fg: var(--fc-fg);
-    --slider-border: var(--fc-border);
-    --slider-shadow: var(--fc-shadow);
-    --slider-radius: var(--fc-radius);
 
     --slider-track-bg: var(--vu-color-surface-tertiary);
     --slider-fill-bg: var(--vu-color-accent);
-    --slider-thumb-bg: #ffffff;
-    --slider-thumb-shadow: var(--vu-shadow-overlay);
+    --slider-rail-radius: var(--vu-radius-full);
+    --slider-rail-edge: transparent;
   }
 
-  :host([variant="underline"]) {
-    --slider-radius: 0;
-    --fc-radius: 0;
+  :host([size="sm"]) {
+    --value-thumb-size: var(--vu-space-5);
+  }
+
+  :host([size="lg"]) {
+    --value-thumb-size: var(--vu-space-7);
   }
 
   :host([disabled]) {
-    pointer-events: none;
     opacity: var(--vu-opacity-disabled-control);
   }
 
@@ -56,53 +75,6 @@ export const sliderStyles = css`
     inline-size: 100%;
   }
 
-  :host([compact]) {
-    --slider-field-gap: var(--vu-space-1);
-  }
-
-  :host([tone="subtle"]) {
-    --slider-track-bg: var(--vu-color-surface-secondary);
-  }
-
-  :host([tone="strong"]) {
-    --slider-track-bg: color-mix(
-      in oklab,
-      var(--vu-color-foreground) 22%,
-      var(--vu-color-background)
-    );
-  }
-
-  :host([size="sm"]) {
-    --slider-track-size: var(--vu-space-2);
-  }
-
-  :host([size="lg"]) {
-    --slider-track-size: var(--vu-space-3-5);
-  }
-
-  :host([radius="none"]) {
-    --slider-radius: 0;
-    --fc-radius: 0;
-    }
-
-  :host([radius="sm"]) {
-    --slider-radius: var(--vu-control-radius-sm);
-      --fc-radius: var(--vu-control-radius-sm);
-  }
-  :host([radius="md"]) {
-    --slider-radius: var(--vu-control-radius-md);
-      --fc-radius: var(--vu-control-radius-md);
-  }
-  :host([radius="lg"]) {
-    --slider-radius: var(--vu-control-radius-lg);
-      --fc-radius: var(--vu-control-radius-lg);
-  }
-  :host([radius="full"]) {
-    --slider-radius: var(--vu-radius-full);
-      --fc-radius: var(--vu-radius-full);
-  }
-
-
   .slider-field {
     display: flex;
     flex-direction: column;
@@ -114,7 +86,7 @@ export const sliderStyles = css`
   .slider-label {
     display: block;
     color: var(--vu-color-foreground);
-    font-weight: var(--vu-font-weight-medium);
+    font-weight: var(--vu-font-weight-normal);
     font-size: inherit;
     line-height: var(--vu-line-height-snug);
     text-align: start;
@@ -126,6 +98,9 @@ export const sliderStyles = css`
   }
 
   :host:not(:has([slot="label"])) .slider-label:not(:has([part="text"])) {
+    display: none;
+  }
+  :host([data-vu-slots]:not([data-vu-slots~="label"])) .slider-label:not(:has([part="text"])) {
     display: none;
   }
 
@@ -141,11 +116,24 @@ export const sliderStyles = css`
     gap: var(--vu-space-2);
     inline-size: 100%;
   }
-  :host:not(:has([slot="label"])) .slider-header {
+  /* Hidden only when it holds nothing: no label (string or slotted) and no value summary,
+  so a
+     string label stays visible with showvalue="false". */
+  :host:not(:has([slot="label"])) .slider-header:not(:has([part="text"], [part="value"])) {
     display: none;
   }
-  :host([showvalue]) .slider-header {
-    display: flex;
+  so
+    a
+    string
+    label
+    stays
+    visible
+    with
+    showvalue="false".
+    */
+    :host([data-vu-slots]:not([data-vu-slots~="label"]))
+    .slider-header:not(:has([part="text"], [part="value"])) {
+    display: none;
   }
 
   .slider-value {
@@ -153,6 +141,8 @@ export const sliderStyles = css`
     font-size: inherit;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+    /* "$40 / mo" stays in reading order inside an RTL page. */
+    unicode-bidi: plaintext;
   }
 
   .slider-affix {
@@ -160,71 +150,48 @@ export const sliderStyles = css`
     font-size: inherit;
   }
 
+  /* Track box: one 24px row at every size (the hit row), rail centred inside. */
   .slider-track {
     position: relative;
     box-sizing: border-box;
     inline-size: 100%;
-    min-block-size: var(--slider-thumb-height);
+    block-size: var(--slider-hit);
+    padding: 0;
     border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
+    cursor: pointer;
+    touch-action: none;
   }
 
-  /* Unselected rail */
-  .slider-track::before {
-    content: "";
+  :host([readonly]) .slider-track {
+    cursor: default;
+  }
+
+  :host([disabled]) .slider-track {
+    cursor: var(--vu-cursor-disabled);
+  }
+
+  .slider-rail {
     position: absolute;
     inset-inline: 0;
     inset-block-start: 50%;
-    z-index: 0;
+    box-sizing: border-box;
     block-size: var(--slider-track-size);
-    transform: translateY(-50%);
-    border-radius: var(--vu-radius-full);
-    background: var(--slider-track-bg);
+    translate: 0 -50%;
+    border-radius: var(--slider-rail-radius);
+    background-color: var(--slider-track-bg);
+    /* Outline edge drawn as an inset ring so the fill keeps the full track width. */
+    box-shadow: inset 0 0 0 var(--vu-border-width) var(--slider-rail-edge);
+    overflow: hidden;
     pointer-events: none;
   }
 
   .slider-highlight {
-    position: absolute;
-    inset-block-start: 50%;
-    inset-inline-start: 0;
-    z-index: 1;
-    /* Keep the end-aligned thumb inside the track when fill is 0 (same as vu-range from-thumb). */
-    inline-size: var(--slider-fill-pct);
-    min-inline-size: var(--slider-thumb-width);
-    block-size: var(--slider-track-size);
-    transform: translateY(-50%);
-    border-radius: var(--vu-radius-full);
-    background: var(--slider-fill-bg);
-    overflow: visible;
-    pointer-events: none;
-    transition: inline-size var(--vu-duration-fast) var(--vu-ease-out-cubic);
-  }
-
-  .slider-thumb-visual {
-    position: absolute;
-    inset-block-start: 50%;
-    inset-inline-start: auto;
-    inset-inline-end: 0;
-    z-index: 1;
-    box-sizing: border-box;
-    width: var(--slider-thumb-width);
-    height: var(--slider-thumb-height);
-    min-width: var(--slider-thumb-width);
-    min-height: var(--slider-thumb-height);
-    border-radius: var(--vu-radius-full);
-    background: var(--slider-thumb-bg);
-    box-shadow: var(--slider-thumb-shadow);
-    transform: translateY(-50%);
-    pointer-events: none;
-    transition: box-shadow var(--vu-duration-fast) var(--vu-ease-out-cubic);
+    background-color: var(--slider-fill-bg);
   }
 
   .slider-thumb-input {
     position: absolute;
     inset: 0;
-    z-index: 3;
     inline-size: 100%;
     block-size: 100%;
     margin: 0;
@@ -232,31 +199,33 @@ export const sliderStyles = css`
     appearance: none;
     -webkit-appearance: none;
     background: transparent;
+    /* Only the native thumb takes pointer input; the track seeks in JS. */
     pointer-events: none;
-    cursor: default;
+    cursor: inherit;
   }
 
   .slider-thumb-input::-webkit-slider-runnable-track {
     -webkit-appearance: none;
     appearance: none;
-    height: var(--slider-track-size);
+    block-size: var(--slider-hit);
     background: transparent;
     border: 0;
   }
 
   .slider-thumb-input::-moz-range-track {
-    height: var(--slider-track-size);
+    block-size: var(--slider-hit);
     background: transparent;
     border: 0;
   }
 
+  /* Transparent native thumb = the pointer target, exactly the size the geometry assumes. */
   .slider-thumb-input::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
     pointer-events: auto;
-    width: var(--slider-thumb-width);
-    height: var(--slider-thumb-height);
-    margin-top: calc((var(--slider-track-size) - var(--slider-thumb-height)) / 2);
+    inline-size: var(--slider-hit);
+    block-size: var(--slider-hit);
+    margin: 0;
     border: 0;
     border-radius: var(--vu-radius-full);
     background: transparent;
@@ -266,8 +235,8 @@ export const sliderStyles = css`
 
   .slider-thumb-input::-moz-range-thumb {
     pointer-events: auto;
-    width: var(--slider-thumb-width);
-    height: var(--slider-thumb-height);
+    inline-size: var(--slider-hit);
+    block-size: var(--slider-hit);
     border: 0;
     border-radius: var(--vu-radius-full);
     background: transparent;
@@ -275,132 +244,82 @@ export const sliderStyles = css`
     cursor: grab;
   }
 
-  .slider-thumb-input:focus {
+  /* Focus is drawn on the visual thumb (valueThumb focus selector below). */
+  .slider-thumb-input:focus,
+  .slider-thumb-input:focus-visible {
     outline: none;
   }
 
+  /* Separate rules: an unknown vendor pseudo-element would invalidate a shared list. */
   .slider-thumb-input:active::-webkit-slider-thumb {
     cursor: grabbing;
   }
 
-  @media (hover: hover) {
-    :host(:not([disabled]):not([readonly])) .slider-track:hover .slider-thumb-visual {
-      box-shadow:
-        var(--slider-thumb-shadow),
-        0 0 0 var(--vu-border-width) color-mix(in oklab, var(--vu-color-accent) 28%, transparent);
-    }
+  .slider-thumb-input:active::-moz-range-thumb {
+    cursor: grabbing;
   }
 
-  :host(:not([variant="outline"])) .slider-track:has(.slider-thumb-input:focus-visible) .slider-thumb-visual {
-    box-shadow: var(--slider-thumb-shadow), var(--vu-focus-ring);
+  :host([dragging]) .slider-track {
+    cursor: grabbing;
   }
 
-  :host([validationactive]:is(:invalid, [invalid])) .slider-highlight {
-    background: var(--fc-interaction-color);
+  :host([readonly]) .slider-thumb-input::-webkit-slider-thumb {
+    cursor: default;
   }
 
-  :host([variant="outline"]) .slider-track {
-    min-block-size: var(--slider-track-size);
-    border: 0;
-    background: transparent;
+  :host([readonly]) .slider-thumb-input::-moz-range-thumb {
+    cursor: default;
   }
 
-  :host([variant="outline"]) .slider-track::before {
-    inset: 0;
-    inset-block-start: 0;
-    block-size: auto;
-    height: 100%;
-    transform: none;
-    border-radius: var(--slider-radius);
-    background: var(--slider-bg);
-    border: var(--slider-border);
-    box-shadow: var(--slider-shadow);
-    transition:
-      background-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      border-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      box-shadow var(--vu-duration-normal) var(--vu-ease-out-cubic);
+  :host([disabled]) .slider-thumb-input::-webkit-slider-thumb {
+    cursor: var(--vu-cursor-disabled);
   }
 
-  :host([variant="outline"]) .slider-track:focus-within:has(:focus-visible)::before {
-    outline: none;
-    box-shadow: var(--slider-shadow), var(--vu-focus-ring);
+  :host([disabled]) .slider-thumb-input::-moz-range-thumb {
+    cursor: var(--vu-cursor-disabled);
   }
 
-  :host([validationactive]:is(:invalid, [invalid])[variant="outline"]) .slider-track::before {
-    border-color: var(--fc-interaction-color);
+  ${valueThumbGeometry({
+    rail: ".slider-thumb-rail",
+    fill: ".slider-highlight",
+    animate: true,
+  })}
+
+  /* Anchor each thumb layer by its inline END on the thumb centre (the layer lies before the
+     thumb) instead of its start: the full-track box then never reaches past the track end, so a
+     wide slider cannot give the page a horizontal scrollbar. The overflow falls on the start side,
+     which is not scrollable in either direction, and nothing is clipped (rings stay whole). */
+  .slider-thumb-rail {
+    justify-content: flex-end;
+    translate: calc(
+        var(--vu-dir, 1) *
+          (
+            var(--value-thumb-w, var(--value-thumb-size)) / 2 + var(--value-p, 0) *
+              (100% - var(--value-thumb-w, var(--value-thumb-size))) - 100%
+          )
+      )
+      0;
   }
 
-  :host([variant="underline"]) {
-    --slider-underline-rail: var(--vu-border-width);
-    --slider-underline-highlight: var(--vu-border-width-emphasis);
-    --slider-thumb-height: var(--vu-space-5);
-    --slider-thumb-width: var(--vu-space-2);
+  .slider-thumb-rail > * {
+    margin-inline-start: 0;
+    margin-inline-end: calc(var(--value-thumb-size) / -2);
   }
 
-  :host([variant="underline"]) .slider-track {
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    min-block-size: calc(var(--slider-thumb-height) + var(--slider-underline-rail));
+  ${valueThumb({
+    thumb: ".slider-thumb-visual",
+    focus: ".slider-track:has(.slider-thumb-input:focus-visible) .slider-thumb-visual",
+    hover: ":host(:not([disabled]):not([readonly])) .slider-track:hover .slider-thumb-visual",
+    active:
+      ":host(:not([disabled]):not([readonly])) .slider-track:has(.slider-thumb-input:active) .slider-thumb-visual, :host([dragging]) .slider-thumb-visual",
+  })}
+
+  .slider-thumb-visual {
+    pointer-events: none;
   }
 
-  :host([variant="underline"]) .slider-track::before {
-    inset-block-start: auto;
-    inset-block-end: 0;
-    block-size: var(--slider-underline-rail);
-    transform: none;
-    border-radius: 0;
-    background: var(--vu-color-border);
-  }
-
-  :host([variant="underline"]) .slider-highlight {
-    inset-block-start: auto;
-    inset-block-end: 0;
-    block-size: var(--slider-underline-highlight);
-    transform: none;
-    border-radius: 0;
-  }
-
-  :host([variant="underline"]) .slider-thumb-visual {
-    inset-block-start: auto;
-    inset-block-end: 0;
-    transform: none;
-    border-radius: var(--vu-radius-full) var(--vu-radius-full) 0 0;
-  }
-
-  /* Native corridor matches the visual thumb stack — rail stays 1px via ::before. */
-  :host([variant="underline"]) .slider-thumb-input::-webkit-slider-runnable-track {
-    height: var(--slider-thumb-height);
-  }
-
-  :host([variant="underline"]) .slider-thumb-input::-moz-range-track {
-    height: var(--slider-thumb-height);
-  }
-
-  :host([variant="underline"]) .slider-thumb-input::-webkit-slider-thumb {
-    margin-top: calc(var(--slider-underline-rail) / 2);
-    border-radius: var(--vu-radius-full) var(--vu-radius-full) 0 0;
-  }
-
-  :host([variant="underline"]) .slider-thumb-input::-moz-range-thumb {
-    margin-top: calc(var(--slider-underline-rail) / 2);
-    border-radius: var(--vu-radius-full) var(--vu-radius-full) 0 0;
-  }
-
-  :host([variant="underline"][validationactive]:is(:invalid, [invalid])) .slider-track::before {
-    background: color-mix(in oklab, var(--fc-interaction-color) 45%, var(--vu-color-border));
-  }
-
-  .slider-thumb-input:disabled {
-    cursor: not-allowed;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .slider-highlight,
-    .slider-thumb-visual {
-      transition-duration: var(--vu-duration-instant);
-    }
+  :host([validationactive][showerrors]:is(:invalid, [invalid])) .slider-highlight {
+    background-color: var(--fc-interaction-color);
   }
 
   @media (prefers-reduced-transparency: reduce) {
@@ -411,49 +330,18 @@ export const sliderStyles = css`
   }
 
   @media (prefers-contrast: more) {
-    :host([variant="outline"]) .slider-track::before {
-      border-width: var(--vu-border-width-emphasis);
-    }
-
-    :host([variant="underline"]) .slider-track::before {
-      block-size: var(--vu-border-width-emphasis);
-    }
-
-    :host([variant="underline"]) .slider-highlight {
-      block-size: calc(var(--vu-border-width-emphasis) * 2);
-    }
-
-    .slider-thumb-visual {
-      box-shadow: var(--slider-thumb-shadow), 0 0 0 1px CanvasText;
+    :host {
+      --value-thumb-ring-width: var(--vu-border-width-emphasis);
     }
   }
 
   @media (forced-colors: active) {
-    :host(:not([variant="outline"])) .slider-track::before {
-      background: Canvas;
-      border: var(--vu-border-width) solid CanvasText;
-    }
-
-    :host([variant="outline"]) .slider-track::before {
-      background: Canvas;
-      border: var(--vu-border-width) solid CanvasText;
-    }
-
-    .slider-highlight {
-      background: Highlight;
-    }
-
-    .slider-thumb-visual {
-      background: Canvas;
-      border: var(--vu-border-width-emphasis) solid CanvasText;
-      box-shadow: none;
-    }
-
-    :host(:not([variant="outline"])) .slider-track:has(.slider-thumb-input:focus-visible) .slider-thumb-visual,
-    :host([variant="outline"]) .slider-track:focus-within:has(:focus-visible)::before {
-      outline: var(--vu-border-width-emphasis) solid CanvasText;
-      outline-offset: var(--vu-space-half);
-      box-shadow: none;
+    .slider-rail {
+      background-color: Canvas;
+      outline: var(--vu-border-width) solid CanvasText;
+      outline-offset: calc(-1 * var(--vu-border-width));
     }
   }
+
+  ${forcedColorsIndicator(".slider-highlight")}
 `;

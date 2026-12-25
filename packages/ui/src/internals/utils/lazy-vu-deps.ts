@@ -37,6 +37,8 @@ export function ensureVuDropdown(): Promise<void> {
 }
 
 export function ensureVuDropdownItem(): Promise<void> {
-  vuDropdownItemPromise ??= import("../../dropdown-item/dropdown-item.js").then(() => undefined);
+  vuDropdownItemPromise ??= import("../../dropdown-item/dropdown-item.js").then(
+    () => undefined,
+  );
   return vuDropdownItemPromise;
 }

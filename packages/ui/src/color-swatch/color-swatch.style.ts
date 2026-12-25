@@ -1,60 +1,67 @@
-import { css } from "lit";
+import { css, unsafeCSS } from "lit";
+import { pressFeedback, pressFeedbackTokens } from "../internals/styles/press-feedback.css.js";
 
+const INTERACTIVE = ":host([selectable]:not([disabled]):not([readonly]))";
+
+/**
+ * Box-shadow layers on the base compose through vars, so hover lift, the token focus ring and the
+ * hairline never overwrite each other. The selected ring is foreground-coloured, independent of
+ * the swatch colour.
+ */
 export const colorSwatchStyles = css`
+  ${pressFeedbackTokens}
   :host {
     display: inline-block;
     box-sizing: border-box;
     color: var(--vu-color-foreground);
     font-family: var(--vu-font-sans);
-    --color-swatch-size: var(--vu-control-height-sm);
+    /* Same heights as buttons and fields (28 / 34 / 44). */
+    --color-swatch-size: var(--vu-control-height-md);
     --color-swatch-check: var(--vu-space-2);
     --color-swatch-inset: var(--vu-border-width);
-    --color-swatch-radius: 9999px;
+    --color-swatch-radius: var(--vu-radius-full);
     --color-swatch-color: transparent;
+    --color-swatch-selected-ring: var(--vu-color-foreground);
+    --color-swatch-hairline: color-mix(in oklab, currentColor 14%, transparent);
   }
 
-  :host([size="xs"]) {
-    --color-swatch-size: var(--vu-space-3-5);
-    --color-swatch-check: var(--vu-space-1);
-    --color-swatch-inset: var(--vu-border-width);
-  }
   :host([size="sm"]) {
-    --color-swatch-size: var(--vu-space-4-5);
+    --color-swatch-size: var(--vu-control-height-sm);
     --color-swatch-check: var(--vu-space-1-5);
     --color-swatch-inset: var(--vu-border-width);
   }
   :host([size="md"]) {
-    --color-swatch-size: var(--vu-control-height-sm);
+    --color-swatch-size: var(--vu-control-height-md);
     --color-swatch-check: var(--vu-space-2);
     --color-swatch-inset: var(--vu-border-width);
   }
   :host([size="lg"]) {
-    --color-swatch-size: var(--vu-control-height-md);
+    --color-swatch-size: var(--vu-control-height-lg);
     --color-swatch-check: var(--vu-space-2);
     --color-swatch-inset: var(--vu-border-width-emphasis);
   }
-  :host([size="xl"]) {
-    --color-swatch-size: var(--vu-chrome-height-lg);
-    --color-swatch-check: var(--vu-space-2-5);
-    --color-swatch-inset: var(--vu-border-width-emphasis);
-  }
 
+  /* Swatch wells are rounded squares, never sharp. */
   :host([shape="square"]) {
-    --color-swatch-radius: 0;
+    --color-swatch-radius: var(--vu-radius-sm);
   }
   :host([shape="circle"]) {
-    --color-swatch-radius: 9999px;
+    --color-swatch-radius: var(--vu-radius-full);
   }
 
+  /* Pickers that dim as a whole reset this on their swatches (no :host-context). */
   :host([disabled]) {
-    pointer-events: none;
     opacity: var(--vu-opacity-disabled-control);
-    cursor: not-allowed;
+    cursor: var(--vu-cursor-disabled);
   }
-  /* Parent picker already dims — avoid stacking with relayed disabled. */
-  :host([disabled]):host-context(vu-color-picker[disabled]),
-  :host([disabled]):host-context(vu-color-swatch-picker[disabled]) {
-    opacity: 1;
+
+  :host([disabled]) [part="base"] {
+    cursor: var(--vu-cursor-disabled);
+  }
+
+  /* The focus ring is drawn on [part="base"]; the host never shows the UA outline. */
+  :host(:focus-visible) {
+    outline: none;
   }
 
   :host([readonly]) {
@@ -75,23 +82,44 @@ export const colorSwatchStyles = css`
     border: none;
     border-radius: var(--color-swatch-radius);
     background-color: var(--color-swatch-color);
-    box-shadow: inset 0 0 0 var(--color-swatch-inset) color-mix(in oklab, currentColor 14%, transparent);
+    box-shadow:
+      var(--color-swatch-focus-ring, 0 0 transparent),
+      inset 0 0 0 var(--color-swatch-inset) var(--color-swatch-hairline),
+      var(--color-swatch-lift, 0 0 transparent);
     cursor: default;
     color: inherit;
     font: inherit;
     transition:
-      transform var(--vu-duration-fast) var(--vu-ease-out-cubic),
       box-shadow var(--vu-duration-fast) var(--vu-ease-out-cubic),
-      outline-offset var(--vu-duration-fast) var(--vu-ease-out-cubic);
+      outline-color var(--vu-duration-fast) var(--vu-ease-out-cubic),
+      var(--press-transition);
   }
 
   :host([checkerboard]) [part="base"] {
     background:
       linear-gradient(var(--color-swatch-color), var(--color-swatch-color)),
-      linear-gradient(45deg, color-mix(in oklab, currentColor 14%, transparent) 25%, transparent 25%, transparent 75%, color-mix(in oklab, currentColor 14%, transparent) 75%),
-      linear-gradient(45deg, color-mix(in oklab, currentColor 14%, transparent) 25%, transparent 25%, transparent 75%, color-mix(in oklab, currentColor 14%, transparent) 75%);
-    background-size: 100% 100%, var(--color-swatch-check) var(--color-swatch-check), var(--color-swatch-check) var(--color-swatch-check);
-    background-position: 0 0, 0 0, calc(var(--color-swatch-check) / 2) calc(var(--color-swatch-check) / 2);
+      linear-gradient(
+        45deg,
+        color-mix(in oklab, currentColor 14%, transparent) 25%,
+        transparent 25%,
+        transparent 75%,
+        color-mix(in oklab, currentColor 14%, transparent) 75%
+      ),
+      linear-gradient(
+        45deg,
+        color-mix(in oklab, currentColor 14%, transparent) 25%,
+        transparent 25%,
+        transparent 75%,
+        color-mix(in oklab, currentColor 14%, transparent) 75%
+      );
+    background-size:
+      100% 100%,
+      var(--color-swatch-check) var(--color-swatch-check),
+      var(--color-swatch-check) var(--color-swatch-check);
+    background-position:
+      0 0,
+      0 0,
+      calc(var(--color-swatch-check) / 2) calc(var(--color-swatch-check) / 2);
   }
 
   :host([selectable]) {
@@ -100,35 +128,52 @@ export const colorSwatchStyles = css`
   :host([selectable]) [part="base"] {
     cursor: pointer;
   }
+  /* Hover lift: elevation key shadow (never a currentColor glow in dark mode). */
   @media (hover: hover) {
-    :host([selectable]) [part="base"]:hover {
-      transform: translateY(-1px);
-      box-shadow:
-        inset 0 0 0 var(--color-swatch-inset) color-mix(in oklab, currentColor 14%, transparent),
-        0 2px 6px color-mix(in oklab, currentColor 18%, transparent);
+    ${unsafeCSS(INTERACTIVE)} [part="base"]:hover {
+      translate: 0 calc(-1 * var(--press-lift));
+      --color-swatch-lift: var(--vu-shadow-raised);
     }
   }
-  :host([selectable]) [part="base"]:focus-visible,
-  :host(:focus-visible) [part="base"] {
-    outline: var(--vu-border-width-emphasis, 2px) solid
-      var(--vu-color-focus, var(--vu-color-accent));
-    outline-offset: var(--vu-space-1, 0.25rem);
+
+  ${pressFeedback('[part="base"]', {
+    mode: "scale",
+    transition: false,
+    active: `${INTERACTIVE} [part="base"]:active`,
+    hover: `${INTERACTIVE} [part="base"]:hover`,
+    lift: false,
+  })}
+
+  @media (prefers-reduced-motion: reduce) {
+    ${unsafeCSS(INTERACTIVE)} [part="base"]:hover {
+      translate: none;
+    }
   }
 
-  :host([selected]) [part="base"]:not(:focus-visible) {
-    outline: var(--vu-border-width-emphasis, 2px) solid
-      var(--color-swatch-color, currentColor);
-    outline-offset: var(--vu-space-half, 2px);
+  [part="base"]:focus-visible {
+    outline: none;
+  }
+
+  :host([selectable]) [part="base"]:focus-visible,
+  :host(:focus-visible) [part="base"] {
+    --color-swatch-focus-ring: var(--vu-focus-ring);
+  }
+
+  /* Selected: foreground ring in the gap, readable on white, dark and transparent swatches. */
+  :host([selected]:not(:focus-visible)) [part="base"]:not(:focus-visible) {
+    outline: var(--vu-border-width-emphasis) solid var(--color-swatch-selected-ring);
+    outline-offset: var(--vu-space-half);
   }
   :host([selected]) [part="base"]::after {
     content: "";
     position: absolute;
     inset: 0;
-    background-color: white;
+    /* White check on dark / saturated swatches, black on light ones (white, yellow, pastel). */
+    background-color: var(--vu-white);
+    background-color: oklch(from var(--color-swatch-color) clamp(0, (0.78 - l) * 1000, 1) 0 0);
     pointer-events: none;
-    filter:
-      drop-shadow(0 0 1px rgba(0, 0, 0, 0.55))
-      drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+    filter: drop-shadow(0 0 1px color-mix(in oklab, var(--vu-black) 55%, transparent))
+      drop-shadow(0 1px 2px color-mix(in oklab, var(--vu-black) 35%, transparent));
     -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='5 12.5 10 17.5 19 7'/></svg>");
     mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='5 12.5 10 17.5 19 7'/></svg>");
     -webkit-mask-repeat: no-repeat;
@@ -143,16 +188,14 @@ export const colorSwatchStyles = css`
     [part="base"] {
       transition-duration: var(--vu-duration-instant);
     }
-    :host([selectable]) [part="base"]:hover {
-      transform: none;
-    }
   }
 
   @media (prefers-contrast: more) {
-    [part="base"] {
-      box-shadow: inset 0 0 0 var(--vu-border-width-emphasis) currentColor;
+    :host {
+      --color-swatch-hairline: currentColor;
+      --color-swatch-inset: var(--vu-border-width-emphasis);
     }
-    :host([selected]) [part="base"]:not(:focus-visible) {
+    :host([selected]:not(:focus-visible)) [part="base"]:not(:focus-visible) {
       outline-width: calc(var(--vu-border-width-emphasis) * 2);
     }
   }
@@ -171,11 +214,12 @@ export const colorSwatchStyles = css`
     }
     :host([selectable]) [part="base"]:focus-visible,
     :host(:focus-visible) [part="base"] {
-      outline: var(--vu-border-width-emphasis, 2px) solid CanvasText;
+      outline: var(--vu-border-width-emphasis) solid CanvasText;
+      outline-offset: var(--vu-space-half);
     }
-    :host([selected]) [part="base"]:not(:focus-visible) {
-      outline: var(--vu-border-width-emphasis, 2px) solid Highlight;
-      outline-offset: var(--vu-space-half, 2px);
+    :host([selected]:not(:focus-visible)) [part="base"]:not(:focus-visible) {
+      outline: var(--vu-border-width-emphasis) solid Highlight;
+      outline-offset: var(--vu-space-half);
     }
     :host([selected]) [part="base"]::after {
       background-color: Highlight;

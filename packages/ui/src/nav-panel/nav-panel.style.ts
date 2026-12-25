@@ -1,12 +1,17 @@
 import { css } from "lit";
+import { forcedColorsFocusRing } from "../internals/styles/forced-colors.css.js";
 import {
   menuOverlayCohesionHost,
   menuOverlayCohesionSize,
 } from "../internals/styles/menu-overlay-cohesion.css.js";
 import { controlSizeMetricsTokens } from "../internals/styles/control-size-metrics.css.js";
+import { directionHost } from "../internals/styles/direction.css.js";
+import { rowStateTokens, rowStates } from "../internals/styles/row-states.css.js";
 
 export const navPanelStyles = css`
   ${controlSizeMetricsTokens}
+  ${directionHost}
+  ${rowStateTokens}
 
   :host {
     display: flex;
@@ -20,9 +25,17 @@ export const navPanelStyles = css`
     --np-row-gap: var(--vu-space-2-5);
     --np-font: var(--vu-csm-chrome-font-size);
     --np-desc-font: var(--vu-font-size-xs);
-    --np-active-bg: color-mix(in oklab, var(--vu-color-foreground) 5%, var(--vu-color-surface));
+    /* Selected must out-weigh hover (surface-hover, 8%): opaque surface-active (16%) plus an
+       inline-start edge. Opaque, so reduced transparency keeps it. */
+    --np-active-bg: var(--vu-color-surface-active);
     --np-active-fg: var(--vu-color-foreground);
-    --np-active-edge: var(--vu-color-border);
+    --np-active-edge: var(--vu-color-foreground);
+    /* rowStates knobs follow the panel's colour props. */
+    --row-selected-bg: var(--np-active-bg);
+    --row-selected-fg: var(--np-active-fg);
+    --row-selected-hover-bg: var(--np-active-bg);
+    --row-indicator-color: var(--np-active-edge);
+    --row-fg: var(--vu-color-foreground);
     --np-panel-bg: transparent;
     --np-panel-fg: var(--vu-color-foreground);
     --np-body-pad-y: 0;
@@ -33,7 +46,7 @@ export const navPanelStyles = css`
   ${menuOverlayCohesionSize}
 
   :host([collapsed]) {
-    inline-size: var(--nav-panel-width-collapsed, 3.25rem);
+    inline-size: var(--nav-panel-width-collapsed, calc(var(--vu-spacing) * 13));
   }
 
   :host([size="sm"]) {
@@ -48,30 +61,6 @@ export const navPanelStyles = css`
     --np-pad-x: var(--vu-space-4);
     --np-row-gap: var(--vu-space-3-5);
     --np-desc-font: var(--vu-font-size-sm);
-  }
-
-  :host([color="primary"]) {
-    --np-active-bg: var(--vu-color-accent-soft);
-    --np-active-fg: var(--vu-color-accent-soft-foreground);
-    --np-active-edge: var(--vu-color-accent);
-  }
-
-  :host([color="success"]) {
-    --np-active-bg: var(--vu-color-success-soft, color-mix(in oklab, var(--vu-color-success) 14%, transparent));
-    --np-active-fg: var(--vu-color-success-soft-foreground);
-    --np-active-edge: var(--vu-color-success);
-  }
-
-  :host([color="warning"]) {
-    --np-active-bg: var(--vu-color-warning-soft, color-mix(in oklab, var(--vu-color-warning) 14%, transparent));
-    --np-active-fg: var(--vu-color-warning-soft-foreground);
-    --np-active-edge: var(--vu-color-warning);
-  }
-
-  :host([color="danger"]) {
-    --np-active-bg: var(--vu-color-danger-soft, color-mix(in oklab, var(--vu-color-danger) 14%, transparent));
-    --np-active-fg: var(--vu-color-danger-soft-foreground);
-    --np-active-edge: var(--vu-color-danger);
   }
 
   [part="panel"] {
@@ -94,6 +83,14 @@ export const navPanelStyles = css`
     min-block-size: 0;
   }
 
+  /* The scroll body only takes focus as a fallback (no row); inset ring, it clips. */
+  [part="body"]:focus-visible {
+    outline: none;
+    box-shadow: var(--vu-focus-ring-inset);
+  }
+
+  ${forcedColorsFocusRing('[part="body"]:focus-visible', "calc(-1 * var(--vu-border-width-emphasis))")}
+
   :host([collapsed]) [part="body"] {
     padding-inline: var(--vu-space-2);
   }
@@ -112,9 +109,13 @@ export const navPanelStyles = css`
   :host([collapsed]) [part="prepend"] {
     display: none;
   }
+  :host([data-vu-slots]:not([data-vu-slots~="prepend"])) [part="prepend"] {
+    display: none;
+  }
 
   :host:not(:has([slot="append"])) [part="append"],
-  :host([collapsed]) [part="append"] {
+  :host([collapsed]) [part="append"],
+  :host([data-vu-slots]:not([data-vu-slots~="append"])) [part="append"] {
     display: none;
   }
 
@@ -136,21 +137,46 @@ export const navPanelStyles = css`
     gap: var(--np-row-gap);
     padding: var(--np-pad-y) var(--np-pad-x);
     margin: var(--vu-space-1) 0;
-    border-radius: var(--vu-radius-md);
+    border-radius: var(--vu-control-radius-sm);
     font-weight: var(--vu-font-weight-normal);
-    color: var(--vu-color-foreground);
     font-size: var(--np-font);
     font-family: inherit;
     text-decoration: none;
-    transition:
-      background-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      color var(--vu-duration-fast) var(--vu-ease-out-cubic);
     cursor: pointer;
     border: none;
-    background: transparent;
     inline-size: 100%;
     text-align: start;
-    box-sizing: border-box;
+  }
+
+  /* Row paint + hover / press / selected (sidebar: inset pill fill, no edge bar) / inset
+     focus / disabled. */
+  ${rowStates({
+    row: '[part="row"]',
+    selected: '[part="row"][data-active]',
+    disabled: '[part="row"][data-disabled]',
+    indicator: false,
+  })}
+  ${rowStates({ row: '[part="heading"]', indicator: false })}
+
+  /* A collapsible heading stays muted on hover (only its tint changes), like the header. */
+  [part="heading"] {
+    --row-fg: var(--vu-color-muted);
+  }
+
+  [part="heading"] [part="chevron"] {
+    font-size: var(--np-desc-font);
+  }
+
+  /* Sidebar: the current row is a gray pill; while the sidebar holds keyboard focus it turns
+     to the accent fill with white text (the active-selection colour). */
+  :host(:focus-within) {
+    --np-active-bg: var(--vu-color-accent);
+    --np-active-fg: var(--vu-color-accent-foreground);
+  }
+  /* On the accent fill, secondary text (badge, description) follows the row's white at reduced
+     strength instead of staying gray on blue. */
+  :host(:focus-within) [part="row"][data-active] :is([part="badge"], [part="description"]) {
+    color: color-mix(in oklab, var(--np-active-fg) 80%, transparent);
   }
 
   :host([collapsed]) [part="row"] {
@@ -169,30 +195,7 @@ export const navPanelStyles = css`
     inline-size: 100%;
   }
 
-  @media (hover: hover) {
-    [part="row"]:hover:not([data-active]):not([data-disabled]) {
-      background: var(--surface-tone-hover, var(--vu-color-surface-hover));
-    }
-  }
-
-  [part="row"]:focus-visible {
-    background: var(--surface-tone-hover, var(--vu-color-surface-hover));
-    outline: none;
-    box-shadow: var(--vu-focus-ring);
-  }
-
-  [part="row"][data-active] {
-    background: var(--np-active-bg);
-    color: var(--np-active-fg);
-  }
-
-  [part="row"][data-active]:focus-visible {
-    box-shadow: var(--vu-focus-ring);
-  }
-
   [part="row"][data-disabled] {
-    opacity: var(--vu-opacity-disabled-control);
-    cursor: not-allowed;
     pointer-events: none;
   }
 
@@ -205,7 +208,7 @@ export const navPanelStyles = css`
   }
 
   [part="label"] {
-    font-weight: var(--vu-font-weight-medium);
+    font-weight: var(--vu-font-weight-normal);
     line-height: var(--vu-line-height-snug, 1.35);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -256,13 +259,13 @@ export const navPanelStyles = css`
     padding: 0;
   }
 
+  /* Section headers and collapsible group headings share one style, as desktop sidebars:
+     small, semibold, muted, title case ("Favorites", not "FAVORITES"). */
   [part="header"] {
     display: block;
     font-size: var(--np-desc-font);
     font-weight: var(--vu-font-weight-semibold);
     line-height: var(--vu-line-height-snug, 1.35);
-    letter-spacing: var(--vu-letter-spacing-wide, 0.04em);
-    text-transform: uppercase;
     color: var(--vu-color-muted);
     padding: var(--vu-space-3) var(--np-pad-x) var(--vu-space-1);
     user-select: none;
@@ -273,19 +276,18 @@ export const navPanelStyles = css`
     align-items: center;
     justify-content: space-between;
     gap: var(--vu-space-2);
-    font-weight: var(--vu-font-weight-medium);
-    padding: var(--np-pad-y) var(--np-pad-x);
-    font-size: var(--np-font);
+    font-weight: var(--vu-font-weight-semibold);
+    padding: var(--vu-space-3) var(--np-pad-x) var(--vu-space-1);
+    font-size: var(--np-desc-font);
+    line-height: var(--vu-line-height-snug, 1.35);
+    color: var(--vu-color-muted);
     font-family: inherit;
-    color: var(--vu-color-foreground);
     cursor: pointer;
     user-select: none;
-    border-radius: var(--vu-radius-md);
+    border-radius: var(--vu-control-radius-sm);
     border: none;
-    background: transparent;
     inline-size: 100%;
     text-align: start;
-    box-sizing: border-box;
   }
 
   /* Rail mode is icon-only — no text headings, headers, dividers, or letter fallbacks. */
@@ -294,18 +296,6 @@ export const navPanelStyles = css`
   :host([collapsed]) [part="divider"],
   :host([collapsed]) [part="fallback"] {
     display: none;
-  }
-
-  [part="heading"]:focus-visible {
-    outline: none;
-    box-shadow: var(--vu-focus-ring);
-    background: var(--surface-tone-hover, var(--vu-color-surface-hover));
-  }
-
-  @media (hover: hover) {
-    [part="heading"]:hover {
-      background: var(--surface-tone-hover, var(--vu-color-surface-hover));
-    }
   }
 
   [part="icon"] {
@@ -342,34 +332,36 @@ export const navPanelStyles = css`
     transition: none;
   }
 
-  [part="heading"][aria-expanded="false"] [part="chevron"] {
-    transform: rotate(180deg);
+  [part="heading"][aria-expanded="true"] [part="chevron"] {
+    rotate: 180deg;
   }
 
+  /* Accordion collapse via grid rows (0fr / 1fr): no measured max-height, no idle will-change. */
   [part="group-content"] {
-    overflow: hidden;
-    transition: none;
+    display: grid;
+    grid-template-rows: 1fr;
     opacity: 1;
-    transform: translateY(0);
-    will-change: max-height, opacity, transform;
+  }
+
+  [part="group-content"] > .group-inner {
+    min-block-size: 0;
+    overflow: hidden;
   }
 
   [part="group-content"][data-collapsed] {
-    max-height: 0 !important;
+    grid-template-rows: 0fr;
     opacity: 0;
-    transform: translateY(calc(-1 * var(--vu-space-1)));
     pointer-events: none;
   }
 
   :host([data-ready]) [part="group-content"] {
     transition:
-      max-height var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      opacity var(--vu-duration-fast) var(--vu-ease-out-cubic),
-      transform var(--vu-duration-normal) var(--vu-ease-out-cubic);
+      grid-template-rows var(--vu-duration-normal) var(--vu-ease-out-cubic),
+      opacity var(--vu-duration-fast) var(--vu-ease-out-cubic);
   }
 
   :host([data-ready]) [part="chevron"] {
-    transition: transform var(--vu-duration-fast) var(--vu-ease-out-cubic);
+    transition: rotate var(--vu-duration-fast) var(--vu-ease-out-cubic);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -382,35 +374,31 @@ export const navPanelStyles = css`
   }
 
   @media (prefers-contrast: more) {
-    [part="heading"]:focus-visible,
-    [part="row"]:focus-visible {
-      --vu-focus-ring: 0 0 0 2px var(--vu-color-background), 0 0 0 5px var(--vu-color-focus);
+    :host {
+      --row-focus-ring:
+        inset 0 0 0 var(--vu-border-width-emphasis) var(--vu-color-focus),
+        inset 0 0 0 calc(var(--vu-border-width-emphasis) * 2) var(--vu-color-background);
     }
   }
 
+  /* Reduced transparency: the default selected fill (surface-active) is already opaque. */
   @media (prefers-reduced-transparency: reduce) {
-    [part="row"][data-active] {
-      background: var(--vu-color-surface);
+    [part="panel"] {
+      backdrop-filter: none;
     }
   }
 
+  /* Forced colours: rowStates paints selected rows Highlight / HighlightText and keeps an
+     outline focus ring; collapsed-group chevrons follow CanvasText. */
   @media (forced-colors: active) {
-    [part="row"],
-    [part="heading"] {
-      forced-color-adjust: none;
-      border: 1px solid CanvasText;
+    [part="chevron"] {
+      color: CanvasText;
     }
-
-    [part="row"][data-active] {
-      background: Highlight;
+    /* The selected row opts out of recolouring, so its muted parts need the pair spelled out. */
+    :host
+      [part="row"][data-active][data-active]
+      :is([part="icon"], [part="badge"], [part="description"], [part="chevron"], vu-icon) {
       color: HighlightText;
-    }
-
-    [part="heading"]:focus-visible,
-    [part="row"]:focus-visible {
-      outline: var(--vu-border-width-emphasis) solid CanvasText;
-      outline-offset: var(--vu-space-half);
-      box-shadow: none;
     }
   }
 `;

@@ -1,6 +1,9 @@
 import { css } from "lit";
+import { controlSizeMetricsTokens } from "../internals/styles/control-size-metrics.css.js";
 
 export const avatarGroupStyles = css`
+  ${controlSizeMetricsTokens}
+
   :host {
     display: inline-flex;
     flex-direction: row;
@@ -10,32 +13,24 @@ export const avatarGroupStyles = css`
     /* Default ring gap matches page bg; override when the group sits on another surface. */
     --avatar-bordered-gap-color: var(--vu-color-background);
 
-    /* Overlap scales with size; spacing adjusts density. */
-    --_ag-size: var(--vu-control-height-md);
-    --_ag-density: 0.28;
+    /* Overlap scales with size at one fixed density (16%). 25% was tried and clips the initials /
+       "+N" of the tucked-behind disc ("+39" read "39"). Same size source as vu-avatar
+       (--vu-csm-action-min-block-size, which follows the host [size]). */
+    --_ag-size: var(--vu-csm-action-min-block-size);
+    --_ag-density: 0.16;
     --avatar-group-overlap: calc(var(--_ag-size) * var(--_ag-density) * -1);
-  }
-
-  :host([disabled]) {
-    pointer-events: none;
-  }
-
-  :host([size="sm"]) {
-    --_ag-size: var(--vu-control-height-sm);
-  }
-  :host([size="lg"]) {
-    --_ag-size: var(--vu-control-height-lg);
-  }
-
-  :host([spacing="sm"]) {
-    --_ag-density: 0.4;
-  }
-  :host([spacing="lg"]) {
-    --_ag-density: 0.15;
   }
 
   [part="group"] {
     display: contents;
+  }
+
+  /* Avatar stack: each disc is cut out of the one beneath by a single page-coloured stroke
+     — no tinted outer ring and no gap, so the overlap never hides more than a sliver of initials. */
+  ::slotted(vu-avatar),
+  [part="overflow"] {
+    --avatar-ring: var(--avatar-bordered-gap-color);
+    --avatar-ring-offset: 0px;
   }
 
   ::slotted(vu-avatar:not(:first-child)),
@@ -47,7 +42,7 @@ export const avatarGroupStyles = css`
   ::slotted([slot="overflow"]),
   [part="overflow"] {
     position: relative;
-    z-index: var(--avatar-group-overflow-z, 1);
+    z-index: var(--avatar-group-overflow-z, 0);
   }
 
   ::slotted([hidden]) {

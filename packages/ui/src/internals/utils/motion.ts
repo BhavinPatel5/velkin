@@ -1,8 +1,26 @@
-/** Theme duration token names (`--vu-duration-*`). */
-export type MotionDurationToken = "instant" | "fast" | "normal" | "slow";
+/**
+ * Theme duration token names (`--vu-duration-*`).
+ * - `exit`: overlay / dismiss exits (`var(--vu-duration-fast)` by default; always faster than enter).
+ * - `pulse`: idle loader period (skeleton, indeterminate progress); never an overlay duration.
+ * - `spin`: spinner rotation period.
+ */
+export type MotionDurationToken =
+  "instant" | "fast" | "normal" | "slow" | "exit" | "pulse" | "spin";
 
-/** Semantic easing roles mapped to `--vu-ease-*` tokens. */
-export type MotionEasingRole = "enter" | "exit" | "interactive";
+/** A duration token name, or its full custom property (`"--vu-duration-exit"`). */
+export type MotionDurationInput = MotionDurationToken | `--vu-duration-${MotionDurationToken}`;
+
+/** Enter-side duration tokens accepted by {@link readEnterDurationMs}. */
+export type MotionEnterDurationToken = "fast" | "normal" | "slow";
+
+/**
+ * Semantic easing roles mapped to `--vu-ease-*` tokens.
+ * - `enter`: reveal (`--vu-ease-out-fluid`).
+ * - `exit`: dismiss / close in place (`--vu-ease-in-out-cubic`).
+ * - `leave`: exits that travel off-screen, e.g. sheets (`--vu-ease-in-cubic`).
+ * - `interactive`: state changes and repositioning (`--vu-ease-out-cubic`).
+ */
+export type MotionEasingRole = "enter" | "exit" | "leave" | "interactive";
 
 /** Fallback ms values when theme vars are unavailable (match `vu-theme-core`). */
 export const MOTION_DURATION_MS: Record<MotionDurationToken, number> = {
@@ -10,18 +28,33 @@ export const MOTION_DURATION_MS: Record<MotionDurationToken, number> = {
   fast: 120,
   normal: 200,
   slow: 300,
+  exit: 120,
+  pulse: 1800,
+  spin: 1000,
+};
+
+/** Token read before the static fallback when a theme predates the token (exit → fast). */
+const MOTION_DURATION_ALIAS: Partial<Record<MotionDurationToken, MotionDurationToken>> = {
+  exit: "fast",
 };
 
 const MOTION_EASING_FALLBACK: Record<MotionEasingRole, string> = {
   enter: "cubic-bezier(0.32, 0.72, 0, 1)",
   exit: "cubic-bezier(0.645, 0.045, 0.355, 1)",
+  leave: "cubic-bezier(0.55, 0.055, 0.675, 0.19)",
   interactive: "cubic-bezier(0.215, 0.61, 0.355, 1)",
 };
 
 const MOTION_EASING_TOKEN: Record<MotionEasingRole, string> = {
   enter: "out-fluid",
   exit: "in-out-cubic",
+  leave: "in-cubic",
   interactive: "out-cubic",
+};
+
+/** Role read before the static fallback when a theme predates the token (in-cubic → in-out-cubic). */
+const MOTION_EASING_ALIAS: Partial<Record<MotionEasingRole, MotionEasingRole>> = {
+  leave: "exit",
 };
 
 /** Media query string for `prefers-reduced-motion: reduce`. */
@@ -34,9 +67,9 @@ export const POPOVER_PRESET_DURATION_BASE = { enter: 220, exit: 160 } as const;
 export const MOTION_SPRING = {
   soft: "cubic-bezier(0.34, 1.28, 0.64, 1)",
   pop: "cubic-bezier(0.34, 1.56, 0.64, 1)",
+  /** Anticipation (dips below 0). Opt-in loud presets only; menus and popovers exit on cubic. */
   exit: "cubic-bezier(0.36, 0, 0.66, -0.4)",
 } as const;
-
 
 /** Returns true when the user prefers reduced motion; SSR-safe. */
 export function prefersReducedMotion(): boolean {
@@ -57,17 +90,26 @@ export function bindAnimationFinish(
 ): void {
   if (!onFinish) return;
   let settled = false;
+  // eslint-disable-next-line prefer-const -- read by finish/cancel closures before the later assignment; const would hit the TDZ
+  let fallback: ReturnType<typeof setTimeout> | undefined;
   const finish = (): void => {
     if (settled) return;
     settled = true;
+    if (fallback !== undefined) clearTimeout(fallback);
     onFinish();
   };
   animation.onfinish = finish;
+  // A cancelled animation must not "finish" later via the fallback timer (would fire
+  // after-open/close callbacks for a superseded transition or a disconnected host).
+  animation.addEventListener?.("cancel", () => {
+    settled = true;
+    if (fallback !== undefined) clearTimeout(fallback);
+  });
   if (durationMs === 0) {
     queueMicrotask(finish);
     return;
   }
-  setTimeout(finish, durationMs + 50);
+  fallback = setTimeout(finish, durationMs + 50);
 }
 
 /** Parses a CSS time value (`120ms`, `0.3s`) into milliseconds. */
@@ -92,14 +134,61 @@ export function readCssCustomProperty(
   return value || fallback;
 }
 
-/** Resolves `--vu-duration-*` from the theme to milliseconds. */
+function durationTokenName(input: MotionDurationInput): MotionDurationToken {
+  const prefix = "--vu-duration-";
+  return (input.startsWith(prefix) ? input.slice(prefix.length) : input) as MotionDurationToken;
+}
+
+/**
+ * Resolves a `--vu-duration-*` theme token to milliseconds (raw theme value; not reduced-motion
+ * aware). Accepts a token name (`"exit"`) or the full property (`"--vu-duration-exit"`), and the
+ * scope may be omitted:
+ *
+ * ```ts
+ * readMotionDurationMs(this, "normal");
+ * readMotionDurationMs("--vu-duration-exit");
+ * ```
+ *
+ * A token missing from the theme falls back to its alias (`exit` → `fast`), then to
+ * {@link MOTION_DURATION_MS}.
+ */
+export function readMotionDurationMs(token?: MotionDurationInput): number;
 export function readMotionDurationMs(
   scope: Element | null | undefined,
-  token: MotionDurationToken = "normal",
+  token?: MotionDurationInput,
+): number;
+export function readMotionDurationMs(
+  scopeOrToken?: Element | null | MotionDurationInput,
+  tokenArg: MotionDurationInput = "normal",
 ): number {
-  const fallback = `${MOTION_DURATION_MS[token]}ms`;
-  const raw = readCssCustomProperty(scope, `--vu-duration-${token}`, fallback);
+  const tokenOnly = typeof scopeOrToken === "string";
+  const scope = tokenOnly ? null : scopeOrToken;
+  const token = durationTokenName(tokenOnly ? scopeOrToken : tokenArg);
+  const fallbackMs = MOTION_DURATION_MS[token] ?? MOTION_DURATION_MS.normal;
+  const alias = MOTION_DURATION_ALIAS[token];
+  const aliasRaw = alias ? readCssCustomProperty(scope, `--vu-duration-${alias}`) : "";
+  const raw = readCssCustomProperty(scope, `--vu-duration-${token}`, aliasRaw || `${fallbackMs}ms`);
   return parseDurationMs(raw);
+}
+
+/**
+ * Overlay enter duration (ms) from the theme, reduced-motion aware (0 under `reduce`).
+ * Default token `normal` (menus, popovers); dialogs, drawers and sheets pass `"slow"`.
+ * Use in place of raw `OPEN_MS` constants for timers and WAAPI durations.
+ */
+export function readEnterDurationMs(
+  scope?: Element | null,
+  token: MotionEnterDurationToken = "normal",
+): number {
+  return motionDurationMs(readMotionDurationMs(scope, token));
+}
+
+/**
+ * Overlay exit duration (ms) from `--vu-duration-exit` (faster than enter), reduced-motion aware.
+ * Use in place of raw `CLOSE_MS` constants for timers and WAAPI durations.
+ */
+export function readExitDurationMs(scope?: Element | null): number {
+  return motionDurationMs(readMotionDurationMs(scope, "exit"));
 }
 
 /** Resolves a theme time token (`--vu-tooltip-delay`, etc.) to milliseconds. */
@@ -112,34 +201,50 @@ export function readThemeTimeMs(
   return parseDurationMs(raw);
 }
 
-/** Resolves `--vu-ease-*` from the theme for enter, exit, or interactive motion. */
+/** Resolves `--vu-ease-*` from the theme for enter, exit, leave, or interactive motion. */
 export function readMotionEasing(
   scope: Element | null | undefined,
   role: MotionEasingRole,
 ): string {
   const token = MOTION_EASING_TOKEN[role];
-  return readCssCustomProperty(scope, `--vu-ease-${token}`, MOTION_EASING_FALLBACK[role]);
+  const alias = MOTION_EASING_ALIAS[role];
+  const aliasValue = alias
+    ? readCssCustomProperty(scope, `--vu-ease-${MOTION_EASING_TOKEN[alias]}`)
+    : "";
+  return readCssCustomProperty(
+    scope,
+    `--vu-ease-${token}`,
+    aliasValue || MOTION_EASING_FALLBACK[role],
+  );
 }
 
-/** Scales a popover preset duration to the active theme token ms. */
+/**
+ * Scales a popover preset duration to the active theme: enter against `--vu-duration-normal`,
+ * exit against `--vu-duration-exit` (faster than enter). Reduced-motion aware.
+ */
 export function resolvePopoverDurationMs(
   scope: Element | null | undefined,
   phase: "open" | "close",
   presetMs: number,
 ): number {
-  const token = phase === "open" ? "normal" : "fast";
+  const token: MotionDurationToken = phase === "open" ? "normal" : "exit";
   const base =
     phase === "open" ? POPOVER_PRESET_DURATION_BASE.enter : POPOVER_PRESET_DURATION_BASE.exit;
   const themeMs = readMotionDurationMs(scope, token);
   return motionDurationMs(Math.round(themeMs * (presetMs / base)));
 }
 
-/** Named presets keep their registry easing; theme tokens are the fallback only. */
+/**
+ * Popover easing for one phase. A preset that declares a theme role for the phase (neutral
+ * presets, the cubic exit of `scale` / `chromeMenu`, the `sheet` leave) reads `--vu-ease-*` at
+ * play time; bespoke presets (springs, platform imitations, 3D) keep their registry curve.
+ */
 export function resolvePopoverEasing(
-  _scope: Element | null | undefined,
+  scope: Element | null | undefined,
   _phase: "open" | "close",
   _preset: string,
   presetEasing: string,
+  themeRole?: MotionEasingRole,
 ): string {
-  return presetEasing;
+  return themeRole ? readMotionEasing(scope, themeRole) : presetEasing;
 }

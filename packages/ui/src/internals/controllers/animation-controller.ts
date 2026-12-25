@@ -8,6 +8,7 @@ import {
   readMotionEasing,
 } from "../utils/motion.js";
 import { devWarnLayoutWaapiStack, devWarnWaapiCssConflict } from "../utils/dev-warn.js";
+import { staggerEnter, staggerExit, type StaggerOptions } from "../utils/stagger.js";
 import {
   hostHasLayoutAnimateController,
   isLayoutMotionSuppressed,
@@ -67,23 +68,21 @@ export type SlideDirection = "up" | "down" | "left" | "right";
  *
  * Use as a Lit ReactiveController so components get:
  * - Shared defaults (duration, easing, fill)
- * - Preset helpers: fadeIn, fadeOut, slideIn, slideOut, scaleIn, scaleOut
+ * - Preset helpers: fadeIn, fadeOut, slideIn, slideOut, scaleIn, scaleOut, staggerEnter, staggerExit
  * - Low-level animate() for custom keyframes
  * - Automatic cancellation of running animations when the host disconnects
  */
 export class AnimationController implements ReactiveController {
   readonly host: ReactiveControllerHost;
-  private readonly config: Required<AnimationControllerConfig>;
+  /** Explicit config only; theme defaults are resolved per animation (see `resolvedDefaults`). */
+  private readonly config: AnimationControllerConfig & {
+    defaultFill: FillMode;
+  };
   private readonly running = new Set<Animation>();
 
   constructor(host: ReactiveControllerHost, config: AnimationControllerConfig = {}) {
     this.host = host;
-    const scope = typeof Element !== "undefined" && host instanceof Element ? host : null;
-    this.config = {
-      defaultDuration: config.defaultDuration ?? readMotionDurationMs(scope, "normal"),
-      defaultEasing: config.defaultEasing ?? readMotionEasing(scope, "interactive"),
-      defaultFill: config.defaultFill ?? "forwards",
-    };
+    this.config = { ...config, defaultFill: config.defaultFill ?? "forwards" };
     host.addController(this);
   }
 
@@ -112,8 +111,14 @@ export class AnimationController implements ReactiveController {
       return null;
     }
 
-    const duration = motionDurationMs(options.duration ?? this.config.defaultDuration);
-    const easing = options.easing ?? this.config.defaultEasing;
+    // Theme tokens are read when the animation runs: at construction the host is not yet
+    // connected, so computed styles (and a theme switched later) would be missed.
+    const scope = typeof Element !== "undefined" && this.host instanceof Element ? this.host : null;
+    const duration = motionDurationMs(
+      options.duration ?? this.config.defaultDuration ?? readMotionDurationMs(scope, "normal"),
+    );
+    const easing =
+      options.easing ?? this.config.defaultEasing ?? readMotionEasing(scope, "interactive");
     const fill = options.fill ?? this.config.defaultFill;
 
     if (typeof element.animate !== "function") {
@@ -202,7 +207,7 @@ export class AnimationController implements ReactiveController {
     });
   }
 
-  /** Fade + scale out with theme exit easing (overlay close). */
+  /** Fade + scale out with theme exit easing and `--vu-duration-exit` (overlay close). */
   exitFadeScale(
     element: Element | null | undefined,
     options: AnimationOptions & {
@@ -222,7 +227,7 @@ export class AnimationController implements ReactiveController {
       ],
       {
         ...options,
-        duration: options.duration ?? readMotionDurationMs(scope, "fast"),
+        duration: options.duration ?? readMotionDurationMs(scope, "exit"),
         easing: options.easing ?? readMotionEasing(scope, "exit"),
       },
     );
@@ -253,6 +258,37 @@ export class AnimationController implements ReactiveController {
         easing: options.easing ?? readMotionEasing(scope, "interactive"),
       },
     );
+  }
+
+  /**
+   * Staggered enter for a list (speeddial rows, menu items): ~30ms apart, capped total time,
+   * theme enter timing, reduced-motion aware. Animations are cancelled on host disconnect.
+   */
+  staggerEnter(elements: Iterable<Element>, options: StaggerOptions = {}): Animation[] {
+    return this.track(
+      staggerEnter(elements, { ...options, scope: options.scope ?? this.hostScope() }),
+    );
+  }
+
+  /** Staggered exit (last item first by default) with `--vu-duration-exit` + theme exit easing. */
+  staggerExit(elements: Iterable<Element>, options: StaggerOptions = {}): Animation[] {
+    return this.track(
+      staggerExit(elements, { ...options, scope: options.scope ?? this.hostScope() }),
+    );
+  }
+
+  private track(animations: Animation[]): Animation[] {
+    for (const animation of animations) {
+      this.running.add(animation);
+      animation.finished
+        .then(() => this.running.delete(animation))
+        .catch(() => this.running.delete(animation));
+    }
+    return animations;
+  }
+
+  private hostScope(): Element | null {
+    return this.host instanceof Element ? this.host : null;
   }
 
   private motionScope(element: Element | null | undefined): Element | null {

@@ -1,0 +1,18 @@
+node_modules
+.DS_Store
+*.log
+*.tsbuildinfo
+
+# Build output
+.next
+out
+dist
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+*.local
+
+# Written by Next.js
+next-env.d.ts

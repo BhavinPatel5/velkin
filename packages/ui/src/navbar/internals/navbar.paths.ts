@@ -19,7 +19,7 @@ export function openNavbarNested(
   el: HTMLElement,
   parentPath: string | null,
 ): void {
-  if (host.isMegaPanel) return;
+  if (host.isMegaPanel || item.disabled) return;
   const p = navbarPath(parentPath, item);
   host._nestedAnchorEl = el;
   collapseNavbarTo(host, parentPath);

@@ -7,7 +7,7 @@ import {
   VuSerialInvalidDetail,
 } from "@velkin/ui/serial";
 
-export const VuSerial = createComponent({
+const component = createComponent({
   displayName: "Serial",
   react: React,
   tagName: "vu-serial",
@@ -18,4 +18,9 @@ export const VuSerial = createComponent({
     onVuClear: "vu-clear" as EventName<CustomEvent<VuSerialClearDetail>>,
   },
 });
+
+/** Adds the props @lit/react omits because they share a name with a native HTMLElement member. */
+export const VuSerial = component as React.ForwardRefExoticComponent<
+  React.ComponentPropsWithRef<typeof component> & Partial<Pick<VuSerialElement, "ariaLabel">>
+>;
 export type * from "@velkin/ui/serial";

@@ -1,6 +1,8 @@
 import { classMap } from "lit/directives/class-map.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { when } from "lit/directives/when.js";
+import { ifDefined } from "lit/directives/if-defined.js";
+import { safeUrl } from "../../internals/utils/safe-url.js";
 import { ICONS } from "../../internals/icon.js";
 import type { VuDropdownItemKind } from "../dropdown-item.types.js";
 
@@ -9,6 +11,7 @@ export type DropdownItemRenderHost = {
   kind: VuDropdownItemKind;
   checked: boolean;
   startIcon: string;
+  readonly _reserveStart: boolean;
   endIcon: string;
   label: string;
   hint: string;
@@ -19,12 +22,13 @@ export type DropdownItemRenderHost = {
   rel: string;
   disabled: boolean;
   menuTabIndex: number;
+  readonly _peerHovered: boolean;
   readonly _hasSubmenu: boolean;
   readonly _isLink: boolean;
   readonly _role: string;
   readonly _submenuOpen: boolean;
   _effectiveRel(): string | undefined;
-  _badgeTone(): "neutral" | "success" | "warning" | "danger";
+  _badgeTone(): "neutral" | "danger";
   _onActivate: (e: Event) => void;
   _onKeyDown: (e: KeyboardEvent) => void;
   _onRowPointerEnter: () => void;
@@ -50,19 +54,14 @@ export function renderDropdownItemStart(
 ): TemplateResult | typeof nothing {
   if (host.kind === "checkbox" || host.kind === "radio") {
     return html`<span part="check" aria-hidden="true">
-      ${host.checked
-        ? html`<vu-icon .icon=${ICONS.check} width="16" height="16"></vu-icon>`
-        : nothing}
+      ${host.checked ? html`<vu-icon .icon=${ICONS.check}></vu-icon>` : nothing}
     </span>`;
   }
   /** Always-on start slot so light-DOM icons override startIcon. */
   return html`
-    <span part="start" class=${host.startIcon ? "has-fallback" : nothing}>
+    <span part="start" class=${host.startIcon || host._reserveStart ? "has-fallback" : nothing}>
       <slot name="start">
-        ${when(
-          !!host.startIcon,
-          () => html`<vu-icon .icon=${host.startIcon} width="18" height="18"></vu-icon>`,
-        )}
+        ${when(!!host.startIcon, () => html`<vu-icon .icon=${host.startIcon}></vu-icon>`)}
       </slot>
     </span>
   `;
@@ -71,11 +70,11 @@ export function renderDropdownItemStart(
 export function renderDropdownItemRowContent(host: DropdownItemRenderHost): TemplateResult {
   const trailing = [
     host.badge
-      ? html`<span part="badge" class=${classMap({ [`tone-${host._badgeTone()}`]: true })}>${host.badge}</span>`
+      ? html`<span part="badge" class=${classMap({ [`tone-${host._badgeTone()}`]: true })}
+          >${host.badge}</span
+        >`
       : nothing,
-    host.shortcut
-      ? html`<span part="shortcut">${host.shortcut}</span>`
-      : nothing,
+    host.shortcut ? html`<span part="shortcut">${host.shortcut}</span>` : nothing,
   ];
 
   return html`
@@ -83,26 +82,22 @@ export function renderDropdownItemRowContent(host: DropdownItemRenderHost): Temp
 
     <span part="stack">
       <span part="label">${renderDropdownItemLabel(host)}</span>
-      <span
-        part="hint"
-        class=${host.hint.trim() ? "has-text" : nothing}
-      >
+      <span part="hint" class=${host.hint.trim() ? "has-text" : nothing}>
         <slot name="hint">${host.hint}</slot>
       </span>
     </span>
 
     <span part="trailing">
       ${trailing}
-      <span
-        part="end"
-        class=${host.endIcon || host._hasSubmenu ? "has-fallback" : nothing}
-      >
+      <span part="end" class=${host.endIcon || host._hasSubmenu ? "has-fallback" : nothing}>
         <slot name="end">
-          ${host.endIcon
-            ? html`<vu-icon .icon=${host.endIcon} width="18" height="18"></vu-icon>`
-            : host._hasSubmenu
-              ? html`<vu-icon .icon=${ICONS.chevronRight} width="18" height="18"></vu-icon>`
-              : nothing}
+          ${
+            host.endIcon
+              ? html`<vu-icon .icon=${host.endIcon}></vu-icon>`
+              : host._hasSubmenu
+                ? html`<vu-icon class="submenu-chevron" .icon=${ICONS.chevronRight}></vu-icon>`
+                : nothing
+          }
         </slot>
       </span>
     </span>
@@ -118,8 +113,9 @@ export function renderDropdownItemBase(
     return html`
       <a
         part="base"
+        class=${host._peerHovered ? "peer-hover" : nothing}
         role="menuitem"
-        href=${host.href}
+        href=${ifDefined(safeUrl(host.href, { source: "vu-dropdown-item href" }))}
         target=${host.target || nothing}
         rel=${host._effectiveRel() ?? nothing}
         tabindex=${host.menuTabIndex}
@@ -132,11 +128,7 @@ export function renderDropdownItemBase(
         @mouseleave=${host._onRowPointerLeave}
       >
         ${renderDropdownItemRowContent(host)}
-        <slot
-          name="submenu"
-          class="submenu-host"
-          @slotchange=${host._onSubmenuSlotChange}
-        ></slot>
+        <slot name="submenu" class="submenu-host" @slotchange=${host._onSubmenuSlotChange}></slot>
       </a>
     `;
   }
@@ -144,6 +136,7 @@ export function renderDropdownItemBase(
   return html`
     <div
       part="base"
+      class=${host._peerHovered ? "peer-hover" : nothing}
       role=${host._role}
       tabindex=${host.menuTabIndex}
       aria-disabled=${host.disabled ? "true" : "false"}
@@ -156,11 +149,7 @@ export function renderDropdownItemBase(
       @mouseleave=${host._onRowPointerLeave}
     >
       ${renderDropdownItemRowContent(host)}
-      <slot
-        name="submenu"
-        class="submenu-host"
-        @slotchange=${host._onSubmenuSlotChange}
-      ></slot>
+      <slot name="submenu" class="submenu-host" @slotchange=${host._onSubmenuSlotChange}></slot>
     </div>
   `;
 }

@@ -7,21 +7,22 @@ import { ifDefined } from "lit/directives/if-defined.js";
 import { VuIcon } from "../icon/icon.js";
 import { VuTabItem } from "../tab-item/tab-item.js";
 import { canUseRaf, isClient } from "../internals/utils/env.js";
-import { onTabKeydown } from "./internals/tab-keyboard.js";
+import { onTabKeydown, settleTabPendingFocus } from "./internals/tab-keyboard.js";
 import {
-  applyTabEffectiveColor,
   createTabMeasureContext,
   estimateTabSegmentMinWidth,
   measureTabLabelWidths,
   normalizeTabItems,
-  tabEffectiveColor,
+  TAB_SIZES,
   tabSelectedIndex,
+  tabStopIndex,
 } from "./internals/tab-items.js";
 import {
   connectTabThumbObservers,
   disconnectTabThumb,
   scheduleTabThumbUpdate,
 } from "./internals/tab-thumb.js";
+import { TabSwipe } from "./internals/tab-swipe.js";
 import {
   resolveTabSlotMembers,
   SLOT_MEMBER_SELECTOR,
@@ -29,35 +30,35 @@ import {
   tabItemsFromSlot,
   tabUsesSlotItems,
 } from "./internals/tab-slot.js";
+import { ensureTabValue, seedTabInternalValue, tabSelectedValue } from "./internals/tab-value.js";
 import {
-  ensureTabValue,
-  seedTabInternalValue,
-  tabSelectedValue,
-} from "./internals/tab-value.js";
-import { devWarnMissingAccessibleName } from "../internals/utils/dev-warn.js";
+  devWarnInvalidPropValue,
+  devWarnMissingAccessibleName,
+} from "../internals/utils/dev-warn.js";
 import { tabStyles } from "./tab.style.js";
 import type {
   VuTabChangeDetail,
-  VuTabColor,
   VuTabOrientation,
   VuTabStateItem,
   VuTabNormalizedItem,
   VuTabSize,
-  VuTabRadius
+  VuTabRadius,
+  VuTabSwipeTarget,
 } from "./tab.types.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
 export type {
   VuTabChangeDetail,
-  VuTabColor,
   VuTabOrientation,
   VuTabStateItem,
   VuTabNormalizedItem,
   VuTabSize,
-  VuTabRadius
+  VuTabRadius,
+  VuTabSwipeTarget,
 } from "./tab.types.js";
 import { reflectString } from "../internals/utils/reflect-string.js";
-export type { VuTabItemColor } from "../tab-item/tab-item.types.js";
+
+const TAB_RADII: readonly VuTabRadius[] = ["full", "md"];
 
 /**
  * @element vu-tab
@@ -83,8 +84,8 @@ export type { VuTabItemColor } from "../tab-item/tab-item.types.js";
  * @csspart label - Optional label span inside each button.
  * @csspart icon - Optional icon inside each button.
  *
- * @cssproperty --tab-gap - Spacing between segments; set via the `gap` prop.
- * @cssproperty --tab-thumb-bg - Selected indicator / thumb background; resolved from `color` (focus uses `--vu-focus-ring`).
+ * @cssproperty --tab-gap - Spacing between segments. Default: `0` (segments touch inside one track).
+ * @cssproperty --tab-thumb-bg - Selected indicator / thumb background (raised neutral segment; focus uses `--vu-focus-ring`).
  * @cssproperty --tab-active-fg - Selected segment label color.
  * @cssproperty --tab-radius - Segment corner preset (maps to `--tab-segment-radius` on items).
  * @cssproperty --tab-track-radius - Outer wrap track corner radius.
@@ -99,24 +100,25 @@ export type { VuTabItemColor } from "../tab-item/tab-item.types.js";
  * @cssproperty --tab-indicator-w - Indicator width (set by thumb layout).
  * @cssproperty --tab-indicator-h - Indicator height (set by thumb layout).
  * @cssproperty --tab-indicator-opacity - Indicator visibility (set by thumb layout).
- * @cssproperty --font-size - Segment typography size; overridden per `size`.
- * @cssproperty --item-pad - Segment button padding; overridden per `size`.
- * @cssproperty --item-min-w - Segment minimum width; overridden per `size`.
- * @cssproperty --item-min-h - Segment minimum height; overridden per `size`.
+ * @cssproperty --tab-font-size - Segment typography size; overridden per `size`.
+ * @cssproperty --tab-item-pad - Segment button padding; overridden per `size`.
+ * @cssproperty --tab-item-min-w - Segment minimum width; overridden per `size`.
+ * @cssproperty --tab-item-min-h - Segment minimum height; derived from the track height.
+ * @cssproperty --tab-track-block-size - Track height; follows `size` (28 / 34 / 44px at sm / md / lg).
+ * @cssproperty --tab-hover-bg - Unselected segment hover tint.
  *
  * @property {VuTabStateItem[]} states - Segment list when the default slot is empty. Default: `[]`.
  * @property {string | undefined} value - Selected segment when controlled; omit for uncontrolled mode.
  * @property {string} defaultValue - Initial selection when uncontrolled. Default: `""`.
  * @property {boolean} disabled - Disables every segment. Default: `false`.
  * @property {string} label - Accessible name when no visible group label exists. Default: `""`.
- * @property {VuTabSize} size - Padding/type preset; `sm`|`md`|`lg` align with list/tree, `xs`/`xl` are density extras. Default: `"sm"`.
+ * @property {VuTabSize} size - Track height + type preset: `sm`|`md`|`lg` = 28 / 34 / 44px (same as vu-button). Default: `"md"`.
  * @property {VuTabOrientation} orientation - Horizontal row or vertical stack. Default: `"horizontal"`.
- * @property {boolean} stretch - Fills container width; horizontal segments share space equally. Default: `false`.
- * @property {string} gap - Spacing between segments; empty for flush layout. Default: `""`.
- * @property {VuTabRadius} radius - Corner preset (`none`/`sm`/`md`/`lg`/`full`). Default: `"full"`.
+ * @property {boolean} block - Fills container width; horizontal segments share space equally. Default: `false`.
+ * @property {VuTabRadius} radius - Corner preset: `full` (capsule) or `md` (rounded rectangle). Default: `"full"`.
  * @property {boolean} showCurrentLabelOnly - Hides inactive labels. Default: `false`.
  * @property {boolean} iconOnly - Square 1:1 segments; labels stay for a11y only. Default: `false`.
- * @property {VuTabColor} color - Thumb intent token; per-item color overrides. Default: `"primary"`.
+ * @property {VuTabSwipeTarget} swipeTarget - The area with the pages, as a selector or an element: a sideways touch or pen swipe over it moves to the next or previous enabled tab. Scrollers, sliders and text selection inside it keep their own drag. Default: `""` (off).
  *
  * @fires {CustomEvent<VuTabChangeDetail>} vu-change - User-driven selection changes only.
  * @method focusSegment - Focuses the currently selected segment.
@@ -149,20 +151,17 @@ export class VuTab extends LitElement {
   /** Accessible name when no visible group label exists. */
   @property({ type: String }) label = "";
 
-  /** Padding and typography preset. */
-  @property({ type: String, reflect: true }) size: VuTabSize = "sm";
+  /** Track height and typography preset (28 / 34 / 44px at sm / md / lg, like vu-button). */
+  @property({ type: String, reflect: true }) size: VuTabSize = "md";
 
   /** Horizontal row or vertical stack. */
   @property({ type: String, reflect: true })
   orientation: VuTabOrientation = "horizontal";
 
   /** Fills container width; horizontal segments share space equally. */
-  @property({ type: Boolean, reflect: true }) stretch = false;
+  @property({ type: Boolean, reflect: true }) block = false;
 
-  /** Spacing between segments; empty for flush layout. */
-  @property({ type: String }) gap = "";
-
-  /** Capsule segments. */
+  /** Corner preset: `full` capsule (default) or `md` rounded rectangle. */
   @property({ type: String, reflect: true }) radius: VuTabRadius = "full";
 
   /** Hides inactive labels. */
@@ -171,11 +170,14 @@ export class VuTab extends LitElement {
   /** Square 1:1 segments; labels stay for a11y only. */
   @property({ type: Boolean, reflect: true }) iconOnly = false;
 
-  /** Thumb intent token; per-item color overrides. */
-  @property({ type: String }) color: VuTabColor = "primary";
+  /** Area whose sideways swipes change the tab, as a selector or an element. */
+  @property() swipeTarget: VuTabSwipeTarget = "";
 
   @state() private _labelWidths = new Map<number, number>();
   @state() private _ready = false;
+
+  /** @internal Value a key press asked a controlled parent for. */
+  pendingFocusValue: string | null = null;
 
   private _itemsCache: VuTabNormalizedItem[] = [];
   @state() private _internalValue = "";
@@ -183,6 +185,8 @@ export class VuTab extends LitElement {
   private _canvasContext?: CanvasRenderingContext2D;
   private _initialRenderComplete = false;
   private _thumbObservers?: ReturnType<typeof connectTabThumbObservers>;
+
+  private readonly _swipe = new TabSwipe(this);
 
   @queryAssignedElements({ flatten: true, selector: SLOT_MEMBER_SELECTOR })
   private _slotMembers!: VuTabItem[];
@@ -192,9 +196,12 @@ export class VuTab extends LitElement {
     return tabUsesSlotItems(this, this._slotMembers, this.states.length);
   }
 
-  /** Assigned or pending light-DOM slot members. */
+  /**
+   * Assigned or pending light-DOM slot members that carry a `value` — the same
+   * filter as the segment list, so member index === item index.
+   */
   get slotMembers(): VuTabItem[] {
-    return resolveTabSlotMembers(this, this._slotMembers);
+    return resolveTabSlotMembers(this, this._slotMembers).filter((el) => el.value);
   }
 
   /** Active segment element for indicator measurement and focus. */
@@ -219,8 +226,12 @@ export class VuTab extends LitElement {
     this.setSelectedIndex(nextIndex, null);
   }
 
-  /** Effective selected segment value. */
+  /**
+   * Effective selected segment value. Controlled: `value` when it names a segment,
+   * otherwise the first enabled segment (display only — `value` is never rewritten).
+   */
   get selectedValue(): string {
+    if (this._controlled) return ensureTabValue(this.items, this.value ?? "");
     return tabSelectedValue({
       defaultValue: this.defaultValue,
       value: this.value,
@@ -241,7 +252,6 @@ export class VuTab extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.#syncGapToken();
     this._controlled = this.value !== undefined;
     this._itemsCache = normalizeTabItems(this.states);
     this.#syncSelectionFromProps();
@@ -253,10 +263,12 @@ export class VuTab extends LitElement {
     if (isClient()) {
       window.addEventListener("resize", this.#onWindowResize, { passive: true });
     }
+    if (this.hasUpdated) this._swipe.connect();
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this._swipe.disconnect();
     this._thumbObservers?.disconnect();
     disconnectTabThumb(this);
     if (isClient()) {
@@ -265,7 +277,6 @@ export class VuTab extends LitElement {
   }
 
   protected override firstUpdated(_changed: PropertyValues): void {
-    this.#syncEffectiveColor();
     this._canvasContext = createTabMeasureContext();
     if (!canUseRaf()) {
       this.#refreshLabelWidths();
@@ -293,6 +304,15 @@ export class VuTab extends LitElement {
   }
 
   protected override willUpdate(changed: PropertyValues): void {
+    if (changed.has("size") && !TAB_SIZES.includes(this.size)) {
+      devWarnInvalidPropValue(this, "size", this.size, TAB_SIZES, "md");
+      this.size = "md";
+    }
+    if (changed.has("radius") && !TAB_RADII.includes(this.radius)) {
+      devWarnInvalidPropValue(this, "radius", this.radius, TAB_RADII, "full");
+      this.radius = "full";
+    }
+
     if (changed.has("value")) {
       this._controlled = this.value !== undefined;
     }
@@ -302,12 +322,12 @@ export class VuTab extends LitElement {
       : normalizeTabItems(this.states);
 
     if (
-      changed.has("states")
-      || changed.has("defaultValue")
-      || changed.has("value")
-      || changed.has("_slotMembers")
+      changed.has("states") ||
+      changed.has("defaultValue") ||
+      changed.has("value") ||
+      changed.has("_slotMembers")
     ) {
-      this.#syncSelectionFromProps();
+      this.#syncSelectionFromProps(changed.has("defaultValue"));
       if (this._initialRenderComplete && (changed.has("states") || changed.has("_slotMembers"))) {
         this.#refreshLabelWidths();
         scheduleTabThumbUpdate(this);
@@ -322,51 +342,33 @@ export class VuTab extends LitElement {
     if (changed.has("orientation") && this._initialRenderComplete) {
       scheduleTabThumbUpdate(this);
     }
-
-    if (changed.has("gap")) {
-      this.#syncGapToken();
-    }
   }
 
   protected override updated(changed: Map<string, unknown>): void {
-    if (
-      changed.has("label")
-      || changed.has("states")
-      || changed.has("_slotMembers")
-    ) {
+    this._swipe.connect();
+
+    if (changed.has("label") || changed.has("states") || changed.has("_slotMembers")) {
       this.#warnAccessibleName();
     }
 
-    if (changed.has("stretch") && this._initialRenderComplete) {
+    if (changed.has("block") && this._initialRenderComplete) {
       scheduleTabThumbUpdate(this);
     }
-    if (changed.has("color") || changed.has("value") || changed.has("states") || changed.has("_slotMembers")) {
-      this.#syncEffectiveColor();
-    }
-
     if (this.usesSlotItems) {
       this.#syncSlotMembers();
     }
+    if (changed.has("value")) settleTabPendingFocus(this);
 
     if (
-      changed.has("states")
-      || changed.has("_slotMembers")
-      || changed.has("showCurrentLabelOnly")
-      || changed.has("disabled")
-      || changed.has("value")
-      || changed.has("_internalValue")
+      changed.has("states") ||
+      changed.has("_slotMembers") ||
+      changed.has("showCurrentLabelOnly") ||
+      changed.has("disabled") ||
+      changed.has("value") ||
+      changed.has("_internalValue")
     ) {
       scheduleTabThumbUpdate(this);
     }
-  }
-
-  #syncGapToken(): void {
-    if (typeof this.style?.setProperty !== "function") return;
-    if (this.gap) {
-      this.style.setProperty("--tab-gap", this.gap);
-      return;
-    }
-    this.style.removeProperty("--tab-gap");
   }
 
   #warnAccessibleName(): void {
@@ -381,8 +383,12 @@ export class VuTab extends LitElement {
     if (!this.usesSlotItems) return;
     syncTabSlotMembers(this.slotMembers, {
       selectedIndex: this.index,
+      stopIndex: tabStopIndex(this.items, this.index),
       hostDisabled: this.disabled,
       labelCollapsed: this.showCurrentLabelOnly,
+      iconOnly: this.iconOnly,
+      orientation: this.orientation,
+      block: this.block,
     });
   }
 
@@ -412,16 +418,14 @@ export class VuTab extends LitElement {
     this.requestUpdate();
   }
 
-  #syncSelectionFromProps(): void {
+  #syncSelectionFromProps(reseed = false): void {
     const items = this.items;
-    if (this._controlled) {
-      this.value = ensureTabValue(items, this.value ?? "");
-      return;
-    }
-    this._internalValue = ensureTabValue(
-      items,
-      seedTabInternalValue(items, this.defaultValue),
-    );
+    /* Controlled: the parent owns `value`; the displayed selection is derived. */
+    if (this._controlled) return;
+    /* Keep the user's uncontrolled selection across `states` identity / slot changes. */
+    const current = this._internalValue;
+    if (!reseed && current && items.some((item) => item.value === current)) return;
+    this._internalValue = ensureTabValue(items, seedTabInternalValue(items, this.defaultValue));
   }
 
   #onWindowResize = (): void => {
@@ -431,13 +435,11 @@ export class VuTab extends LitElement {
   #refreshLabelWidths(): void {
     const fallbackFontSize =
       typeof getComputedStyle !== "undefined"
-        ? getComputedStyle(this).getPropertyValue("--font-size")
+        ? getComputedStyle(this).getPropertyValue("--tab-font-size")
         : "";
     const root = this.shadowRoot ?? this.renderRoot;
     const wrap =
-      root && typeof root.querySelector === "function"
-        ? root.querySelector(".wrap")
-        : null;
+      root && typeof root.querySelector === "function" ? root.querySelector(".wrap") : null;
     this._labelWidths = measureTabLabelWidths(
       this.items,
       wrap instanceof HTMLElement ? wrap : null,
@@ -446,14 +448,7 @@ export class VuTab extends LitElement {
     );
   }
 
-  #syncEffectiveColor(): void {
-    const token = tabEffectiveColor(this.items, this.index, this.color);
-    applyTabEffectiveColor(this.style, token);
-  }
-
-  #emitChange(
-    detail: VuTabChangeDetail,
-  ): void {
+  #emitChange(detail: VuTabChangeDetail): void {
     this.dispatchEvent(
       new CustomEvent<VuTabChangeDetail>("vu-change", {
         detail,
@@ -471,10 +466,12 @@ export class VuTab extends LitElement {
     const previous = this.selectedValue;
     if (nextValue === previous) return;
 
-    if (this._controlled) {
-      this.value = nextValue;
-    } else {
+    /* Controlled + user intent: only emit; the parent decides whether to update `value`.
+       Programmatic calls (`index = n`, no source) still write the selection. */
+    if (!this._controlled) {
       this._internalValue = nextValue;
+    } else if (!source) {
+      this.value = nextValue;
     }
 
     if (source) {
@@ -489,6 +486,7 @@ export class VuTab extends LitElement {
   }
 
   #onWrapClick = (event: MouseEvent): void => {
+    this.pendingFocusValue = null;
     if (this.disabled) return;
 
     if (this.usesSlotItems) {
@@ -502,9 +500,7 @@ export class VuTab extends LitElement {
       return;
     }
 
-    const button = (event.target as HTMLElement).closest?.(".btn") as
-      | HTMLButtonElement
-      | null;
+    const button = (event.target as HTMLElement).closest?.(".btn") as HTMLButtonElement | null;
     if (!button) return;
     const index = Number.parseInt(button.getAttribute("data-index") ?? "-1", 10);
     if (index < 0) return;
@@ -520,6 +516,7 @@ export class VuTab extends LitElement {
   override render() {
     const selectedIndex = this.index;
     const items = this.items;
+    const stopIndex = tabStopIndex(items, selectedIndex);
     const slotMode = this.usesSlotItems;
 
     return html`
@@ -529,7 +526,7 @@ export class VuTab extends LitElement {
         role="radiogroup"
         aria-label=${ifDefined(this.label || undefined)}
         aria-orientation=${this.orientation}
-        style=${styleMap({ fontSize: "var(--font-size)" })}
+        style=${styleMap({ fontSize: "var(--tab-font-size)" })}
         data-ready=${String(this._ready)}
         @keydown=${this.#onKeydown}
         @click=${this.#onWrapClick}
@@ -538,9 +535,12 @@ export class VuTab extends LitElement {
         ${repeat(
           slotMode ? [] : items,
           (item) => item.value,
-          (item, index) => this.#renderPropSegment(item, index, selectedIndex),
+          (item, index) => this.#renderPropSegment(item, index, selectedIndex, stopIndex),
         )}
-        <slot @slotchange=${this.#onDefaultSlotChange} ?hidden=${this.hasUpdated && !slotMode}></slot>
+        <slot
+          @slotchange=${this.#onDefaultSlotChange}
+          ?hidden=${this.hasUpdated && !slotMode}
+        ></slot>
       </div>
     `;
   }
@@ -549,6 +549,7 @@ export class VuTab extends LitElement {
     item: VuTabNormalizedItem,
     index: number,
     selectedIndex: number,
+    stopIndex: number,
   ) {
     const selected = index === selectedIndex;
     const showLabel = !this.showCurrentLabelOnly || selected;
@@ -569,41 +570,45 @@ export class VuTab extends LitElement {
         part=${selected ? "base base--selected" : "base"}
         role="radio"
         aria-checked=${selected}
+        aria-label=${ifDefined(item.ariaLabel || undefined)}
+        title=${ifDefined(!item.label && item.ariaLabel ? item.ariaLabel : undefined)}
         aria-disabled=${isDisabled ? "true" : "false"}
-        tabindex=${selected ? "0" : "-1"}
+        tabindex=${index === stopIndex ? "0" : "-1"}
         data-index=${index}
         ?disabled=${isDisabled}
-        style=${this.stretch || vertical
-          ? styleMap({ width: "100%" })
-          : this.iconOnly
-            ? nothing
-            : styleMap({ minWidth: `${approxButtonWidth}px` })}
+        style=${
+          this.block || vertical
+            ? styleMap({ width: "100%" })
+            : this.iconOnly
+              ? nothing
+              : styleMap({ minWidth: `${approxButtonWidth}px` })
+        }
       >
-        ${when(item.icon, () => html`
-          <vu-icon
-            .icon=${item.icon!}
-            part="icon"
-            aria-hidden="true"
-          ></vu-icon>
-        `)}
-        ${when(item.label, () => html`
-          <span
-            class="label"
-            part="label"
-            data-hidden=${String(labelHidden)}
-            data-index=${index}
-            style=${styleMap({ maxWidth: showLabel ? "none" : "0" })}
-          >
-            ${item.label}
-          </span>
-        `)}
+        ${when(
+          item.icon,
+          () => html` <vu-icon .icon=${item.icon!} part="icon" aria-hidden="true"></vu-icon> `,
+        )}
+        ${when(
+          item.label,
+          () => html`
+            <span
+              class="label"
+              part="label"
+              data-hidden=${String(labelHidden)}
+              data-index=${index}
+              style=${styleMap({ maxWidth: showLabel ? "none" : "0" })}
+            >
+              ${item.label}
+            </span>
+          `,
+        )}
       </button>
     `;
   }
 
-  /** Focuses the currently selected segment. */
+  /** Focuses the currently selected segment (the first enabled one when that is disabled). */
   focusSegment(): void {
-    const target = this.segmentAt(this.index);
+    const target = this.segmentAt(tabStopIndex(this.items, this.index));
     if (!target) return;
     if ("focusSegment" in target && typeof target.focusSegment === "function") {
       (target as VuTabItem).focusSegment();

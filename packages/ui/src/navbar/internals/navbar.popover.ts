@@ -1,4 +1,5 @@
 import type { PopoverControllerOptions } from "../../internals/controllers/popover-controller.js";
+import { OVERLAY_PRESET_DEFAULTS } from "../../internals/controllers/popover-presets.js";
 import { motionDurationMs, readMotionDurationMs } from "../../internals/utils/motion.js";
 
 /** Viewport inset for navbar menu collision math. */
@@ -30,7 +31,7 @@ export function navbarTopPopoverOptions(
     getMaxWidthToViewport: () => true,
     getMaxWidthMode: () => "cap",
     getFlip: () => true,
-    getPreset: () => "materialMenu",
+    getPreset: () => OVERLAY_PRESET_DEFAULTS.chromeMenu,
     getCloseOnEscape: () => false,
     getCloseOnOutside: () => true,
     getIgnoreOutsideSelector: () => '.bar-items [part="nav-link"], [part="nested-menu"]',
@@ -58,7 +59,7 @@ export function navbarNestedPopoverOptions(
     getMaxWidthToViewport: () => true,
     getMaxWidthMode: () => "cap",
     getFlip: () => true,
-    getPreset: () => "fade",
+    getPreset: () => OVERLAY_PRESET_DEFAULTS.chromeMenu,
     getCloseOnEscape: () => false,
     getCloseOnOutside: () => true,
     getIgnoreOutsideSelector: () => '[part="top-menu"], [part="nested-menu"], .menu-row',

@@ -6,6 +6,8 @@ import {
   resetMenuTypeahead,
   type MenuTypeaheadState,
 } from "../../internals/utils/menu.js";
+import { isBrowserLinkEvent } from "../../internals/utils/link-event.js";
+import { getDeepActiveElement } from "../../internals/utils/focus.js";
 
 /** Host surface for navbar keyboard handlers. */
 export type NavbarKeyboardHost = {
@@ -56,6 +58,20 @@ export function resetNavbarMenuRowTabindex(rows: HTMLElement[]): void {
   for (const row of rows) row.tabIndex = -1;
 }
 
+/** True when `el` renders right-to-left (arrow keys mirror). */
+function isRtl(el: Element | undefined): boolean {
+  if (!el || typeof getComputedStyle !== "function") return false;
+  return getComputedStyle(el).direction === "rtl";
+}
+
+/** Mirrors ArrowLeft/ArrowRight for RTL so keys follow the visual direction. */
+function logicalArrowKey(key: string, el: Element | undefined): string {
+  if (!isRtl(el)) return key;
+  if (key === "ArrowLeft") return "ArrowRight";
+  if (key === "ArrowRight") return "ArrowLeft";
+  return key;
+}
+
 /** WAI-ARIA menubar keys for top-level nav links. */
 export function handleNavbarMenubarKeydown(
   event: KeyboardEvent,
@@ -65,17 +81,21 @@ export function handleNavbarMenubarKeydown(
   openTopAt: (index: number) => void,
 ): void {
   if (links.length === 0) return;
-  const idx = Math.max(0, menuRowIndex(links, document.activeElement));
+  // `document.activeElement` is retargeted to the shadow host; read the deep focus.
+  const idx = Math.max(0, menuRowIndex(links, getDeepActiveElement()));
+  const key = logicalArrowKey(event.key, links[0]);
 
-  if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+  if (key === "ArrowRight" || key === "ArrowLeft") {
     event.preventDefault();
-    const delta = event.key === "ArrowRight" ? 1 : -1;
+    const delta = key === "ArrowRight" ? 1 : -1;
     const next = (((idx + delta) % links.length) + links.length) % links.length;
     links[next].focus();
     return;
   }
 
   if (event.key === "ArrowDown" || event.key === "Enter" || event.key === " ") {
+    // The browser's own click follows and keeps the modifiers.
+    if (event.key === "Enter" && isBrowserLinkEvent(event, links[idx])) return;
     if (!itemHasSubmenu(idx)) {
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
@@ -105,17 +125,19 @@ export function handleNavbarMenuPanelKeydown(
   nested: boolean,
 ): void {
   if (rows.length === 0) return;
-  const active = document.activeElement;
+  // `document.activeElement` is retargeted to the shadow host; read the deep focus.
+  const active = getDeepActiveElement();
   const activeRow = rows.find((row) => row === active || row.contains(active as Node));
   const loopRow = activeRow ?? rows[0];
+  const key = logicalArrowKey(event.key, rows[0]);
 
-  if (nested && event.key === "ArrowLeft") {
+  if (nested && key === "ArrowLeft") {
     event.preventDefault();
     host.closeNestedMenu();
     return;
   }
 
-  if (!nested && event.key === "ArrowRight" && activeRow) {
+  if (!nested && key === "ArrowRight" && activeRow) {
     const hasSub =
       activeRow.getAttribute("aria-haspopup") === "true" ||
       activeRow.getAttribute("aria-haspopup") === "menu";
@@ -127,6 +149,7 @@ export function handleNavbarMenuPanelKeydown(
   }
 
   if (event.key === "Enter" || event.key === " ") {
+    if (event.key === "Enter" && isBrowserLinkEvent(event, activeRow)) return;
     if (activeRow) {
       event.preventDefault();
       host.activateFocusedRow(activeRow);

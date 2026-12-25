@@ -12,7 +12,8 @@ import { renderStepLabels, renderStepNode } from "../steps/internals/steps-node.
 import { stepItemStyles } from "./step-item.style.js";
 import type {
   VuStepsLabelPlacement,
-  VuStepsLayout,
+  VuStepsOrientation,
+  VuStepsPanelDirection,
   VuStepsSize,
   VuStepsVariant,
   VuStepStatus,
@@ -37,23 +38,25 @@ export type {
  * @documentation https://velkinui.com/docs/components/steps
  * @dependency vu-icon
  *
- * @slot - Step panel body; inline when parent `layout` is `vertical`, stacked below the nav when horizontal.
+ * @slot - Step panel body; inline when parent `orientation` is `vertical`, stacked below the nav when horizontal.
+ *   Content always stays in this element's light DOM (forms, app CSS and frameworks keep working).
  *
  * @csspart base - Step header trigger button.
  * @csspart node - Circular step indicator.
- * @csspart labels - Label and subtitle stack.
- * @csspart panel - Panel wrapper around the default slot (vertical layout).
+ * @csspart labels - Label and hint stack.
+ * @csspart panel - Panel wrapper around the default slot (both layouts). Replaces the removed
+ *   `vu-steps::part(panel)` / `::part(panels)`: style `vu-step-item::part(panel)` instead.
  *
  * @property {string} label - Primary step label.
- * @property {string} subtitle - Optional secondary line under the label.
+ * @property {string} hint - Optional secondary line under the label.
  * @property {boolean} disabled - Disables only this step.
  * @property {boolean} optional - Shows an optional hint under the label.
  * @property {VuStepStatus} status - Visual status override; auto-derived when empty.
  * @property {string} icon - Iconify id for the inactive node.
  * @property {string} checkedIcon - Iconify id when the step is completed.
  */
-@localized()
 @customElement("vu-step-item")
+@localized()
 @withComponentPresets
 export class VuStepItem extends LitElement {
   static override styles = stepItemStyles;
@@ -66,7 +69,7 @@ export class VuStepItem extends LitElement {
   @property({ type: String }) label = "";
 
   /** Optional secondary line under the label. */
-  @property({ type: String }) subtitle = "";
+  @property({ type: String }) hint = "";
 
   /** Disables only this step. */
   @property({ type: Boolean, reflect: true }) disabled = false;
@@ -115,20 +118,20 @@ export class VuStepItem extends LitElement {
   @property({ type: String, attribute: false })
   resolvedStatus: VuStepStatus = "wait";
 
-  /** @internal Parent layout relay; reflected so vertical rail CSS can target the host. */
+  /** @internal Parent orientation relay; reflected so vertical rail CSS can target the host. */
   @property({ type: String, reflect: true })
-  layout: VuStepsLayout = "horizontal";
+  orientation: VuStepsOrientation = "horizontal";
 
-  /** @internal Parent `hideNumbers` relay. */
+  /** @internal Parent `showNumbers` relay. */
   @property({ type: Boolean, attribute: false })
-  hideNumbers = false;
+  showNumbers = true;
 
   /** @internal Parent `showLabels` relay. */
   @property({ type: Boolean, attribute: false })
   showLabels = true;
 
-  /** @internal Parent `labelPlacement` relay. */
-  @property({ type: String, attribute: false })
+  /** @internal Parent `labelPlacement` relay; reflected so host layout CSS can target it. */
+  @property({ type: String, reflect: true })
   labelPlacement: VuStepsLabelPlacement = "inline";
 
   /** @internal Parent `readonly` relay. */
@@ -154,6 +157,14 @@ export class VuStepItem extends LitElement {
   /** @internal Parent default error icon relay. */
   @property({ type: String, attribute: false })
   errorIconDefault = "";
+
+  /** @internal Horizontal panel is animating out after the current step moved away. */
+  @property({ type: Boolean, attribute: false })
+  leaving = false;
+
+  /** @internal Horizontal panel slide direction relay. */
+  @property({ type: String, attribute: false })
+  panelDirection: VuStepsPanelDirection = "fwd";
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -190,17 +201,19 @@ export class VuStepItem extends LitElement {
     const index1 = this.index || 1;
     const label = this.#stepLabel(index1);
     const status = this.status || this.resolvedStatus;
-    const vertical = this.layout === "vertical";
+    const vertical = this.orientation === "vertical";
     const panelOpen = this.current || this.expandAll;
     const panelId = `step-panel-${index1}`;
     const headerId = `step-header-${index1}`;
     const inactive = this.disabled || this.readonly;
     const below = this.labelPlacement === "below";
+    /* dots / progress parents draw their own navigator; the item only renders its panel. */
+    const showHeader = vertical || this.variant === "default";
 
     const node = renderStepNode({
       index1,
       status,
-      hideNumbers: this.hideNumbers,
+      showNumbers: this.showNumbers,
       icon: this.icon || undefined,
       checkedIcon: this.checkedIcon || undefined,
       errorIcon: this.errorIconDefault || ICONS.stepError,
@@ -211,7 +224,7 @@ export class VuStepItem extends LitElement {
 
     const labels = this.showLabels
       ? renderStepLabels(label, {
-          subtitle: this.subtitle || undefined,
+          hint: this.hint || undefined,
           optional: this.optional,
           optionalLabel: this.#optionalLabel(),
           labelPlacement: this.labelPlacement,
@@ -219,27 +232,32 @@ export class VuStepItem extends LitElement {
       : null;
 
     return html`
+      ${when(vertical && !this.last, () => html`<span class="v-rail" aria-hidden="true"></span>`)}
       ${when(
-        vertical && !this.last,
-        () => html`<span class="v-rail" aria-hidden="true"></span>`,
+        showHeader,
+        () =>
+          html`<div class="v-header">
+            <button
+              class=${classMap({
+                "step-btn": true,
+                "step-btn-below": below,
+                "step-btn-readonly": this.readonly && !this.disabled,
+              })}
+              part="base"
+              type="button"
+              id=${headerId}
+              aria-current=${this.current ? "step" : "false"}
+              aria-disabled=${inactive ? "true" : "false"}
+              aria-expanded=${vertical ? String(panelOpen) : nothing}
+              aria-controls=${panelId}
+              tabindex=${inactive ? "-1" : this.current ? "0" : "-1"}
+            >
+              ${node}${labels}
+            </button>
+          </div>`,
       )}
-      <div class="v-header">
-        <button
-          class=${classMap({ "step-btn": true, "step-btn-below": below })}
-          part="base"
-          type="button"
-          id=${headerId}
-          aria-current=${this.current ? "step" : "false"}
-          aria-disabled=${inactive ? "true" : "false"}
-          aria-expanded=${vertical ? String(panelOpen) : nothing}
-          aria-controls=${vertical ? panelId : nothing}
-          tabindex=${inactive ? "-1" : this.current ? "0" : "-1"}
-        >
-          ${node}${labels}
-        </button>
-      </div>
       ${when(
-        !vertical && this.showConnector,
+        !vertical && showHeader && this.showConnector,
         () =>
           html`<div
             class=${classMap({ connector: true, active: this.connectorActive })}
@@ -255,6 +273,7 @@ export class VuStepItem extends LitElement {
                 part="panel"
                 role="region"
                 aria-labelledby=${headerId}
+                ?inert=${!panelOpen}
               >
                 <div class="v-inner">
                   <div class="v-content panel-body">
@@ -263,7 +282,24 @@ export class VuStepItem extends LitElement {
                 </div>
               </div>
             `
-          : html`<slot hidden></slot>`
+          : html`
+              <div
+                id=${panelId}
+                class=${classMap({
+                  "h-panel": true,
+                  "is-active": this.current,
+                  "is-leaving": this.leaving && !this.current,
+                  "dir-back": this.panelDirection === "back",
+                })}
+                part="panel"
+                role="region"
+                aria-labelledby=${showHeader ? headerId : nothing}
+                aria-label=${showHeader ? nothing : label}
+                ?inert=${!this.current}
+              >
+                <slot></slot>
+              </div>
+            `
       }
     `;
   }

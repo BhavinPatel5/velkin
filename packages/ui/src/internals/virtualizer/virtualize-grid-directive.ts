@@ -15,7 +15,13 @@ import {
   virtualStickyRowSliceStyle,
   type VirtualizerHostElement,
 } from "./directive-host.js";
-import { resolveIsRtl, stickyRangeExtractor, pinnedColumnRangeExtractor, resolveObserveElement, readElementScrollOffset } from "./virtualizer-utils.js";
+import {
+  resolveIsRtl,
+  stickyRangeExtractor,
+  pinnedColumnRangeExtractor,
+  resolveObserveElement,
+  readElementScrollOffset,
+} from "./virtualizer-utils.js";
 import { GridVirtualizer } from "./grid-virtualizer.js";
 import type { VirtualCell, VirtualizeGridDirectiveConfig } from "./virtualizer.types.js";
 
@@ -119,7 +125,11 @@ class VirtualizeGridDirective extends AsyncDirective {
   private _stableFns: StableEngineFns = {
     estimateRowSize: (index: number) => this._config?.estimateRowSize?.(index) ?? 0,
     estimateColumnSize: (index: number) => this._config?.estimateColumnSize(index) ?? 0,
-    getRowKey: (row: number) => (this._config?.keyFunction?.(row, 0) as string | number) ?? row,
+    /* Without columns there is no cell at column 0 to ask for a key. */
+    getRowKey: (row: number) =>
+      this._config?.columnCount
+        ? ((this._config.keyFunction?.(row, 0) as string | number) ?? row)
+        : row,
     getColumnKey: (column: number) =>
       (this._config?.keyFunction?.(0, column) as string | number) ?? column,
   };
@@ -147,11 +157,14 @@ class VirtualizeGridDirective extends AsyncDirective {
   }
 
   override render(config: VirtualizeGridDirectiveConfig): unknown {
+    const rowSelectedAttr = (cfg: VirtualizeGridDirectiveConfig, row: number) => {
+      const selected = cfg.rowSelected?.(row);
+      return selected === undefined ? nothing : String(selected);
+    };
     const cellRepeat = (cells: readonly VirtualCell[]) =>
       repeat(
         cells,
-        (cell) =>
-          config.keyFunction?.(cell.row, cell.column) ?? `${cell.row}:${cell.column}`,
+        (cell) => config.keyFunction?.(cell.row, cell.column) ?? `${cell.row}:${cell.column}`,
         (cell) => this._renderCell(config, cell),
       );
 
@@ -160,24 +173,24 @@ class VirtualizeGridDirective extends AsyncDirective {
           groupCellsByRow(this._cells),
           (group) => group.row,
           (group) => html`
-              <div role="row" style="display: contents" data-virtual-row=${group.row}>
-                ${cellRepeat(group.cells)}
-              </div>
-            `,
+            <div
+              role="row"
+              style="display: contents"
+              data-virtual-row=${group.row}
+              aria-selected=${rowSelectedAttr(config, group.row)}
+            >
+              ${cellRepeat(group.cells)}
+            </div>
+          `,
         )
       : cellRepeat(this._cells);
 
     return html`
-      <div data-virtualize-content style="position:relative" ${ref(this._contentRef)}>
-        ${body}
-      </div>
+      <div data-virtualize-content style="position:relative" ${ref(this._contentRef)}>${body}</div>
     `;
   }
 
-  override update(
-    part: ChildPart,
-    [config]: [VirtualizeGridDirectiveConfig],
-  ): unknown {
+  override update(part: ChildPart, [config]: [VirtualizeGridDirectiveConfig]): unknown {
     const scrollRoot = part.parentNode;
     if (!(scrollRoot instanceof HTMLElement)) {
       this._publish(config);
@@ -208,7 +221,14 @@ class VirtualizeGridDirective extends AsyncDirective {
     if (!this._engine || dimsChanged) {
       this._engine?.unmount();
       this._engine = new GridVirtualizer(
-        engineOptions(config, this._scrollEl, scrollRoot, () => this._onGridChange(), this._isRtl, this._stableFns),
+        engineOptions(
+          config,
+          this._scrollEl,
+          scrollRoot,
+          () => this._onGridChange(),
+          this._isRtl,
+          this._stableFns,
+        ),
       );
       this._columnMeasureEpoch = config.columnMeasureEpoch ?? -1;
       this._rowMeasureEpoch = config.rowMeasureEpoch ?? -1;
@@ -221,7 +241,14 @@ class VirtualizeGridDirective extends AsyncDirective {
       if (columnEpochChanged) this._columnMeasureEpoch = columnEpoch;
       if (rowEpochChanged) this._rowMeasureEpoch = rowEpoch;
       this._engine.setOptions(
-        engineOptions(config, this._scrollEl, scrollRoot, () => this._onGridChange(), this._isRtl, this._stableFns),
+        engineOptions(
+          config,
+          this._scrollEl,
+          scrollRoot,
+          () => this._onGridChange(),
+          this._isRtl,
+          this._stableFns,
+        ),
       );
       if (columnEpochChanged) this._engine.columns.measure();
       if (rowEpochChanged) this._engine.rows.measure();
@@ -285,6 +312,7 @@ class VirtualizeGridDirective extends AsyncDirective {
 
   override disconnected(): void {
     if (this._rangeRaf) cancelAnimationFrame(this._rangeRaf);
+    this._rangeRaf = 0;
     this._scrollSyncTarget?.removeEventListener("scroll", this._onScrollSync, true);
     this._scrollSyncTarget = null;
     this._engine?.unmount();
@@ -292,6 +320,7 @@ class VirtualizeGridDirective extends AsyncDirective {
 
   override reconnected(): void {
     this._engine?.mount();
+    this._bindScrollSync();
   }
 
   private _contentRef = (el: Element | undefined): void => {
@@ -392,11 +421,7 @@ class VirtualizeGridDirective extends AsyncDirective {
     const key = virtualGridRangeKey(rowItems, colItems);
     const colSizesKey = colItems.map((item) => `${item.index}:${item.size}`).join(",");
 
-    if (
-      key !== this._rangeKey ||
-      layoutChanged ||
-      colSizesKey !== this._colSizesKey
-    ) {
+    if (key !== this._rangeKey || layoutChanged || colSizesKey !== this._colSizesKey) {
       this._rangeKey = key;
       this._colSizesKey = colSizesKey;
       this._cells = this._engine.getVirtualCells();
@@ -404,6 +429,8 @@ class VirtualizeGridDirective extends AsyncDirective {
     }
 
     if (this._contentHost) this._applyLayout(this._contentHost);
+    this._engine.rows.settleScroll();
+    this._engine.columns.settleScroll();
 
     if (this._config.stickyRowCount || this._hasStickyCells()) {
       this._syncScrollCssVars();
@@ -421,10 +448,7 @@ class VirtualizeGridDirective extends AsyncDirective {
     applyContentSize(host, width, height);
   }
 
-  private _renderCell(
-    config: VirtualizeGridDirectiveConfig,
-    cell: VirtualCell,
-  ): TemplateResult {
+  private _renderCell(config: VirtualizeGridDirectiveConfig, cell: VirtualCell): TemplateResult {
     const stickyRowCount = config.stickyRowCount ?? 0;
     const stickyRow = stickyRowCount > 0 && cell.row < stickyRowCount;
     const stickyCol = this._stickyColSide(cell.column);

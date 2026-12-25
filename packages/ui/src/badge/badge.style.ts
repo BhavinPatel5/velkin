@@ -1,6 +1,9 @@
 import { css } from "lit";
+import { directionHost } from "../internals/styles/direction.css.js";
 
 export const badgeStyles = css`
+  ${directionHost}
+
   :host {
     display: inline-flex;
     position: relative;
@@ -16,18 +19,25 @@ export const badgeStyles = css`
     --badge-min-size: var(--vu-space-5);
     --badge-px: var(--vu-space-1-5);
     --badge-font-size: var(--vu-font-size-xs);
+    /* Status dots are a separate, smaller scale than count pills: 8 / 10 / 12px. */
+    --badge-dot-size: var(--vu-space-2-5);
+    /* Corner inset: 0 on boxes; 14.6% (= 1 - 1/sqrt 2) puts the badge on a circle's 45deg point. */
+    --badge-overlap-inset: 0%;
 
+    /* Translate is written for LTR and multiplied by --vu-dir, so RTL keeps straddling. */
     --badge-translate-x: 50%;
     --badge-translate-y: -50%;
   }
 
   :host([size="sm"]) {
+    --badge-dot-size: var(--vu-space-2);
     --badge-min-size: var(--vu-space-4);
     --badge-px: var(--vu-space-1);
     --badge-font-size: var(--vu-font-size-xs);
   }
 
   :host([size="lg"]) {
+    --badge-dot-size: var(--vu-space-3);
     --badge-min-size: var(--vu-space-6);
     --badge-px: var(--vu-space-1-5);
     --badge-font-size: var(--vu-font-size-sm);
@@ -37,10 +47,12 @@ export const badgeStyles = css`
     opacity: var(--vu-opacity-disabled-control);
   }
 
+  /* Neutral mark: muted fill (>= 3:1 on page and surfaces in both modes) with page-colour text,
+     instead of surface-secondary which vanished on white / dark anchors. */
   :host([color="default"]) {
-    --badge-bg: var(--vu-color-surface-secondary);
-    --badge-fg: var(--vu-color-surface-secondary-foreground);
-    --badge-ring: var(--vu-color-border);
+    --badge-bg: var(--vu-color-muted);
+    --badge-fg: var(--vu-color-background);
+    --badge-ring: var(--vu-color-muted);
   }
   :host([color="primary"]) {
     --badge-bg: var(--vu-color-accent);
@@ -90,7 +102,7 @@ export const badgeStyles = css`
     white-space: nowrap;
     user-select: none;
     pointer-events: none;
-    transform: translate(var(--badge-translate-x), var(--badge-translate-y));
+    transform: translate(calc(var(--badge-translate-x) * var(--vu-dir)), var(--badge-translate-y));
     transition:
       opacity var(--vu-duration-normal) var(--vu-ease-out-cubic),
       transform var(--vu-duration-normal) var(--vu-ease-out-cubic);
@@ -98,11 +110,32 @@ export const badgeStyles = css`
 
   /* After size rules so padding wins over :host([size]) [part=badge] when both match. */
   [part="badge"].is-dot {
-    inline-size: var(--badge-min-size);
-    block-size: var(--badge-min-size);
-    min-inline-size: var(--badge-min-size);
+    inline-size: var(--badge-dot-size);
+    block-size: var(--badge-dot-size);
+    min-inline-size: var(--badge-dot-size);
     padding-inline: 0;
     padding-block: 0;
+  }
+
+  .mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    /* Direction from the value itself: a capped count stays "99+" in RTL (no strong characters
+       → LTR), while a Hebrew / Arabic text label still reads right to left. */
+    unicode-bidi: plaintext;
+  }
+
+  .visually-hidden {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
   }
 
   ::slotted(*) {
@@ -110,69 +143,68 @@ export const badgeStyles = css`
     line-height: 1;
   }
 
-  :host([bordered]) [part="badge"] {
+  /* Halo ring — always on: a badge is cut out of its anchor by a surface-coloured ring. */
+  [part="badge"] {
     box-shadow: 0 0 0 var(--vu-border-width-emphasis)
       var(--badge-bordered-gap-color, var(--vu-color-background));
   }
 
   [part="badge"].is-hidden {
     opacity: 0;
-    transform: translate(var(--badge-translate-x), var(--badge-translate-y)) scale(0.6);
+    transform: translate(calc(var(--badge-translate-x) * var(--vu-dir)), var(--badge-translate-y))
+      scale(0.6);
     pointer-events: none;
   }
 
-  :host([placement="top-right"]) [part="badge"] {
-    inset-block-start: 0;
-    inset-inline-end: 0;
-    --badge-translate-x: 50%;
-    --badge-translate-y: -50%;
-  }
-  :host([placement="top-left"]) [part="badge"] {
-    inset-block-start: 0;
-    inset-inline-start: 0;
-    --badge-translate-x: -50%;
-    --badge-translate-y: -50%;
-  }
-  :host([placement="bottom-right"]) [part="badge"] {
-    inset-block-end: 0;
-    inset-inline-end: 0;
-    --badge-translate-x: 50%;
-    --badge-translate-y: 50%;
-  }
-  :host([placement="bottom-left"]) [part="badge"] {
-    inset-block-end: 0;
-    inset-inline-start: 0;
-    --badge-translate-x: -50%;
-    --badge-translate-y: 50%;
-  }
-  :host([placement="top-center"]) [part="badge"] {
-    inset-block-start: 0;
-    inset-inline-start: 50%;
-    --badge-translate-x: -50%;
-    --badge-translate-y: -50%;
+  /* Round anchors (avatars, FABs): pull the badge in to the circle's edge. */
+  [part="base"].overlap-circular {
+    --badge-overlap-inset: 14.6%;
   }
 
+  /* Trailing corners only, in logical properties so they mirror in RTL. top-end is the default. */
+  [part="badge"] {
+    inset-block-start: var(--badge-overlap-inset);
+    inset-inline-end: var(--badge-overlap-inset);
+    --badge-translate-x: 50%;
+    --badge-translate-y: -50%;
+  }
+  :host([position="bottom-end"]) [part="badge"] {
+    inset-block-start: auto;
+    inset-block-end: var(--badge-overlap-inset);
+    --badge-translate-y: 50%;
+  }
+
+  /* Standalone (nothing slotted): the badge sits in the line like a sidebar / list count —
+     no corner offset and no cut-out ring, since there is no anchor to cut it out of. */
+  [part="base"].standalone [part="badge"] {
+    position: static;
+    --badge-translate-x: 0%;
+    --badge-translate-y: 0%;
+    box-shadow: none;
+  }
+
+  /* Processing pulse: a compositor-only ring (scale + opacity) behind the mark at the
+     idle-loop period. Stops under reduced motion. */
   :host([processing]) [part="badge"]::after {
     content: "";
     position: absolute;
     inset: 0;
+    z-index: -1;
     border-radius: inherit;
-    box-shadow: 0 0 0 0 var(--badge-ring);
-    animation: vu-badge-pulse 1.6s var(--vu-ease-out-cubic) infinite;
+    background: var(--badge-ring);
+    opacity: 0;
+    animation: vu-badge-pulse var(--vu-duration-pulse) var(--vu-ease-out-cubic) infinite;
     pointer-events: none;
   }
 
   @keyframes vu-badge-pulse {
     0% {
-      box-shadow: 0 0 0 0 var(--badge-ring);
-      opacity: 0.7;
+      scale: 1;
+      opacity: var(--vu-opacity-strong);
     }
-    80% {
-      box-shadow: 0 0 0 calc(var(--badge-min-size) * 0.55) var(--badge-ring);
-      opacity: 0;
-    }
+    80%,
     100% {
-      box-shadow: 0 0 0 0 var(--badge-ring);
+      scale: 2.1;
       opacity: 0;
     }
   }
@@ -182,7 +214,10 @@ export const badgeStyles = css`
       transition-duration: var(--vu-duration-instant);
     }
     [part="badge"].is-hidden {
-      transform: translate(var(--badge-translate-x), var(--badge-translate-y));
+      transform: translate(
+        calc(var(--badge-translate-x) * var(--vu-dir)),
+        var(--badge-translate-y)
+      );
     }
     :host([processing]) [part="badge"]::after {
       animation: none;
@@ -194,7 +229,7 @@ export const badgeStyles = css`
       outline: var(--vu-border-width-emphasis) solid transparent;
       outline-offset: calc(-1 * var(--vu-border-width-emphasis));
     }
-    :host([bordered]) [part="badge"] {
+    [part="badge"] {
       box-shadow: 0 0 0 calc(var(--vu-border-width-emphasis) * 2)
         var(--badge-bordered-gap-color, var(--vu-color-background));
     }
@@ -211,10 +246,22 @@ export const badgeStyles = css`
     [part="badge"] {
       border: var(--vu-border-width-emphasis) solid CanvasText;
     }
-    :host([bordered]) [part="badge"] {
+    [part="badge"] {
       box-shadow: none;
       outline: var(--vu-border-width-emphasis) solid Canvas;
       outline-offset: var(--vu-border-width-emphasis);
+    }
+    /* A dot has no glyph: an outline-only ring is too faint, so it is a solid system-colour disc. */
+    [part="badge"].is-dot {
+      forced-color-adjust: none;
+      background: CanvasText;
+    }
+    :host([disabled]) [part="badge"].is-dot {
+      background: GrayText;
+      border-color: GrayText;
+    }
+    [part="base"].standalone [part="badge"] {
+      outline-color: transparent;
     }
   }
 `;

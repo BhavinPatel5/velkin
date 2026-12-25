@@ -14,18 +14,28 @@ export const avatarStyles = css`
     /* Surface — neutral default uses the surface stack (see 30-tokens-and-helpers).
        Intent overrides below switch to the matching '*-soft' tints.
        bg/fg are PAIRED tokens — keep them on the same family (see "Paired tokens" rule). */
-    --avatar-bg: var(--vu-color-surface-secondary);
-    --avatar-fg: var(--vu-color-surface-secondary-foreground);
+    /* Monogram: a top-lit mid-gray disc with white initials. The
+       control-border gray is the same mid tone in light and dark, so the disc reads on the grey
+       page, white cards, black and glass. */
+    --avatar-bg: linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--vu-color-control-border) 62%, white),
+      var(--vu-color-control-border)
+    );
+    --avatar-fg: white;
     --avatar-ring: var(--vu-color-border);
 
-    /* Sized layout — from controlSizeMetricsTokens (Role A hit target). */
+    /* Sized layout — from controlSizeMetricsTokens: the Role A height (32 / 40 / 48), so an avatar
+       lines up with buttons and icon buttons of the same size. */
     --avatar-size: var(--vu-csm-action-min-block-size);
     --avatar-font-size: calc(var(--avatar-size) * 0.4);
     --avatar-icon-size: calc(var(--avatar-size) * 0.55);
     --avatar-ring-offset: var(--vu-space-half);
 
-    /* Radius — overridable via [radius='*'] selectors below. Default is circular. */
+    /* Radius — the same control-radius map as vu-button / vu-chip. Default is
+       circular; 'md' caps at 37.5% of the size, like vu-button. */
     --avatar-radius: var(--vu-radius-full);
+    --avatar-radius-max: var(--vu-radius-full);
   }
 
   /* '--avatar-bordered-gap-color' is intentionally NOT declared on :host so
@@ -34,26 +44,17 @@ export const avatarStyles = css`
      avatar's own value win over the inherited one. The fallback below is
      applied inline at the consumption site instead. */
 
+  /* Disabled only dims: the avatar is not interactive, and host pointer-events would block
+     tooltips (rule 20). */
   :host([disabled]) {
     opacity: var(--vu-opacity-disabled-control);
-    pointer-events: none;
   }
 
-  /* Radius — corners only, never sizing. */
-  :host([radius="none"]) {
-    --avatar-radius: 0;
-  }
-  :host([radius="sm"]) {
-    --avatar-radius: var(--vu-radius-sm);
-  }
+  /* Radius — corners only, never sizing. 'full' (default) is the circle; 'md' is the
+     rounded square for apps / organisations. */
   :host([radius="md"]) {
-    --avatar-radius: var(--vu-radius-md);
-  }
-  :host([radius="lg"]) {
-    --avatar-radius: var(--vu-radius-lg);
-  }
-  :host([radius="full"]) {
-    --avatar-radius: var(--vu-radius-full);
+    --avatar-radius: var(--vu-control-radius-md);
+    --avatar-radius-max: calc(var(--avatar-size) * 0.375);
   }
 
   /* Intent palettes — fallback surface color when no image is shown. */
@@ -89,15 +90,11 @@ export const avatarStyles = css`
     overflow: hidden;
     background: var(--avatar-bg);
     color: var(--avatar-fg);
-    border-radius: var(--avatar-radius);
+    border-radius: min(var(--avatar-radius), var(--avatar-radius-max));
     transition:
       background-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
       color var(--vu-duration-normal) var(--vu-ease-out-cubic),
       box-shadow var(--vu-duration-normal) var(--vu-ease-out-cubic);
-  }
-
-  :host([radius="full"]) [part="avatar"],
-  :host(:not([radius])) [part="avatar"] {
   }
 
   /* Bordered ring — uses 'box-shadow' so it follows the radius and doesn't
@@ -120,9 +117,13 @@ export const avatarStyles = css`
     object-fit: cover;
     object-position: center;
     color: transparent;
+    /* The photo fades in over the initials instead of popping. */
+    transition: opacity var(--vu-duration-normal) var(--vu-ease-out-cubic);
   }
-  [part="image"][hidden] {
-    display: none;
+  /* Keep a layout box while loading (opacity, not display:none) so the browser
+     still fetches the lazy image; display:none would defer it forever. */
+  [part="image"][data-loading] {
+    opacity: 0;
   }
 
   /* Fallback wrapper holds initials, default icon, or slotted content. */
@@ -158,7 +159,8 @@ export const avatarStyles = css`
 
   /* User preferences */
   @media (prefers-reduced-motion: reduce) {
-    [part="avatar"] {
+    [part="avatar"],
+    [part="image"] {
       transition-duration: var(--vu-duration-instant);
     }
   }
@@ -171,7 +173,8 @@ export const avatarStyles = css`
     :host([bordered]) [part="avatar"] {
       box-shadow:
         0 0 0 var(--avatar-ring-offset) var(--avatar-bordered-gap-color, var(--vu-color-background)),
-        0 0 0 calc(var(--avatar-ring-offset) + var(--vu-border-width-emphasis) * 2) var(--avatar-ring);
+        0 0 0 calc(var(--avatar-ring-offset) + var(--vu-border-width-emphasis) * 2)
+          var(--avatar-ring);
     }
   }
 

@@ -1,19 +1,20 @@
 import { configureLocalization } from "@lit/localize";
+import { allLocales, sourceLocale, targetLocales } from "../../dist/generated/locale-codes.js";
 
-/** Node/webpack-safe stub — dist `lit-localize-runtime` uses Vite `import.meta.glob`. */
-const sourceLocale = "en";
-const targetLocales = ["de", "es", "fr"];
-const allLocales = ["de", "en", "es", "fr"];
-
-const loadLocale = (locale) => {
-  if (locale === sourceLocale) return Promise.resolve({ templates: {} });
-  return Promise.reject(new Error("Invalid locale code"));
+/**
+ * Stand-in for dist `lit-localize-runtime`, which `defineVelkin` aliases to this file. It must not
+ * import that module: under the alias it would import itself.
+ */
+const localeModules = {
+  de: () => import("../../dist/generated/locales/de.js"),
+  es: () => import("../../dist/generated/locales/es.js"),
+  fr: () => import("../../dist/generated/locales/fr.js"),
 };
 
 const { getLocale, setLocale } = configureLocalization({
   sourceLocale,
   targetLocales,
-  loadLocale,
+  loadLocale: (locale) => localeModules[locale](),
 });
 
 export { allLocales, getLocale, setLocale, sourceLocale, targetLocales };

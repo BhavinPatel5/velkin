@@ -7,9 +7,6 @@ export type VuCheckboxGroupChangeDetail = {
   source: HTMLElement | null;
 };
 
-/** Explicit corner preset; `full` is capsule ends, `none` is square. */
-export type VuCheckboxGroupRadius = "none" | "sm" | "md" | "lg" | "full";
-
 /** Payload for `vu-invalid` after a validation run. */
 export type VuCheckboxGroupValidationErrorDetail = {
   errors: string[];

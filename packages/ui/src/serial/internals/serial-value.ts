@@ -4,7 +4,7 @@ export type SerialValueHost = {
   alphanumeric: boolean;
   separator: string;
   separatorPositions: number[];
-  withSeparator: boolean;
+  showSeparator: boolean;
   value: string;
   displayValues: string[];
 };
@@ -32,7 +32,8 @@ export function addSerialSeparators(raw: string, separator: string, positions: n
   const chars = raw.split("");
   const sorted = [...positions].sort((a, b) => a - b);
   sorted.forEach((pos, i) => {
-    if (pos <= chars.length + i) chars.splice(pos + i, 0, separator);
+    // Only between characters: never a trailing separator for partial values ("123", not "123-").
+    if (pos + i < chars.length) chars.splice(pos + i, 0, separator);
   });
   return chars.join("");
 }
@@ -44,7 +45,7 @@ export function getSerialRawFromDisplay(host: SerialValueHost): string {
 
 /** Builds the public `value` from raw buffer chars. */
 export function canonicalSerialFromRaw(host: SerialValueHost, raw: string): string {
-  return host.withSeparator
+  return host.showSeparator
     ? addSerialSeparators(raw, host.separator, host.separatorPositions)
     : raw;
 }

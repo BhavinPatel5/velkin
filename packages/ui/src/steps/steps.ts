@@ -10,6 +10,7 @@ import { VuStepItem } from "../step-item/step-item.js";
 import { ICONS } from "../internals/icon.js";
 import { isClient } from "../internals/utils/env.js";
 import { msg } from "../internals/utils/localize.js";
+import { defaultTrueBooleanConverter } from "../internals/utils/boolean-attribute.js";
 import { onStepsKeydown } from "./internals/steps-keyboard.js";
 import {
   clampStep,
@@ -21,10 +22,6 @@ import {
   stepPrevIndex,
 } from "./internals/steps-nav.js";
 import { renderStepLabels, renderStepNode } from "./internals/steps-node.js";
-import {
-  reparentHorizontalStepPanels,
-  restorePanelsToStepItems,
-} from "./internals/steps-panel.js";
 import {
   resolveStepSlotMembers,
   SLOT_MEMBER_SELECTOR,
@@ -39,7 +36,8 @@ import type {
   VuStepStateItem,
   VuStepsChangeDetail,
   VuStepsLabelPlacement,
-  VuStepsLayout,
+  VuStepsOrientation,
+  VuStepsPanelDirection,
   VuStepsSize,
   VuStepsVariant,
 } from "./steps.types.js";
@@ -50,7 +48,8 @@ export type {
   VuStepStateItem,
   VuStepsChangeDetail,
   VuStepsLabelPlacement,
-  VuStepsLayout,
+  VuStepsOrientation,
+  VuStepsPanelDirection,
   VuStepsSize,
   VuStepsVariant,
   VuStepStatus,
@@ -68,15 +67,14 @@ export type {
  * @dependency vu-icon
  * @dependency vu-step-item
  *
- * @uiVModel currentStep vu-change detail=step
+ * @uiVModel currentStep vu-change detail=step cancelable=true
  *
  * @slot before - Content before the step navigator.
  * @slot after - Content after the step navigator.
- * @slot - `<vu-step-item>` steps; when assigned, replaces the `steps` prop.
+ * @slot - `<vu-step-item>` steps; when assigned, replaces the `steps` prop. Each item renders
+ *   its own panel (`vu-step-item::part(panel)`); content is never moved out of the item.
  *
- * @csspart steps - Horizontal step navigator row.
- * @csspart panels - Panel stack container.
- * @csspart panel - Individual step panel.
+ * @csspart steps - Horizontal step navigator row (a grid of headers and panels in slot mode).
  * @csspart base - Step header button (prop mode).
  * @csspart node - Circular step indicator (prop mode).
  * @csspart labels - Label stack (prop mode).
@@ -90,14 +88,13 @@ export type {
  * @property {number} currentStep - Active step index (1-based).
  * @property {number} defaultCurrentStep - Initial / reset step for `reset()`.
  * @property {number} lastCompletedStep - Furthest step the user may advance to when `allowStepJump` is false; `0` derives from `currentStep`.
- * @property {VuStepsLayout} layout - `horizontal` (default) or `vertical`.
+ * @property {VuStepsOrientation} orientation - `horizontal` (default) or `vertical`.
  * @property {VuStepsLabelPlacement} labelPlacement - `inline` (default) or `below` the node.
  * @property {VuStepsSize} size - `sm`, `md` (default), or `lg`.
  * @property {VuStepsVariant} variant - `default`, `dots`, or `progress`.
- * @property {boolean} allowStepJump - When false, only adjacent / completed steps are reachable.
- * @property {boolean} hideNumbers - Show bullets instead of numbers when no icons are set.
- * @property {boolean} showLabels - Show step labels beside indicators. Default: true.
- * @property {boolean} compact - Tighter spacing between steps.
+ * @property {boolean} allowStepJump - When false, only adjacent / completed steps are reachable. Default: true; `allowstepjump="false"` turns it off from HTML.
+ * @property {boolean} showNumbers - Show step numbers in the nodes; when false, bullets replace them (icons still win). Default: true; `shownumbers="false"` turns it off from HTML.
+ * @property {boolean} showLabels - Show step labels beside indicators. Default: true; `showlabels="false"` turns it off from HTML.
  * @property {boolean} readonly - Progress display only; steps are not interactive.
  * @property {boolean} expandAll - Keep every vertical step panel open (docs / overview).
  * @property {string} label - Accessible name for the step navigator.
@@ -116,8 +113,8 @@ export type {
  * @method focusStep - Focuses the header for the current step.
  * @method reset - Restores `currentStep` from `defaultCurrentStep`.
  */
-@localized()
 @customElement("vu-steps")
+@localized()
 @withComponentPresets
 export class VuSteps extends LitElement {
   static override styles = stepsStyles;
@@ -145,7 +142,7 @@ export class VuSteps extends LitElement {
 
   /** `horizontal` row (default) or `vertical` stack. */
   @property({ type: String, reflect: true })
-  layout: VuStepsLayout = "horizontal";
+  orientation: VuStepsOrientation = "horizontal";
 
   /** `inline` (default) or `below` the step node. */
   @property({ type: String, reflect: true })
@@ -159,21 +156,17 @@ export class VuSteps extends LitElement {
   @property({ type: String, reflect: true })
   variant: VuStepsVariant = "default";
 
-  /** When false, only adjacent / completed steps are reachable. */
-  @property({ type: Boolean, reflect: true })
+  /** When false, only adjacent / completed steps are reachable (`allowstepjump="false"` in HTML). */
+  @property({ reflect: true, converter: defaultTrueBooleanConverter })
   allowStepJump = true;
 
-  /** Show bullets instead of numbers when no icons are set. */
-  @property({ type: Boolean, reflect: true })
-  hideNumbers = false;
+  /** Show step numbers in the nodes; bullets when false (`shownumbers="false"` in HTML). */
+  @property({ reflect: true, converter: defaultTrueBooleanConverter })
+  showNumbers = true;
 
-  /** Show step labels beside indicators. */
-  @property({ type: Boolean, reflect: true })
+  /** Show step labels beside indicators (`showlabels="false"` in HTML). */
+  @property({ reflect: true, converter: defaultTrueBooleanConverter })
   showLabels = true;
-
-  /** Tighter spacing between steps. */
-  @property({ type: Boolean, reflect: true })
-  compact = false;
 
   /** Progress display only — steps are not interactive. */
   @property({ type: Boolean, reflect: true })
@@ -204,12 +197,14 @@ export class VuSteps extends LitElement {
 
   @state() private _itemsCache: VuStepNormalizedItem[] = [];
 
-  @state() private _panelDir: "fwd" | "back" = "fwd";
+  @state() private _panelDir: VuStepsPanelDirection = "fwd";
 
   @state() private _leavingStep = 0;
 
   @queryAssignedElements({ flatten: true, selector: SLOT_MEMBER_SELECTOR })
   private _slotMembers!: VuStepItem[];
+
+  #leaveTimer: number | undefined;
 
   /** True when slotted `<vu-step-item>` children drive the step list. */
   get usesSlotItems(): boolean {
@@ -233,7 +228,10 @@ export class VuSteps extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     this._itemsCache = this.#resolveItems();
-    this.currentStep = clampStep(this.currentStep, this._itemsCache.length);
+    /* No items yet (async `steps` / unparsed children): keep the requested step until they arrive. */
+    if (this._itemsCache.length) {
+      this.currentStep = clampStep(this.currentStep, this._itemsCache.length);
+    }
     this.addEventListener("click", this.#onTriggerClick, { capture: true });
     this.addEventListener("keydown", this.#onTriggerKey, { capture: true });
   }
@@ -241,6 +239,8 @@ export class VuSteps extends LitElement {
   override disconnectedCallback(): void {
     this.removeEventListener("click", this.#onTriggerClick, { capture: true });
     this.removeEventListener("keydown", this.#onTriggerKey, { capture: true });
+    if (this.#leaveTimer !== undefined) window.clearTimeout(this.#leaveTimer);
+    this._leavingStep = 0;
     super.disconnectedCallback();
   }
 
@@ -249,12 +249,13 @@ export class VuSteps extends LitElement {
     const count = this._itemsCache.length;
     if (count === 0) return;
 
-    if (changed.has("currentStep") || changed.has("steps") || changed.has("_slotMembers")) {
+    if (changed.has("currentStep") || changed.has("steps")) {
       this.currentStep = clampStep(this.currentStep, count);
     }
 
-    if (changed.has("layout") && changed.get("layout") === "horizontal" && this.layout === "vertical") {
-      restorePanelsToStepItems(this, this.slotMembers);
+    const previous = changed.get("currentStep");
+    if (this.hasUpdated && typeof previous === "number" && previous !== this.currentStep) {
+      this.#applyPanelDirection(previous, this.currentStep);
     }
 
     if (this.usesSlotItems) {
@@ -262,32 +263,8 @@ export class VuSteps extends LitElement {
     }
   }
 
-  protected override updated(changed: Map<string, unknown>): void {
-    if (
-      changed.has("currentStep")
-      && typeof changed.get("currentStep") === "number"
-      && changed.get("currentStep") !== this.currentStep
-    ) {
-      const previous = changed.get("currentStep") as number;
-      this.#applyPanelDirection(previous, this.currentStep);
-    }
-
-    if (
-      this.usesSlotItems
-      && this.layout === "horizontal"
-      && (changed.has("currentStep")
-        || changed.has("layout")
-        || changed.has("_slotMembers")
-        || changed.has("steps"))
-    ) {
-      reparentHorizontalStepPanels(this, this.slotMembers);
-    }
-  }
-
   #resolveItems(): VuStepNormalizedItem[] {
-    return this.usesSlotItems
-      ? stepsFromSlot(this.slotMembers)
-      : normalizeStepItems(this.steps);
+    return this.usesSlotItems ? stepsFromSlot(this.slotMembers) : normalizeStepItems(this.steps);
   }
 
   #syncSlotMembers(): void {
@@ -295,8 +272,8 @@ export class VuSteps extends LitElement {
       currentStep: this.currentStep,
       completedSteps: this.completedSteps,
       lastCompletedStep: this.lastCompletedStep,
-      layout: this.layout,
-      hideNumbers: this.hideNumbers,
+      orientation: this.orientation,
+      showNumbers: this.showNumbers,
       showLabels: this.showLabels,
       labelPlacement: this.labelPlacement,
       readonly: this.readonly,
@@ -306,23 +283,21 @@ export class VuSteps extends LitElement {
       stepIcon: this.stepIcon || undefined,
       checkedIcon: this.checkedIcon || undefined,
       errorIcon: this.errorIcon.trim() || ICONS.stepError,
+      leavingStep: this._leavingStep,
+      panelDirection: this._panelDir,
       items: this.items,
     });
   }
 
   #onDefaultSlotChange = (): void => {
-    void this.#onDefaultSlotChangeAsync();
-  };
-
-  async #onDefaultSlotChangeAsync(): Promise<void> {
     this._itemsCache = stepsFromSlot(this.slotMembers);
-    this.currentStep = clampStep(this.currentStep, this._itemsCache.length);
-    this.#syncSlotMembers();
-    if (this.layout === "horizontal") {
-      reparentHorizontalStepPanels(this, this.slotMembers);
+    if (this._itemsCache.length) {
+      this.currentStep = clampStep(this.currentStep, this._itemsCache.length);
     }
-    await this.updateComplete;
-  }
+    this.#syncSlotMembers();
+    /* Item count drives the header grid columns; re-render even when the cache is equal. */
+    this.requestUpdate();
+  };
 
   #onTriggerClick = (event: MouseEvent): void => {
     const el = this.#findNavTrigger(event.composedPath());
@@ -339,19 +314,36 @@ export class VuSteps extends LitElement {
     this.#activateNavTrigger(el);
   };
 
+  /**
+   * `data-vu-steps="back|next"` triggers in this host's own light DOM. Elements
+   * that merely carry `slot="next"` for another component, or that belong to a
+   * nested `<vu-steps>`, are ignored.
+   */
   #findNavTrigger(path: EventTarget[]): HTMLElement | null {
     for (const target of path) {
+      if (target === this) return null;
       if (!(target instanceof HTMLElement)) continue;
-      const marker = target.getAttribute("data-vu-steps") || target.slot;
-      if (marker === "back" || marker === "next") return target;
+      const marker = target.getAttribute("data-vu-steps");
+      if (marker !== "back" && marker !== "next") continue;
+      if (!this.contains(target) || target.parentElement?.closest("vu-steps") !== this) return null;
+      return target;
     }
     return null;
   }
 
   #activateNavTrigger(el: HTMLElement): void {
-    const marker = el.getAttribute("data-vu-steps") || el.slot;
+    const marker = el.getAttribute("data-vu-steps");
     if (marker === "back") this.previous();
     else if (marker === "next") this.next();
+  }
+
+  /** True when the event came from inside a step panel (consumer content), not a header. */
+  #fromPanel(event: Event): boolean {
+    for (const node of event.composedPath()) {
+      if (node === this) return false;
+      if (node instanceof Element && node.getAttribute("part") === "panel") return true;
+    }
+    return false;
   }
 
   #stepStatus(index1: number, item: VuStepNormalizedItem) {
@@ -365,20 +357,13 @@ export class VuSteps extends LitElement {
   }
 
   #isCompleted(index1: number): boolean {
-    return stepIsCompleted(
-      index1,
-      this.currentStep,
-      this.completedSteps,
-      this.lastCompletedStep,
-    );
+    return stepIsCompleted(index1, this.currentStep, this.completedSteps, this.lastCompletedStep);
   }
 
   #onWrapClick = (event: MouseEvent): void => {
-    if (this.readonly) return;
+    if (this.readonly || this.#fromPanel(event)) return;
 
-    const dot = (event.target as HTMLElement).closest?.(".dot-btn") as
-      | HTMLButtonElement
-      | null;
+    const dot = (event.target as HTMLElement).closest?.(".dot-btn") as HTMLButtonElement | null;
     if (dot?.id) {
       const index1 = Number.parseInt(dot.id.replace("steps-dot-", ""), 10);
       if (index1 > 0) this.#onStepClick(index1 - 1);
@@ -396,9 +381,7 @@ export class VuSteps extends LitElement {
       return;
     }
 
-    const button = (event.target as HTMLElement).closest?.(".step-btn") as
-      | HTMLButtonElement
-      | null;
+    const button = (event.target as HTMLElement).closest?.(".step-btn") as HTMLButtonElement | null;
     if (!button?.id) return;
     const index1 = Number.parseInt(button.id.replace("steps-trigger-", ""), 10);
     if (index1 < 1) return;
@@ -406,6 +389,8 @@ export class VuSteps extends LitElement {
   };
 
   #onKeydown = (event: KeyboardEvent): void => {
+    /* Arrow keys inside panel content (inputs, textareas) belong to that content. */
+    if (this.#fromPanel(event)) return;
     onStepsKeydown(this, event);
   };
 
@@ -415,13 +400,8 @@ export class VuSteps extends LitElement {
     const clamped = clampStep(next, count);
     const item = this.items[clamped - 1];
     if (!item || item.disabled) return;
-    if (!stepCanJump(
-      clamped,
-      this.currentStep,
-      this.allowStepJump,
-      this.lastCompletedStep,
-      count,
-    )) return;
+    if (!stepCanJump(clamped, this.currentStep, this.allowStepJump, this.lastCompletedStep, count))
+      return;
     if (clamped === this.currentStep) return;
 
     const previous = this.currentStep;
@@ -431,6 +411,7 @@ export class VuSteps extends LitElement {
       previous,
       cancel: () => {
         cancelled = true;
+        event.preventDefault();
       },
     };
 
@@ -461,13 +442,16 @@ export class VuSteps extends LitElement {
   /** Moves to the previous enabled step. */
   previous(): void {
     const idx = stepPrevIndex(this.items, this.currentStep, this.allowStepJump);
-    if (idx && stepCanJump(
-      idx,
-      this.currentStep,
-      this.allowStepJump,
-      this.lastCompletedStep,
-      this.items.length,
-    )) {
+    if (
+      idx &&
+      stepCanJump(
+        idx,
+        this.currentStep,
+        this.allowStepJump,
+        this.lastCompletedStep,
+        this.items.length,
+      )
+    ) {
       this.setCurrentStep(idx);
     }
   }
@@ -480,13 +464,16 @@ export class VuSteps extends LitElement {
       this.allowStepJump,
       this.lastCompletedStep,
     );
-    if (idx && stepCanJump(
-      idx,
-      this.currentStep,
-      this.allowStepJump,
-      this.lastCompletedStep,
-      this.items.length,
-    )) {
+    if (
+      idx &&
+      stepCanJump(
+        idx,
+        this.currentStep,
+        this.allowStepJump,
+        this.lastCompletedStep,
+        this.items.length,
+      )
+    ) {
       this.setCurrentStep(idx);
     }
   }
@@ -501,13 +488,16 @@ export class VuSteps extends LitElement {
 
   goToStep(step: number): boolean {
     const target = clampStep(step, this.items.length);
-    if (!stepCanJump(
-      target,
-      this.currentStep,
-      this.allowStepJump,
-      this.lastCompletedStep,
-      this.items.length,
-    )) return false;
+    if (
+      !stepCanJump(
+        target,
+        this.currentStep,
+        this.allowStepJump,
+        this.lastCompletedStep,
+        this.items.length,
+      )
+    )
+      return false;
     this.setCurrentStep(target, true);
     return true;
   }
@@ -518,28 +508,25 @@ export class VuSteps extends LitElement {
 
   focusStep(step = this.currentStep): void {
     if (this.variant === "dots") {
-      this.renderRoot
-        ?.querySelector<HTMLButtonElement>(`#steps-dot-${step}`)
-        ?.focus();
+      this.renderRoot?.querySelector<HTMLButtonElement>(`#steps-dot-${step}`)?.focus();
       return;
     }
     if (this.usesSlotItems && this.variant === "default") {
       this.slotMembers[step - 1]?.focusStep();
       return;
     }
-    this.renderRoot
-      ?.querySelector<HTMLButtonElement>(`#steps-trigger-${step}`)
-      ?.focus();
+    this.renderRoot?.querySelector<HTMLButtonElement>(`#steps-trigger-${step}`)?.focus();
   }
 
   #applyPanelDirection(prev: number, next: number): void {
-    if (this.layout !== "horizontal" || !this.usesSlotItems) return;
+    if (this.orientation !== "horizontal" || !this.usesSlotItems) return;
 
     this._panelDir = next > prev ? "fwd" : "back";
     this._leavingStep = prev;
     const duration = motionDurationMs(280);
     if (!isClient()) return;
-    window.setTimeout(() => {
+    window.clearTimeout(this.#leaveTimer);
+    this.#leaveTimer = window.setTimeout(() => {
       this._leavingStep = 0;
     }, duration || 260);
   }
@@ -547,14 +534,18 @@ export class VuSteps extends LitElement {
   #iconTag = (icon: string) => html`<vu-icon .icon=${icon} aria-hidden="true"></vu-icon>`;
 
   #stepLabel(index1: number, label: string): string {
-    return label.trim() || msg(str`Step ${index1}`, {
-      desc: "Fallback label for a step without a custom title.",
-    });
+    return (
+      label.trim() ||
+      msg(str`Step ${index1}`, {
+        desc: "Fallback label for a step without a custom title.",
+      })
+    );
   }
 
-  #optionalLabel = () => msg("Optional", {
-    desc: "Hint that a step may be skipped.",
-  });
+  #optionalLabel = () =>
+    msg("Optional", {
+      desc: "Hint that a step may be skipped.",
+    });
 
   #stepOfLabel(current: number, count: number) {
     return msg(str`Step ${current} of ${count}`, {
@@ -570,14 +561,13 @@ export class VuSteps extends LitElement {
     const label = this.#stepLabel(index1, item.label);
     const withPanel = options?.withPanel ?? false;
     const panelId = withPanel ? `panel-${index1}-content` : undefined;
-    const headerId = withPanel ? `step-${index1}-header` : undefined;
     const below = this.labelPlacement === "below";
     const errorIcon = this.errorIcon.trim() || ICONS.stepError;
 
     const node = renderStepNode({
       index1,
       status,
-      hideNumbers: this.hideNumbers,
+      showNumbers: this.showNumbers,
       icon: item.icon,
       checkedIcon: item.checkedIcon,
       errorIcon,
@@ -588,15 +578,19 @@ export class VuSteps extends LitElement {
 
     const labels = this.showLabels
       ? renderStepLabels(label, {
-        subtitle: item.subtitle,
-        optional: item.optional,
-        optionalLabel: this.#optionalLabel(),
-        labelPlacement: this.labelPlacement,
-      })
+          hint: item.hint,
+          optional: item.optional,
+          optionalLabel: this.#optionalLabel(),
+          labelPlacement: this.labelPlacement,
+        })
       : null;
 
     return html`<button
-      class=${classMap({ "step-btn": true, "step-btn-below": below })}
+      class=${classMap({
+        "step-btn": true,
+        "step-btn-below": below,
+        "step-btn-readonly": this.readonly && !item.disabled,
+      })}
       part="base"
       type="button"
       id=${`steps-trigger-${index1}`}
@@ -615,17 +609,17 @@ export class VuSteps extends LitElement {
     const btn = this.#renderStepButton(index0);
     const showConnector = index0 < this.items.length - 1;
     const connectorActive =
-      this.#isCompleted(index1)
-      && (this.#isCompleted(index1 + 1) || this.currentStep > index1);
+      this.#isCompleted(index1) && (this.#isCompleted(index1 + 1) || this.currentStep > index1);
 
     return [
       btn,
       when(
         showConnector,
-        () => html`<div
-          class=${classMap({ connector: true, active: connectorActive })}
-          aria-hidden="true"
-        ></div>`,
+        () =>
+          html`<div
+            class=${classMap({ connector: true, active: connectorActive })}
+            aria-hidden="true"
+          ></div>`,
       ),
     ];
   }
@@ -636,9 +630,7 @@ export class VuSteps extends LitElement {
 
     return html`
       <div class=${classMap({ "v-item": true, completed, last: index0 === this.items.length - 1 })}>
-        <div class="v-header">
-          ${this.#renderStepButton(index0)}
-        </div>
+        <div class="v-header">${this.#renderStepButton(index0)}</div>
       </div>
     `;
   }
@@ -671,16 +663,14 @@ export class VuSteps extends LitElement {
 
   #renderProgressNav(): TemplateResult {
     const count = this.items.length;
-    const percent = count <= 1
-      ? 100
-      : ((this.currentStep - 1) / (count - 1)) * 100;
+    const percent = count <= 1 ? 100 : ((this.currentStep - 1) / (count - 1)) * 100;
     const active = this.items[this.currentStep - 1];
     const activeLabel = active ? this.#stepLabel(this.currentStep, active.label) : "";
 
     return html`
       <div class="progress-nav" part="steps">
         <div class="progress-track" aria-hidden="true">
-          <div class="progress-fill" style=${styleMap({ width: `${percent}%` })}></div>
+          <div class="progress-fill" style=${styleMap({ "--steps-progress": `${percent}%` })}></div>
         </div>
         <div class="progress-caption" aria-live="polite">
           ${this.#stepOfLabel(this.currentStep, count)}${activeLabel ? ` — ${activeLabel}` : ""}
@@ -689,11 +679,29 @@ export class VuSteps extends LitElement {
     `;
   }
 
+  /**
+   * Slot mode: each `<vu-step-item>` is `display: contents`, so its header,
+   * connector and panel are items of this grid — headers / connectors in row 1,
+   * panels in row 2 spanning every column.
+   */
+  #slotGridColumns(count: number): string {
+    const header = "max-content";
+    const connector = "minmax(var(--steps-connector-min, var(--vu-space-6)), 1fr)";
+    return count > 1 ? `repeat(${count - 1}, ${header} ${connector}) ${header}` : header;
+  }
+
   #renderDefaultNav(slotMode: boolean): TemplateResult {
     return html`
-      <div class="h-steps" part="steps">
+      <div
+        class=${classMap({ "h-steps": true, "h-grid": slotMode })}
+        part="steps"
+        style=${styleMap(slotMode ? { gridTemplateColumns: this.#slotGridColumns(this.items.length) } : {})}
+      >
         ${slotMode ? [] : this.items.flatMap((_, i) => this.#renderPropStep(i))}
-        <slot @slotchange=${this.#onDefaultSlotChange} ?hidden=${this.hasUpdated && !slotMode}></slot>
+        <slot
+          @slotchange=${this.#onDefaultSlotChange}
+          ?hidden=${this.hasUpdated && !slotMode}
+        ></slot>
       </div>
     `;
   }
@@ -704,68 +712,39 @@ export class VuSteps extends LitElement {
     return this.#renderDefaultNav(slotMode);
   }
 
-  #renderPanels(count: number): TemplateResult {
-    return html`
-      <div
-        class=${classMap({
-          panels: true,
-          "panels--fwd": this._panelDir === "fwd",
-          "panels--back": this._panelDir === "back",
-        })}
-        part="panels"
-      >
-        ${Array.from({ length: count }, (_, i) => {
-          const index = i + 1;
-          const active = index === this.currentStep;
-          const leaving = index === this._leavingStep;
-          return html`
-            <div
-              id=${`steps-panel-${index}`}
-              class=${classMap({
-                panel: true,
-                "is-active": active,
-                "is-leaving": leaving,
-              })}
-              part="panel"
-              ?inert=${!active}
-            >
-              <div class="panel-content"></div>
-            </div>
-          `;
-        })}
-      </div>
-    `;
-  }
-
-  #showHorizontalPanels(slotMode: boolean): boolean {
-    return slotMode && this.layout === "horizontal";
-  }
-
   override render() {
     const count = this.items.length;
     const slotMode = this.usesSlotItems;
-    const navLabel = this.label.trim() || msg("Progress", {
-      id: "nu.steps.navLabel",
-      desc: "Accessible name for the step navigator.",
-    });
+    const navLabel =
+      this.label.trim() ||
+      msg("Progress", {
+        id: "nu.steps.navLabel",
+        desc: "Accessible name for the step navigator.",
+      });
 
-    if (this.layout === "vertical") {
+    if (this.orientation === "vertical") {
       return html`
         <slot name="before"></slot>
         <nav class="steps-nav" aria-label=${navLabel} ?hidden=${!count && !slotMode}>
           <div class="v-list" @keydown=${this.#onKeydown} @click=${this.#onWrapClick}>
-            ${this.variant === "default"
-              ? html`
-                  ${slotMode ? [] : this.items.map((_, i) => this.#renderVerticalPropItem(i))}
-                  <slot @slotchange=${this.#onDefaultSlotChange} ?hidden=${this.hasUpdated && !slotMode}></slot>
-                `
-              : this.#renderNav(false)}
+            ${
+              this.variant === "default"
+                ? html`
+                    ${slotMode ? [] : this.items.map((_, i) => this.#renderVerticalPropItem(i))}
+                    <slot
+                      @slotchange=${this.#onDefaultSlotChange}
+                      ?hidden=${this.hasUpdated && !slotMode}
+                    ></slot>
+                  `
+                : this.#renderNav(false)
+            }
           </div>
         </nav>
         <slot name="after"></slot>
       `;
     }
 
+    const defaultVariant = this.variant === "default";
     return html`
       <slot name="before"></slot>
       <nav class="steps-nav" aria-label=${navLabel} ?hidden=${!count && !slotMode}>
@@ -773,9 +752,13 @@ export class VuSteps extends LitElement {
           ${this.#renderNav(slotMode)}
         </div>
       </nav>
-      <div class="panels-host" ?hidden=${!this.#showHorizontalPanels(slotMode)}>
-        ${this.#renderPanels(count)}
-      </div>
+      ${
+        defaultVariant
+          ? nothing
+          : html`<div class="h-panels" ?hidden=${!slotMode}>
+              <slot @slotchange=${this.#onDefaultSlotChange}></slot>
+            </div>`
+      }
       <slot name="after"></slot>
     `;
   }
