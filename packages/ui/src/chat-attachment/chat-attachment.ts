@@ -21,7 +21,7 @@ export type {
 /**
  * @element vu-chat-attachment
  * @summary A chat attachment component for files and images in messages.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/chat-attachment
  * @dependency vu-button

@@ -17,7 +17,7 @@ const MIN_REGION_PX = 6;
 /**
  * @element vu-region-select
  * @summary Marks an area of any content (a page, a PDF, an image, a board) and asks about it.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/region-select
  * @dependency vu-icon

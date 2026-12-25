@@ -20,7 +20,7 @@ const COPIED_MS = 1600;
 /**
  * @element vu-code-block
  * @summary A code block component with syntax colours, line numbers, and code actions.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/code-block
  * @dependency vu-button
@@ -140,7 +140,7 @@ export class VuCodeBlock extends LitElement {
             this.filename
               ? html`<span part="filename" title=${this.filename}
                   ><vu-icon icon=${ICONS.document} aria-hidden="true"></vu-icon
-                  ><span class="path">${this.filename}</span></span
+                  ><span class="path"><bdi>${this.filename}</bdi></span></span
                 >`
               : nothing
           }

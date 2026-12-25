@@ -61,7 +61,7 @@ const CELL_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0"];
  *
  * @summary A number pad component with PIN and amount entry, a display, and keyboard support.
  *
- * @status experimental
+ * @status stable
  * @since 0.1.0
  *
  * @documentation https://velkinui.com/docs/components/number-pad

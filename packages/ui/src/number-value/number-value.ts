@@ -34,7 +34,7 @@ const parseNumber = (text: string | null) => (text?.trim() ? Number(text) : unde
  *
  * @summary A number component that shows an amount, currency, percent, or unit by locale.
  *
- * @status experimental
+ * @status stable
  * @since 0.1.0
  *
  * @documentation https://velkinui.com/docs/components/number-value

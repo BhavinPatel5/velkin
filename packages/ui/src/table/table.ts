@@ -80,7 +80,7 @@ const cellText = (column: VuTableColumn, row: VuTableRow): string => {
  *
  * @summary A table component with sorting, row selection, loading and empty states.
  *
- * @status experimental
+ * @status stable
  * @since 0.1.0
  *
  * @documentation https://velkinui.com/docs/components/table

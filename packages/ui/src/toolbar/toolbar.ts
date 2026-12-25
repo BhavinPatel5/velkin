@@ -27,7 +27,7 @@ const WATCHED_ATTRIBUTES = [
  *
  * @summary A toolbar component that groups controls into one Tab stop with arrow-key movement.
  *
- * @status experimental
+ * @status stable
  * @since 0.1.0
  *
  * @documentation https://velkinui.com/docs/components/toolbar

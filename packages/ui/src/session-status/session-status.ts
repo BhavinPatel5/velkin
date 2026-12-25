@@ -21,7 +21,7 @@ const isActive = isSessionActive;
 /**
  * @element vu-session-status
  * @summary A session status component showing what an agent is doing, for how long, with Stop.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/session-status
  * @dependency vu-icon

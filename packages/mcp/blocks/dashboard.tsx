@@ -1,7 +1,5 @@
 "use client";
 
-// Experimental, so pin the exact Velkin version. @experimental-ok: vu-stat, vu-table, vu-empty-state
-
 import { html } from "lit";
 import type { ReactNode } from "react";
 import { VuAlert } from "@velkin/react/alert";

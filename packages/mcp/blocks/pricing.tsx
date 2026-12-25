@@ -1,7 +1,5 @@
 "use client";
 
-// Experimental, so pin the exact Velkin version. @experimental-ok: vu-link, vu-table
-
 import { html, nothing } from "lit";
 import { useState } from "react";
 import { VuAccordion } from "@velkin/react/accordion";

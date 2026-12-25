@@ -14,7 +14,7 @@ export type { VuChatSource } from "./citation.types.js";
 /**
  * @element vu-citation
  * @summary An inline citation chip naming its source, with the sources in a hover card.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/citation
  * @dependency vu-tooltip

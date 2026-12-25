@@ -69,7 +69,10 @@ export const codeBlockStyles = [
       display: inline-flex;
       align-items: center;
       gap: var(--vu-space-1-5);
-      min-inline-size: 0;
+      /* Shortens first; the actions only wrap once this much is left. */
+      flex: 1 1 0;
+      min-inline-size: 5rem;
+      max-inline-size: max-content;
       color: var(--vu-color-foreground);
       font-weight: var(--vu-font-weight-medium);
     }
@@ -86,7 +89,6 @@ export const codeBlockStyles = [
       white-space: nowrap;
       direction: rtl;
       text-align: left;
-      unicode-bidi: plaintext;
     }
 
     [part="language"] {
@@ -99,7 +101,11 @@ export const codeBlockStyles = [
 
     [part="actions"] {
       display: flex;
+      /* In a narrow block the actions wrap instead of running off the edge. */
+      flex: 0 1 auto;
+      flex-wrap: wrap;
       align-items: center;
+      justify-content: flex-end;
       gap: var(--vu-space-half);
       margin-inline-start: auto;
     }

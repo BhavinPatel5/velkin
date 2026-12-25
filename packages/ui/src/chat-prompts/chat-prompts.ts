@@ -10,7 +10,7 @@ export type { VuChatSize, VuChatSuggestionSelectDetail } from "./chat-prompts.ty
 /**
  * @element vu-chat-prompts
  * @summary A chat prompts component with starter suggestion chips.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/chat-prompts
  * @slot - Prompt buttons or chips; use data-value for the payload.

@@ -33,7 +33,7 @@ const STATUS_ICONS: Partial<Record<VuTimelineItemStatus, string>> = {
  *
  * @summary A timeline item component with a marker, state, time, and details.
  *
- * @status experimental
+ * @status stable
  * @since 0.1.0
  *
  * @documentation https://velkinui.com/docs/components/timeline

@@ -18,7 +18,7 @@ const FULL_AT = 0.9;
 /**
  * @element vu-context-meter
  * @summary A context meter component showing how much of a model's context window is used.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/context-meter
  * @dependency vu-tooltip

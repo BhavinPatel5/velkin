@@ -46,7 +46,7 @@ function scoreItem(item: VuCommandItem, q: string): Match | null {
 /**
  * @element vu-command-palette
  * @summary A command palette component for finding and running commands from the keyboard.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/command-palette
  * @dependency vu-icon

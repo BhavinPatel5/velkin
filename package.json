@@ -23,13 +23,16 @@
   },
   "devDependencies": {
     "@open-wc/testing": "^5.0.0",
+    "@rollup/plugin-commonjs": "^29.1.2",
+    "@vue/compiler-sfc": "^3.5.48",
     "husky": "^9.1.7",
-    "jsdom": "^26.1.0",
-    "lint-staged": "^15.5.1",
+    "jsdom": "^31.3.0",
+    "lint-staged": "^17.7.1",
     "lit": "^3.3.1",
-    "prettier": "^3.5.3",
-    "typescript": "~5.9.0",
-    "vitest": "^4.1.11"
+    "prettier": "^3.10.3",
+    "rollup-plugin-vue": "^6.0.0",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "vitest": "^5.1.2"
   },
   "lint-staged": {
     "*.{ts,tsx,js,mjs,cjs,json,md,yml,yaml}": [
@@ -37,10 +40,13 @@
     ]
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=22"
   },
   "overrides": {
-    "esbuild": "^0.28.1"
+    "esbuild": "0.28.2",
+    "@parse5/tools": "^0.7.0",
+    "koa": "^3.3.1",
+    "parse5@^7.0.0": "^8.1.1"
   },
   "repository": {
     "type": "git",

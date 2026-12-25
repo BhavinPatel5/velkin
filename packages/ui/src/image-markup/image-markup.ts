@@ -32,7 +32,7 @@ type State = { shapes: VuMarkupShape[]; crop: VuMarkupCrop | null };
 /**
  * @element vu-image-markup
  * @summary An image markup editor for attachments: draw, point with arrows, box, label and crop before sending.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/image-markup
  * @dependency vu-icon

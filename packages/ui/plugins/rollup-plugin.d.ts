@@ -16,4 +16,5 @@ interface VelkinPluginOptions extends VelkinRollupSideEffectsOptions {
 }
 declare function velkin(options?: VelkinPluginOptions): Plugin | Plugin[];
 
-export { type VelkinAutoImportOptions, type VelkinPluginOptions, type VelkinRollupSideEffectsOptions, velkin };
+export { velkin };
+export type { VelkinAutoImportOptions, VelkinPluginOptions, VelkinRollupSideEffectsOptions };

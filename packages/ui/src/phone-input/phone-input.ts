@@ -71,7 +71,7 @@ const PAGE_STEP = 8;
  *
  * @summary A phone input component with a country picker, grouping as you type, and E.164 values.
  *
- * @status experimental
+ * @status stable
  * @since 0.1.0
  *
  * @documentation https://velkinui.com/docs/components/phone-input

@@ -398,14 +398,18 @@ describe("velkin_components", () => {
   };
 
   /* An answer fills the context of the caller; the API has a tool of its own. */
-  test.each([
-    { operation: "list" },
-    { operation: "search", query: "chat" },
-    { operation: "list_experimental", limit: 30 },
-  ])("%o is short", async (args) => {
-    const text = await call(args);
-    expect(JSON.parse(text).components ?? JSON.parse(text).results).not.toHaveLength(0);
-    expect(text).not.toContain('"api"');
+  test.each([{ operation: "list" }, { operation: "search", query: "chat" }])(
+    "%o is short",
+    async (args) => {
+      const text = await call(args);
+      expect(JSON.parse(text).components ?? JSON.parse(text).results).not.toHaveLength(0);
+      expect(text).not.toContain('"api"');
+    },
+  );
+
+  test("lists no experimental component: all are stable", async () => {
+    const { total, components } = JSON.parse(await call({ operation: "list_experimental" }));
+    expect({ total, components }).toEqual({ total: 0, components: [] });
   });
 
   test("filters a search by tier", async () => {

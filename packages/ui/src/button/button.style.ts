@@ -352,7 +352,8 @@ export const buttonStyles = css`
   :host([loading]) [part="label"],
   :host([loading]) [part="start"],
   :host([loading]) [part="end"] {
-    visibility: hidden;
+    /* Not \`visibility\`: the label must keep naming the button for screen readers. */
+    opacity: 0;
   }
   [part="spinner"] {
     --spinner-size: var(--btn-spinner-size);

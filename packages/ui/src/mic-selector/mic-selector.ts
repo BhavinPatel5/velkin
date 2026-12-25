@@ -44,7 +44,7 @@ const stop = (event: Event) => event.stopPropagation();
  *
  * @summary A microphone selector component with a device menu, mute button and live level.
  *
- * @status experimental
+ * @status stable
  * @since 0.1.0
  *
  * @documentation https://velkinui.com/docs/components/mic-selector

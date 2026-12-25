@@ -13,7 +13,7 @@ export type { VuChatReactionToggleDetail, VuChatSize } from "./chat-reaction.typ
  *
  * @summary A chat reaction component with an emoji, a count, and a pressed state.
  *
- * @status experimental
+ * @status stable
  * @since 0.1.0
  *
  * @documentation https://velkinui.com/docs/components/chat-reaction

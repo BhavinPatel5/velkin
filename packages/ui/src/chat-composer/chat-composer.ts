@@ -44,7 +44,7 @@ export type {
  *
  * @summary A chat composer component with autosize input and send control.
  *
- * @status experimental
+ * @status stable
  * @since 0.1.0
  *
  * @documentation https://velkinui.com/docs/components/chat-composer

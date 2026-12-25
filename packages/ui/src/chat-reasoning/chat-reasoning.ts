@@ -17,7 +17,7 @@ export type { VuChatOpenChangeDetail, VuChatSize, VuRunStatus } from "./chat-rea
 /**
  * @element vu-chat-reasoning
  * @summary A chat reasoning component with collapsible thinking panels.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/chat-reasoning
  * @dependency vu-icon

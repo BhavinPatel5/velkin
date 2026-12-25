@@ -33,7 +33,7 @@ export type {
 /**
  * @element vu-artifact-panel
  * @summary An artifact panel for something an agent made, with preview and code views, version history, comparison and restore.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/artifact-panel
  * @dependency vu-icon

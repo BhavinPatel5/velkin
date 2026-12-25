@@ -31,7 +31,7 @@ const STATUS_MARK: Record<VuTerminalStatus, VuStepMark> = {
 /**
  * @element vu-terminal-output
  * @summary A terminal output component for a command an agent runs, with its output and exit status.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/terminal-output
  * @dependency vu-button

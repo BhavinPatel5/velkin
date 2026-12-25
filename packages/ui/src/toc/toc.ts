@@ -46,7 +46,7 @@ const SCROLL_IDLE_MS = 150;
  *
  * @summary A table of contents component that follows the reader, as a list or as small floating bars.
  *
- * @status experimental
+ * @status stable
  * @since 0.1.0
  *
  * @documentation https://velkinui.com/docs/components/toc

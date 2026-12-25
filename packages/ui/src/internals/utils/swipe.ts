@@ -1,3 +1,5 @@
+import { OWN_GESTURE } from "./interactive-event.js";
+
 /** Movement (px) before a press can become a swipe, so taps stay taps. */
 const SLOP_PX = 10;
 /** Samples older than this (ms) before the release do not count toward its velocity. */
@@ -6,10 +8,6 @@ const VELOCITY_WINDOW_MS = 100;
 const MIN_ELAPSED_MS = 16;
 /** How far ahead (ms) a release is projected: a short flick counts like a longer drag. */
 const PROJECT_MS = 120;
-
-/** Controls that use a sideways drag themselves, or that hold selectable text. */
-const OWN_GESTURE =
-  'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="slider"], [role="scrollbar"], [role="separator"]';
 
 export type HorizontalSwipeHandlers = {
   /** False leaves this press alone. */

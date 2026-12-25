@@ -60,7 +60,7 @@ export const stepItemStyles = css`
   :host([orientation="horizontal"]) .h-panel.is-active {
     z-index: 1;
     animation: steps-slide-in-right var(--steps-anim-ms, var(--vu-duration-normal))
-      var(--steps-anim-ease, var(--vu-ease-out-cubic)) both;
+      var(--steps-anim-ease, var(--vu-ease-out-cubic)) backwards;
   }
 
   :host([orientation="horizontal"]) .h-panel.is-leaving {

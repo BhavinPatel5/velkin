@@ -10,4 +10,5 @@ declare function velkinVue(options?: VelkinVuePluginOptions): Plugin[];
 /** Treat `vu-*` tags as custom elements in Vue SFCs. */
 declare function isVelkinCustomElement(tag: string): boolean;
 
-export { type VelkinVuePluginOptions, isVelkinCustomElement, velkinVue };
+export { isVelkinCustomElement, velkinVue };
+export type { VelkinVuePluginOptions };

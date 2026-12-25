@@ -10,7 +10,7 @@ export type { VuChatSize, VuChatSuggestionSelectDetail } from "./chat-suggestion
 /**
  * @element vu-chat-suggestions
  * @summary A chat suggestions component with horizontal suggestion chips.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/chat-suggestions
  * @dependency vu-chip

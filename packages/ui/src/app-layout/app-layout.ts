@@ -52,7 +52,7 @@ function stopOwn(event: Event): void {
  *
  * @summary An app layout component with a header, a page area and resizable side panels that become sheets.
  *
- * @status experimental
+ * @status stable
  * @since 0.1.0
  *
  * @documentation https://velkinui.com/docs/components/app-layout

@@ -41,7 +41,7 @@ const ARROW_OWNERS =
  *
  * @summary An action bar component that shows how many items are selected and what to do with them.
  *
- * @status experimental
+ * @status stable
  * @since 0.1.0
  *
  * @documentation https://velkinui.com/docs/components/action-bar

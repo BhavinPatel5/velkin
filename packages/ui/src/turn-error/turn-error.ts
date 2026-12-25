@@ -15,7 +15,7 @@ export type { VuTurnErrorKind } from "./turn-error.types.js";
 /**
  * @element vu-turn-error
  * @summary A turn error component explaining why an agent reply failed, what to do next, and Retry.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/turn-error
  * @dependency vu-icon

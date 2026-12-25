@@ -38,8 +38,10 @@ export const integrationListStyles = css`
 
   [part="item"] {
     display: flex;
+    /* In a narrow list the actions move below the text instead of squeezing it. */
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--vu-space-3);
+    gap: var(--vu-space-2) var(--vu-space-3);
     padding: var(--vu-space-2-5) var(--vu-space-3);
   }
 
@@ -61,7 +63,7 @@ export const integrationListStyles = css`
 
   .body {
     display: grid;
-    flex: 1 1 auto;
+    flex: 1 1 9rem;
     gap: 2px;
     min-inline-size: 0;
   }
@@ -92,6 +94,7 @@ export const integrationListStyles = css`
   }
 
   .dot {
+    flex: none;
     inline-size: 0.5rem;
     block-size: 0.5rem;
     border-radius: var(--vu-radius-full);
@@ -151,6 +154,7 @@ export const integrationListStyles = css`
     flex: 0 0 auto;
     align-items: center;
     gap: var(--vu-space-2);
+    margin-inline-start: auto;
   }
 
   .empty {

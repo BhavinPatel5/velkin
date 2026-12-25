@@ -29,7 +29,7 @@ const LEAD = 24;
 /**
  * @element vu-search-panel
  * @summary A find-in-files panel: search and replace fields with options, and matches grouped by file.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/search-panel
  * @dependency vu-icon

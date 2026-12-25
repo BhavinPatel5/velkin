@@ -19,7 +19,7 @@ export type { VuChatOpenChangeDetail, VuChatSize, VuChatSource } from "./chat-so
 /**
  * @element vu-chat-sources
  * @summary A chat sources component: a compact "N sources" control that opens the numbered list of cited sources.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/chat-sources
  * @dependency vu-icon

@@ -10,7 +10,7 @@ export type { VuStatusItemTone } from "./status-item.types.js";
 /**
  * @element vu-status-item
  * @summary A compact status bar entry: an icon and short text, as a button or as plain text.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/status-item
  * @dependency vu-icon

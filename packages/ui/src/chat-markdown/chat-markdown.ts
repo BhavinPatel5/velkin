@@ -19,7 +19,7 @@ export type { VuChatSize } from "./chat-markdown.types.js";
 /**
  * @element vu-chat-markdown
  * @summary A chat markdown component for streaming assistant replies: text, lists, tables, code, math and images.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/chat-markdown
  * @property {string} content - Markdown source string.

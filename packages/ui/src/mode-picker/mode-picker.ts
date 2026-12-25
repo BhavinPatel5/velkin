@@ -18,7 +18,7 @@ export type { VuModeChangeDetail, VuModeOption, VuModeTone } from "./mode-picker
 /**
  * @element vu-mode-picker
  * @summary A mode picker for how an agent works (ask first, plan, act on its own), shown in the composer toolbar.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/mode-picker
  * @dependency vu-button

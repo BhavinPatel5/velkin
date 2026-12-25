@@ -73,7 +73,7 @@ const loadBuiltIn = (): Promise<EmojiEntry[]> => {
  *
  * @summary An emoji picker component with search, categories, skin tones, and recent emoji.
  *
- * @status experimental
+ * @status stable
  * @since 0.1.0
  *
  * @documentation https://velkinui.com/docs/components/emoji-picker

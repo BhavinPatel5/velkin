@@ -3,6 +3,28 @@
 What changed in `@velkin/ui` and `@velkin/ui-pro`, which share one version number. Components marked
 (Pro) are in `@velkin/ui-pro`. The React and Vue packages follow the same names.
 
+## 0.2.1 - 2026-12-25
+
+### Features
+
+- All components are stable now, also the 113 that were experimental, such as the charts, the scheduler, the chat and AI components, `vu-table` and `vu-map`.
+
+### Fixes
+
+- `vu-button`: a loading button keeps its name for screen readers.
+- `vu-table`: a click on the checkbox of an `interactive` row selects the row; it opened the row instead.
+- `vu-card`, `vu-table`: using a slider or another form control inside no longer opens the card or row.
+- `vu-kanban`, `vu-data-iterator` (Pro): moving a slider or selecting text inside a card no longer drags the card.
+- `vu-video`: a click on the picture plays the video, also with `controls`.
+- `vu-file-changes`: the `scopes` tab no longer runs past the edge of the panel, and in a narrow panel the buttons move below the title.
+- `vu-combobox`: a value that does not fit ends with "…" instead of running over the arrow.
+- `vu-advanced-filter` (Pro): the fields of a condition sit below each other on a phone.
+- `vu-code-block`: the header actions wrap in a narrow block, and a long path keeps its file name.
+- `vu-integration-list`: in a narrow list the actions move below the text.
+- `vu-scheduler` (Pro): the add button stays visible in a narrow calendar, and long words in a narrow event wrap.
+- `vu-steps`: the step row no longer scrolls sideways by a few pixels.
+- Security: new React apps start without the known `parse5` problem in the server rendering of Lit.
+
 ## 0.2.0 - 2026-12-25
 
 ### Breaking changes

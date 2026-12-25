@@ -19,7 +19,7 @@ const BARS = 28;
 /**
  * @element vu-voice-input
  * @summary A dictation control: a microphone button that becomes a live recording bar with level, time and the transcript so far.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/voice-input
  * @dependency vu-icon

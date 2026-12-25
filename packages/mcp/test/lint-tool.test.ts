@@ -3,7 +3,7 @@ import { strict as assert } from "node:assert";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "vitest";
+import { onTestFinished, test } from "vitest";
 import { getVelkinComponentDocs } from "../src/docs.js";
 import { loadVelkinComponentsCached } from "../src/catalog.js";
 import { handleVelkinLint } from "../src/lint-tool.js";
@@ -134,6 +134,10 @@ test("finds prop values and appearance props that do not exist", () => {
 });
 
 test("mentions an experimental component once, until a comment accepts it", () => {
+  /* All components are stable today, so two of them play the part. */
+  const played = ["stat", "chat-message"].map((slug) => getVelkinComponentDocs(slug)!);
+  onTestFinished(() => played.forEach((docs) => (docs.status = "stable")));
+  played.forEach((docs) => (docs.status = "experimental"));
   const code = '<div><VuStat label="A" /><VuStat label="B" /></div>';
   assert.deepEqual(rules(code), ["no-experimental-component"]);
   const [finding] = findings(code);

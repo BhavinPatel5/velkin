@@ -21,7 +21,7 @@ const ORDER: Record<VuProblemSeverity, number> = { error: 0, warning: 1, info: 2
 /**
  * @element vu-problems-list
  * @summary A problems list: errors, warnings and notes grouped by file, with filters and a fix action.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/problems-list
  * @dependency vu-icon

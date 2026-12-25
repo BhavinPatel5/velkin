@@ -25,7 +25,7 @@ const TREND_ICONS: Partial<Record<VuStatTrend, string>> = {
  *
  * @summary A stat component with a label, value, trend, progress, and chart slot.
  *
- * @status experimental
+ * @status stable
  * @since 0.1.0
  *
  * @documentation https://velkinui.com/docs/components/stat

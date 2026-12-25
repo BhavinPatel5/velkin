@@ -11,7 +11,7 @@ export type { VuStatusBarTone } from "./status-bar.types.js";
 /**
  * @element vu-status-bar
  * @summary A status bar along the bottom of an app window, holding compact status items at its start and end.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/status-bar
  * @slot - Items at the start (branch, problems, sync).

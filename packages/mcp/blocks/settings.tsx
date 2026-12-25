@@ -1,7 +1,5 @@
 "use client";
 
-// Experimental, so pin the exact Velkin version. @experimental-ok: vu-fieldset
-
 import { useState } from "react";
 import { VuAlert } from "@velkin/react/alert";
 import { VuButton } from "@velkin/react/button";

@@ -13,7 +13,7 @@ export type { VuChatBranchChangeDetail, VuChatSize } from "./chat-branch.types.j
 /**
  * @element vu-chat-branch
  * @summary A chat branch component for navigating regenerated reply versions.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/chat-branch
  * @dependency vu-button

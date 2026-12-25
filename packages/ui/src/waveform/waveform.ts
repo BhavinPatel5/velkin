@@ -29,7 +29,7 @@ const MAX_BARS = 400;
  *
  * @summary A waveform component that shows live sound levels or a recording you can seek in.
  *
- * @status experimental
+ * @status stable
  * @since 0.1.0
  *
  * @documentation https://velkinui.com/docs/components/waveform

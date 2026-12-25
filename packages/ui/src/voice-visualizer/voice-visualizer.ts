@@ -28,7 +28,7 @@ const BARS = Array.from({ length: REACH * 2 + 1 }, (_, i) => Math.abs(i - REACH)
  *
  * @summary A voice visualizer component that shows whether an agent is listening, thinking or speaking.
  *
- * @status experimental
+ * @status stable
  * @since 0.1.0
  *
  * @documentation https://velkinui.com/docs/components/voice-visualizer

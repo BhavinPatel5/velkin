@@ -30,7 +30,7 @@ export type {
 /**
  * @element vu-code-editor
  * @summary A lightweight code editor with syntax colours, a change gutter, inline suggestions and an inline edit prompt.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/code-editor
  * @dependency vu-icon

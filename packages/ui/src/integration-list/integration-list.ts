@@ -27,7 +27,7 @@ export type {
 /**
  * @element vu-integration-list
  * @summary A settings list for integrations (MCP servers, skills, hooks, plugins): status, on/off, sign in, retry, edit and remove.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/integration-list
  * @dependency vu-icon

@@ -13,7 +13,7 @@ export type { VuActivityChangeDetail, VuActivityItem } from "./activity-bar.type
 /**
  * @element vu-activity-bar
  * @summary A vertical icon rail that switches an app's side panel between views (files, search, agents).
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/activity-bar
  * @dependency vu-icon

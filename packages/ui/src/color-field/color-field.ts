@@ -56,7 +56,7 @@ export type { VuFormValidation } from "../internals/form/form-control-base.js";
  *
  * @summary A color field component with typed colors, a swatch, and single-channel editing.
  *
- * @status experimental
+ * @status stable
  * @since 0.1.0
  *
  * @documentation https://velkinui.com/docs/components/color-field

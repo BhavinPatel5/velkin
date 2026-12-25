@@ -19,4 +19,5 @@ interface VelkinPluginOptions extends VelkinAutoImportOptions {
 }
 declare function velkin(options?: VelkinPluginOptions): Plugin | Plugin[];
 
-export { type VelkinAutoImportOptions, type VelkinComponentsOptions, type VelkinPluginOptions, velkin };
+export { velkin };
+export type { VelkinAutoImportOptions, VelkinComponentsOptions, VelkinPluginOptions };

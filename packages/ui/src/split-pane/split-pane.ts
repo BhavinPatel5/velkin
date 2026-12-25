@@ -23,7 +23,7 @@ export type {
 /**
  * @element vu-split-pane
  * @summary A split pane component with a draggable, keyboard-operable divider between two panes.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/split-pane
  * @slot start - First pane (inline-start, or top when vertical).

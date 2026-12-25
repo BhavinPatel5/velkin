@@ -575,7 +575,13 @@ export class VuVideo extends LitElement {
 
   private _onBaseClick(event: Event): void {
     const target = event.target as HTMLElement;
-    if (target.closest('[part="controls"]')) {
+    /* The layer with the controls covers the picture; a click beside them is one on the picture. */
+    const onLayer = target.matches('[part="controls"]');
+    if (onLayer && this._volumeOpen) {
+      this._closeVolumePopover();
+      return;
+    }
+    if (!onLayer && target.closest('[part="controls"]')) {
       if (!target.closest('[part="volume-shell"]')) {
         this._closeVolumePopover();
       }

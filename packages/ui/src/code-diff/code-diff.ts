@@ -36,7 +36,7 @@ type SplitCell = { line: number; tokens: CodeToken[]; kind: "same" | "del" | "ad
 /**
  * @element vu-code-diff
  * @summary A code diff component showing changes to a file, with per-change review.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/code-diff
  * @dependency vu-button

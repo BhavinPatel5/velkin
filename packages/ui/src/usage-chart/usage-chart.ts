@@ -31,7 +31,7 @@ function niceMax(v: number): number {
 /**
  * @element vu-usage-chart
  * @summary A usage chart: one bar per period for tokens or spend, the total as a headline, details on hover or arrow keys.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/usage-chart
  * @property {VuUsagePoint[]} data - One value per period (day, week…), oldest first.

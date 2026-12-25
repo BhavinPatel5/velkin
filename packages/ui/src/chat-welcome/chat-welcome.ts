@@ -11,7 +11,7 @@ export type { VuChatSize } from "./chat-welcome.types.js";
 /**
  * @element vu-chat-welcome
  * @summary A chat welcome component for empty-state thread heroes.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/chat-welcome
  * @slot media - Optional media above the heading.

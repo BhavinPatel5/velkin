@@ -9,4 +9,5 @@ interface VelkinReactPluginOptions {
 }
 declare function velkinReact(options?: VelkinReactPluginOptions): Plugin;
 
-export { type VelkinReactPluginOptions, velkinReact };
+export { velkinReact };
+export type { VelkinReactPluginOptions };

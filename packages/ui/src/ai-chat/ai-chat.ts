@@ -21,7 +21,7 @@ export type { VuChatLoadOlderDetail, VuChatSize } from "./ai-chat.types.js";
  *
  * @summary An AI chat component with stop, regenerate, and prompt regions.
  *
- * @status experimental
+ * @status stable
  * @since 0.1.0
  *
  * @documentation https://velkinui.com/docs/components/ai-chat

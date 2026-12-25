@@ -56,7 +56,7 @@ const page: { sounding: VuAudioPlayer | null } = { sounding: null };
  *
  * @summary An audio player component with a waveform, speed menu and volume.
  *
- * @status experimental
+ * @status stable
  * @since 0.1.0
  *
  * @documentation https://velkinui.com/docs/components/audio-player

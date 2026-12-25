@@ -29,7 +29,7 @@ export type {
 /**
  * @element vu-chat-history
  * @summary A chat history list: search, group by date or folder, sort, pinned chats, and delete with confirmation.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/chat-history
  * @dependency vu-icon

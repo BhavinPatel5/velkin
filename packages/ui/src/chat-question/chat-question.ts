@@ -48,7 +48,7 @@ let seq = 0;
 /**
  * @element vu-chat-question
  * @summary A question card in which an agent asks one or several questions, with an optional free answer.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/chat-question
  * @dependency vu-icon

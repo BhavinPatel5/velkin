@@ -10,7 +10,7 @@ export type { VuChatSize } from "./chat-typing.types.js";
 /**
  * @element vu-chat-typing
  * @summary A chat typing component with animated typing indicator dots.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/chat-typing
  * @property {string} label - Accessible status label override.

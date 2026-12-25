@@ -66,9 +66,9 @@ test("a description keeps its sentence around the word default", async () => {
   expect(JSON.stringify(api.props.name)).toMatch(/initials and default `alt`/);
 });
 
-test("a suggestion says what is experimental and what needs Pro", () => {
+test("a suggestion says how stable it is and what needs Pro", () => {
   const { suggestions } = parse(handleSuggestComponent({ description: "empty state" }));
-  expect(suggestions[0]).toMatchObject({ slug: "empty-state", status: "experimental" });
+  expect(suggestions[0]).toMatchObject({ slug: "empty-state", status: "stable" });
   const { startFrom } = parse(handleSuggestComponent({ description: "schedule page" }));
   expect(startFrom[0].proComponents).toContain("scheduler");
 });

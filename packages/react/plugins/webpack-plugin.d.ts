@@ -9,4 +9,5 @@ interface VelkinReactPluginOptions {
 }
 declare function velkinReact(options?: VelkinReactPluginOptions): WebpackPluginInstance;
 
-export { type VelkinReactPluginOptions, velkinReact };
+export { velkinReact };
+export type { VelkinReactPluginOptions };

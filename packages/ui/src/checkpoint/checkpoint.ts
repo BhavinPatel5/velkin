@@ -15,7 +15,7 @@ export type { VuCheckpointRestoreDetail } from "./checkpoint.types.js";
 /**
  * @element vu-checkpoint
  * @summary A checkpoint component marking a point in an agent conversation the workspace can be restored to.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/checkpoint
  * @dependency vu-icon

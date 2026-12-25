@@ -17,7 +17,7 @@ export type { VuFieldsetSize, VuFieldsetVariant } from "./fieldset.types.js";
  *
  * @summary A fieldset component with a legend, description, error text, columns, and actions.
  *
- * @status experimental
+ * @status stable
  * @since 0.1.0
  *
  * @documentation https://velkinui.com/docs/components/fieldset

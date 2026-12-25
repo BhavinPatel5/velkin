@@ -52,7 +52,7 @@ function toRows(steps: VuPlanStep[], old: Row[]): Row[] {
 /**
  * @element vu-plan-review
  * @summary A plan review card where the user approves, edits or asks for changes to an agent's plan before it runs.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/plan-review
  * @dependency vu-icon

@@ -15,7 +15,7 @@ export type { VuNavigatorPrompt, VuPromptNavigateDetail } from "./prompt-navigat
 /**
  * @element vu-prompt-navigator
  * @summary A prompt navigator for long chats: step to the previous or next prompt you sent, or pick one from a list.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/prompt-navigator
  * @dependency vu-icon

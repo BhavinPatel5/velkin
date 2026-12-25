@@ -27,7 +27,7 @@ export type { VuChatLoadOlderDetail, VuChatSize } from "./chat.types.js";
  *
  * @summary A chat component with message scroller, autoscroll, and composer slot.
  *
- * @status experimental
+ * @status stable
  * @since 0.1.0
  *
  * @documentation https://velkinui.com/docs/components/chat

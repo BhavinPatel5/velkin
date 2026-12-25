@@ -45,7 +45,7 @@ type ClaimedProp = "interactive" | "disabled" | "size";
  *
  * @summary A chip group component with one tab stop, selection, and keyboard removal.
  *
- * @status experimental
+ * @status stable
  * @since 0.1.0
  *
  * @documentation https://velkinui.com/docs/components/chip-group

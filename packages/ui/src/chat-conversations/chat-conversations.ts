@@ -22,7 +22,7 @@ function markRow(row: Element): boolean {
 /**
  * @element vu-chat-conversations
  * @summary A chat conversations component for multi-thread channel lists.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/chat-conversations
  * @slot header - List header chrome.

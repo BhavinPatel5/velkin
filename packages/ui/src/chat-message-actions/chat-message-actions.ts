@@ -22,7 +22,7 @@ export type {
 /**
  * @element vu-chat-message-actions
  * @summary A chat message actions component: copy, edit, like / dislike and retry, in the order given.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/chat-message-actions
  * @dependency vu-button

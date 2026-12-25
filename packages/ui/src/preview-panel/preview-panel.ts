@@ -31,7 +31,7 @@ const FRAME_URL = {
 /**
  * @element vu-preview-panel
  * @summary A preview panel component that shows a running app or page in a framed view with browser controls.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/preview-panel
  * @dependency vu-icon

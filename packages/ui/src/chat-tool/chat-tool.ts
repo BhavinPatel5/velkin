@@ -52,7 +52,7 @@ function formatValue(value: unknown): string {
 /**
  * @element vu-chat-tool
  * @summary A chat tool component showing a tool call's input, result, and approval.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/chat-tool
  * @dependency vu-icon

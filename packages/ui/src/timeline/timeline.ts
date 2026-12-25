@@ -12,7 +12,7 @@ export type { VuTimelineLayout, VuTimelineSize } from "./timeline.types.js";
  *
  * @summary A timeline component with a marker rail, item states, and one-sided or alternating layout.
  *
- * @status experimental
+ * @status stable
  * @since 0.1.0
  *
  * @documentation https://velkinui.com/docs/components/timeline

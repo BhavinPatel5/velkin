@@ -18,7 +18,7 @@ export type { VuChatSize, VuStepStatus, VuRunStatus } from "./chat-thought-step.
 /**
  * @element vu-chat-thought-step
  * @summary A chat thought step component for one step of an agent's reasoning.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/chat-thought-step
  * @slot - Step title (or rich content after `heading`).

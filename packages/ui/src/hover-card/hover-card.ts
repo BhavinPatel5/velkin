@@ -38,7 +38,7 @@ const VIEWPORT_PADDING_PX = 8;
  *
  * @summary A hover card component that previews a link or name, with room for links and buttons.
  *
- * @status experimental
+ * @status stable
  * @since 0.1.0
  *
  * @documentation https://velkinui.com/docs/components/hover-card

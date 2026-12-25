@@ -30,7 +30,7 @@ type Section = "staged" | "changes";
 /**
  * @element vu-source-control
  * @summary A source control panel: branch, commit message with a generate action, and staged and unstaged files.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/source-control
  * @dependency vu-icon

@@ -20,7 +20,7 @@ export type {
 /**
  * @element vu-agent-progress-task
  * @summary An agent progress task component for one task in an agent's plan.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/agent-progress-task
  * @dependency vu-text-shimmer

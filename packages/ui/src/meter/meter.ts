@@ -50,7 +50,7 @@ interface SegmentModel {
  *
  * @summary A meter component for an amount in a known range, with thresholds, segments and a legend.
  *
- * @status experimental
+ * @status stable
  * @since 0.1.0
  *
  * @documentation https://velkinui.com/docs/components/meter

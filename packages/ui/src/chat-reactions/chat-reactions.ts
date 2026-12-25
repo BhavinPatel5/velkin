@@ -10,7 +10,7 @@ export type { VuChatReactionChangeDetail, VuChatSize } from "./chat-reactions.ty
 /**
  * @element vu-chat-reactions
  * @summary A chat reactions component with emoji reactions on messages.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/chat-reactions
  * @slot - `<vu-chat-reaction>` elements, or your own buttons with `data-value`.

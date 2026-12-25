@@ -22,7 +22,7 @@ export type {
 /**
  * @element vu-agent-sessions
  * @summary A list of agent sessions with live status, elapsed time and line counts, to switch between or stop them.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/agent-sessions
  * @dependency vu-icon

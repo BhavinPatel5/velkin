@@ -14,7 +14,7 @@ const RUN_STATUSES: readonly VuRunStatus[] = ["streaming", "complete", "stopped"
 /**
  * @element vu-chat-thought-chain
  * @summary A chat thought chain component for agent step lists.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/chat-thought-chain
  * @dependency vu-chat-thought-step

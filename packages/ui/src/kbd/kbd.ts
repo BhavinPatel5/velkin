@@ -11,7 +11,7 @@ export type { VuKbdSize } from "./kbd.types.js";
 /**
  * @element vu-kbd
  * @summary A keyboard shortcut component showing keys as key caps.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/kbd
  * @property {string} keys - Shortcut such as `mod+k`, `shift+enter` or a sequence `mod+k mod+s`. `mod` is ⌘ or Ctrl for the platform.

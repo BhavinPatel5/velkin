@@ -23,7 +23,7 @@ export type {
 /**
  * @element vu-message-queue
  * @summary A list of follow-up messages queued while the agent is busy, sent in order when it finishes.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/message-queue
  * @dependency vu-icon

@@ -23,7 +23,7 @@ export type {
  *
  * @summary An empty state component with media, heading, description, and actions.
  *
- * @status experimental
+ * @status stable
  * @since 0.1.0
  *
  * @documentation https://velkinui.com/docs/components/empty-state

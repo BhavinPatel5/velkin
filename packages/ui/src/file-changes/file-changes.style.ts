@@ -33,15 +33,21 @@ export const fileChangesStyles = css`
 
   [part="header"] {
     display: flex;
+    /* In a narrow panel the buttons move below the title instead of off the edge. */
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--vu-space-2-5);
+    gap: var(--vu-space-1) var(--vu-space-2-5);
     min-block-size: calc(var(--vu-space-1) * 10);
+    padding-block: var(--vu-space-1);
     padding-inline: var(--vu-space-3) var(--vu-space-1-5);
+    box-sizing: border-box;
     border-block-end: var(--vu-border-width) solid var(--vu-color-separator);
     font-size: var(--fc-font-size);
   }
 
   [part="title"] {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
     font-weight: var(--vu-font-weight-semibold);
   }
 
@@ -171,12 +177,22 @@ export const fileChangesStyles = css`
     text-align: left;
   }
 
+  /* Paths read left to right, but sit next to their badge. */
+  :host(:dir(rtl)) .path {
+    justify-content: safe flex-end;
+  }
+
   .base {
-    flex: 0 0 auto;
+    /* The folder gives way first. */
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-weight: var(--vu-font-weight-medium);
   }
 
   .dir {
+    flex-shrink: 999;
     min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -251,6 +267,8 @@ export const fileChangesStyles = css`
 
   .scopes {
     display: block;
+    /* A block tab is as wide as its parent, which leaves no room for the margin. */
+    inline-size: auto;
     margin: var(--vu-space-2) var(--vu-space-3) var(--vu-space-1);
   }
 

@@ -382,7 +382,14 @@ export const comboboxStyles = css`
 
   ${forcedColorsFocusRing(".chip.overflow-chip:focus-visible")}
 
+  /* The value stays on one line and ends with "…" where the field is too narrow for it. */
   .chip[single-select] {
+    display: block;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     background: transparent;
     padding: 0;
     min-block-size: 0;

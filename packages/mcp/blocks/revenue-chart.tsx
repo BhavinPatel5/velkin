@@ -1,7 +1,5 @@
 "use client";
 
-// Experimental, so pin the exact Velkin version. @experimental-ok: vu-line-chart
-
 import { useState } from "react";
 import { VuSkeleton } from "@velkin/react/skeleton";
 import { VuTab } from "@velkin/react/tab";

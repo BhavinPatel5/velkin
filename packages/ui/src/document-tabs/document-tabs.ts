@@ -13,7 +13,7 @@ export type { VuDocumentTab, VuDocumentTabsDetail } from "./document-tabs.types.
 /**
  * @element vu-document-tabs
  * @summary A document tabs component for the open files of an editor, with close and unsaved marks.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/document-tabs
  * @dependency vu-icon

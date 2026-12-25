@@ -1,7 +1,5 @@
 "use client";
 
-// Experimental, so pin the exact Velkin version. @experimental-ok: vu-app-layout
-
 import { useRef, useState, type ReactNode } from "react";
 import { VuAppLayout } from "@velkin/react/app-layout";
 import { VuAppbar } from "@velkin/react/appbar";

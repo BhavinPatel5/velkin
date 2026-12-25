@@ -28,7 +28,7 @@ export type {
 /**
  * @element vu-composer-menu
  * @summary The composer's "+" menu: actions such as adding files, and submenus such as mode, agent and permissions.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/composer-menu
  * @dependency vu-button

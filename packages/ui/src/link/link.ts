@@ -18,7 +18,7 @@ export type { VuLinkColor, VuLinkSize, VuLinkUnderline } from "./link.types.js";
  *
  * @summary A link component with underline styles, colours, and an external-link icon.
  *
- * @status experimental
+ * @status stable
  * @since 0.1.0
  *
  * @documentation https://velkinui.com/docs/components/link

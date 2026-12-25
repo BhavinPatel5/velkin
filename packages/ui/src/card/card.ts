@@ -12,11 +12,7 @@ import type {
 } from "./card.types.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 import { SlotPresenceController } from "../internals/controllers/slot-presence.js";
-
-/** Nested elements that own their own click activation inside an interactive card. */
-const NESTED_CONTROL_SELECTOR =
-  'a[href], button, input, select, textarea, summary, label, [contenteditable=""], [contenteditable="true"], ' +
-  '[role="button"], [role="link"], [role="checkbox"], [role="radio"], [role="switch"], [role="menuitem"], [role="option"], [role="tab"]';
+import { originatesInInteractiveControl } from "../internals/utils/interactive-event.js";
 
 const CARD_VARIANTS: readonly VuCardVariant[] = ["elevated", "soft", "ghost"];
 
@@ -202,18 +198,9 @@ export class VuCard extends LitElement {
       return;
     }
     /* Clicks on nested controls (footer buttons, links, inputs) belong to them. */
-    if (this._fromNestedControl(event)) return;
+    if (originatesInInteractiveControl(event, event.currentTarget as Element)) return;
     this._emitActivate(event);
   };
-
-  /** True when the event passed through an interactive element inside the card before reaching `base`. */
-  private _fromNestedControl(event: Event): boolean {
-    for (const node of event.composedPath()) {
-      if (node === event.currentTarget) return false;
-      if (node instanceof Element && node.matches(NESTED_CONTROL_SELECTOR)) return true;
-    }
-    return false;
-  }
 
   private _onKeydown = (event: KeyboardEvent): void => {
     if (this._isInert) return;

@@ -23,7 +23,7 @@ export type {
 /**
  * @element vu-context-chip
  * @summary A context chip component for a file, selection, or link attached to a prompt.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/context-chip
  * @dependency vu-icon

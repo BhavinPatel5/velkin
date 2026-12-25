@@ -51,7 +51,7 @@ const DRAG_THRESHOLD = 4;
  *
  * @summary A wheel picker component with snap scrolling, looping, keyboard control, and validation.
  *
- * @status experimental
+ * @status stable
  * @since 0.1.0
  *
  * @documentation https://velkinui.com/docs/components/wheel-picker

@@ -7,7 +7,6 @@ const FOR_A_PAGE = [
   "Write the files into one folder as they are, then adapt them: the name of the product, texts, links, places and example data become those of this app.",
   "Keep the structure, spacing and the loading, empty and error states. Remove what this app does not need; do not add decoration.",
   "The files are React. In Vue or Lit keep the structure, texts and CSS, and take the syntax from get_component_usage.",
-  "A comment names the components that are still experimental: pin the exact Velkin version.",
   "Run velkin_lint, then look at the page at 375px and 1280px, in light and dark mode.",
 ].join(" ");
 

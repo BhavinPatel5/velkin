@@ -7,7 +7,7 @@ import { defaultTruePresenceConverter } from "../internals/utils/boolean-attribu
 /**
  * @element vu-text-shimmer
  * @summary A text shimmer component for streaming, thinking, and loading labels.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/text-shimmer
  * @slot - Label text (plain text).

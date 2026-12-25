@@ -36,7 +36,7 @@ const KIND_LETTER: Record<VuFileChangeKind, string> = {
 /**
  * @element vu-file-changes
  * @summary A file changes component summarising the files an agent edited, with review actions.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/file-changes
  * @dependency vu-button

@@ -34,7 +34,7 @@ const stopMenuEvent = (e: Event) => e.stopPropagation();
 /**
  * @element vu-terminal-panel
  * @summary A terminal panel with sessions: tabs, new session by profile, split, restart, a command line with history, and Ctrl+C.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/terminal-panel
  * @dependency vu-icon

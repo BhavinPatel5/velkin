@@ -9,4 +9,5 @@ interface VelkinVuePluginOptions {
 }
 declare function velkinVue(options?: VelkinVuePluginOptions): WebpackPluginInstance;
 
-export { type VelkinVuePluginOptions, velkinVue };
+export { velkinVue };
+export type { VelkinVuePluginOptions };

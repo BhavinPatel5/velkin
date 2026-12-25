@@ -16,7 +16,7 @@ const DEFAULT_SIZE = 40;
  *
  * @summary A scroll area component that fades the edges where more content is hidden.
  *
- * @status experimental
+ * @status stable
  * @since 0.1.0
  *
  * @documentation https://velkinui.com/docs/components/scroll-shadow

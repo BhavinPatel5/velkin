@@ -39,7 +39,7 @@ const RUN_MARK: Record<VuAgentProgressStatus, VuStepMark> = {
 /**
  * @element vu-agent-progress
  * @summary An agent progress component showing an agent's plan and each task's state.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/agent-progress
  * @dependency vu-icon

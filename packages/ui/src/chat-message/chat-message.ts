@@ -41,7 +41,7 @@ function bodyText(node: Node): string {
  *
  * @summary A chat message component with role alignment, avatar, and body.
  *
- * @status experimental
+ * @status stable
  * @since 0.1.0
  *
  * @documentation https://velkinui.com/docs/components/chat-message

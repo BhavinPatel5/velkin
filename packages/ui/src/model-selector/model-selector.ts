@@ -28,7 +28,7 @@ export type {
 /**
  * @element vu-model-selector
  * @summary A model selector component for choosing an AI model and its effort level.
- * @status experimental
+ * @status stable
  * @since 0.1.0
  * @documentation https://velkinui.com/docs/components/model-selector
  * @dependency vu-button
