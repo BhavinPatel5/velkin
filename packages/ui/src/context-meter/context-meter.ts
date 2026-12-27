@@ -7,13 +7,18 @@ import { hostLocale } from "../internals/utils/host-locale.js";
 import { defaultTruePresenceConverter } from "../internals/utils/boolean-attribute.js";
 import type { VuContextMeterPart, VuContextMeterSize } from "./context-meter.types.js";
 import { contextMeterStyles } from "./context-meter.style.js";
+import { ArriveOnce } from "../internals/controllers/arrive-once.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
+import { RollingText } from "../internals/controllers/rolling-text.js";
+import { playMeterRing, playMeterParts } from "./internals/context-meter-motion.js";
 
 export type { VuContextMeterPart, VuContextMeterSize } from "./context-meter.types.js";
 
 /** Share of the window at which the meter turns to the warning, then the danger, colour. */
 const WARN_AT = 0.7;
 const FULL_AT = 0.9;
+/** A share that moved this much since the bars last grew lets them grow again. */
+const BIG_CHANGE = 0.1;
 
 /**
  * @element vu-context-meter
@@ -56,6 +61,37 @@ export class VuContextMeter extends LitElement {
   /** Density. */
   @property({ type: String, reflect: true }) size: VuContextMeterSize = "md";
 
+  private readonly _roll = new RollingText(this);
+  private readonly _arrival = new ArriveOnce(this, () => playMeterRing(this));
+  /** Shares of the parts when their bars last grew. */
+  private _grown: number[] | null = null;
+
+  protected override updated(): void {
+    if (this._arrival.done) return;
+    /* The meter has no size before the tooltip around it is rendered. */
+    void this.renderRoot
+      .querySelector<VuTooltip>("vu-tooltip")!
+      .updateComplete.then(() => this._arrival.ready());
+  }
+
+  /** The bars grow the first time they are seen, and again when they changed a lot since. */
+  private _onDetails = (): void => {
+    const shares = this._shares();
+    const before = this._grown;
+    const same =
+      before?.length === shares.length &&
+      shares.every((share, i) => Math.abs(share - before[i]!) < BIG_CHANGE);
+    if (same) return;
+    this._grown = shares;
+    playMeterParts(this);
+  };
+
+  private _shares(): number[] {
+    const values = this.parts.map((p) => Math.max(0, p.value) || 0);
+    const total = values.reduce((n, value) => n + value, 0) || 1;
+    return values.map((value) => value / total);
+  }
+
   private _fmt(n: number): string {
     try {
       /* Format in the page's language, not the machine's. */
@@ -91,9 +127,11 @@ export class VuContextMeter extends LitElement {
     const valueText = msg(str`${usedText} of ${limitText} tokens used`, {
       desc: "Context meter spoken value.",
     });
-    const total = this.parts.reduce((n, p) => n + Math.max(0, p.value), 0) || 1;
+    const shares = this._shares();
+    const percent = `${pct}%`;
+    const digits = this.showValue ? this._roll.render(percent, pct) : nothing;
     return html`
-      <vu-tooltip placement="top">
+      <vu-tooltip placement="top" @vu-open=${this._onDetails}>
         <span
           part="meter"
           class="meter ${level}"
@@ -111,7 +149,13 @@ export class VuContextMeter extends LitElement {
               style="stroke-dashoffset: ${100 - Math.min(pct, 100)}"></circle>`}
             ${this._compactTick()}
           </svg>
-          ${this.showValue ? html`<span part="value" aria-hidden="true">${pct}%</span>` : nothing}
+          ${
+            this.showValue
+              ? html`<span part="value" aria-hidden="true" ?data-rolling=${this._roll.active}
+                  >${digits}${percent}</span
+                >`
+              : nothing
+          }
         </span>
         <div slot="tooltip" part="details" class="details">
           <div class="title">
@@ -122,14 +166,12 @@ export class VuContextMeter extends LitElement {
             this.parts.length
               ? html`<ul class="parts">
                   ${this.parts.map(
-                    (p) =>
+                    (p, i) =>
                       html`<li>
                         <span class="part-label">${p.label}</span>
                         <span class="part-value">${this._fmt(p.value)}</span>
                         <span class="bar" aria-hidden="true"
-                          ><span
-                            style=${`inline-size: ${(Math.max(0, p.value) / total) * 100}%`}
-                          ></span
+                          ><span style=${`--share: ${shares[i]!.toFixed(4)}`}></span
                         ></span>
                       </li>`,
                   )}

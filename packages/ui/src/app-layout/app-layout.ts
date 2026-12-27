@@ -1,5 +1,5 @@
 import { localized } from "@lit/localize";
-import { html, isServer, LitElement, nothing } from "lit";
+import { html, isServer, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
 import { when } from "lit/directives/when.js";
@@ -16,6 +16,7 @@ import { releaseFocusWithin } from "../internals/utils/focus.js";
 import { msg } from "../internals/utils/localize.js";
 import { reflectString } from "../internals/utils/reflect-string.js";
 import { hasLightChildrenInSlot, lightChildElements } from "../internals/utils/slot.js";
+import { PanelSlide } from "./internals/app-layout-motion.js";
 import { appLayoutStyles } from "./app-layout.style.js";
 import type {
   VuAppLayoutPanel,
@@ -159,6 +160,14 @@ export class VuAppLayout extends LitElement {
   private _width = Infinity;
   private _headerObserver: ResizeObserver | null = null;
 
+  private readonly _slide = new PanelSlide(() => this.renderRoot);
+  /** Slides that wait for the new layout. */
+  private _plays: (() => void)[] = [];
+  /** False until the first layout has painted: a restored panel must not slide on page load. */
+  private _painted = false;
+  /** The open change comes from the keyboard or from dragging the edge: no slide. */
+  private _instant = false;
+
   constructor() {
     super();
     new ElementWidthController(this, (width) => this._onWidth(width));
@@ -176,10 +185,33 @@ export class VuAppLayout extends LitElement {
     window.removeEventListener("keydown", this._onHotkey);
     this._headerObserver?.disconnect();
     this._headerObserver = null;
+    this._slide.stopAll();
+  }
+
+  override willUpdate(changed: PropertyValues<this>): void {
+    for (const panel of PANELS) {
+      const key = panel === "sidebar" ? "sidebarOpen" : "asideOpen";
+      if (!changed.has(key)) continue;
+      const slides = this._painted && !this._instant && !this._isSheet(panel) && this._has(panel);
+      if (slides) this._plays.push(this._slide.capture(panel, this[key]));
+      else this._slide.stop(panel);
+    }
+    this._instant = false;
   }
 
   override firstUpdated(): void {
     this._observeHeader();
+    requestAnimationFrame(() => requestAnimationFrame(() => (this._painted = true)));
+  }
+
+  override updated(): void {
+    if (!this._plays.length) return;
+    const plays = this._plays;
+    this._plays = [];
+    const panes = [...this.renderRoot.querySelectorAll<VuSplitPane>("vu-split-pane")];
+    void Promise.all(panes.map((pane) => pane.updateComplete)).then(() => {
+      if (this.isConnected) for (const play of plays) play();
+    });
   }
 
   /** Opens or closes the sidebar, docked or as a sheet. */
@@ -222,7 +254,7 @@ export class VuAppLayout extends LitElement {
     );
   }
 
-  private _toggle(panel: VuAppLayoutPanel, open = !this._isOpen(panel)): void {
+  private _toggle(panel: VuAppLayoutPanel, open = !this._isOpen(panel), instant = false): void {
     if (!this._has(panel) || open === this._isOpen(panel)) return;
     if (this._isSheet(panel)) {
       const other = this.sheet;
@@ -231,6 +263,7 @@ export class VuAppLayout extends LitElement {
     } else {
       /* The pane turns inert: focus would be lost with it. */
       if (!open) releaseFocusWithin(this.renderRoot.querySelector(`[part="${panel}"]`), this._main);
+      this._instant = instant;
       if (panel === "sidebar") this.sidebarOpen = open;
       else this.asideOpen = open;
     }
@@ -253,6 +286,7 @@ export class VuAppLayout extends LitElement {
     const switched = PANELS.filter((p) => this._isSheet(p) !== this._isSheet(p, width));
     this._width = width;
     if (!switched.length) return;
+    this._slide.stopAll();
     if (this.sheet && !this._isSheet(this.sheet)) this.sheet = "";
     this.requestUpdate();
     for (const panel of switched) if (this._has(panel)) this._emitChange(panel);
@@ -271,7 +305,7 @@ export class VuAppLayout extends LitElement {
     if (!this.hotkey || event.defaultPrevented || event.repeat || isTyping(event)) return;
     if (!matchesShortcut(event, this.hotkey) || !this._has("sidebar")) return;
     event.preventDefault();
-    this.toggleSidebar();
+    this._toggle("sidebar", undefined, true);
   };
 
   private _onResize(panel: VuAppLayoutPanel, event: CustomEvent<VuSplitPaneResizeDetail>): void {
@@ -293,7 +327,7 @@ export class VuAppLayout extends LitElement {
   private _onCollapse(panel: VuAppLayoutPanel, event: Event): void {
     if (event.target !== event.currentTarget) return;
     event.stopPropagation();
-    this._toggle(panel, !(event.currentTarget as VuSplitPane).collapsed);
+    this._toggle(panel, !(event.currentTarget as VuSplitPane).collapsed, true);
   }
 
   private _onSheetClose(panel: VuAppLayoutPanel, event: Event): void {

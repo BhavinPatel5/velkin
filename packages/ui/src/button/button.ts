@@ -1,5 +1,6 @@
 import { html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
+import { keyed } from "lit/directives/keyed.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 import { closestVuFormElement, formById } from "../internals/form/vu-form-owner.js";
 import {
@@ -17,15 +18,19 @@ import type {
   VuButtonHoldMethod,
   VuButtonRadius,
   VuButtonSize,
+  VuButtonStatus,
   VuButtonType,
   VuButtonVariant,
 } from "./button.types.js";
+import { renderDrawnMark } from "../internals/styles/drawn-mark.css.js";
+import { playButtonStatus, type ButtonStatusSnapshot } from "./internals/button-status-motion.js";
 import { ButtonHold, type ButtonHoldPhase } from "./internals/button-hold.js";
 import { reflectString } from "../internals/utils/reflect-string.js";
 import { devWarnInvalidPropValue } from "../internals/utils/dev-warn.js";
 
 const BUTTON_VARIANTS: readonly VuButtonVariant[] = ["solid", "soft", "outline", "ghost"];
 const BUTTON_COLORS: readonly VuButtonColor[] = ["default", "primary", "danger"];
+const BUTTON_STATUSES: readonly VuButtonStatus[] = ["idle", "success", "error"];
 const BUTTON_RADII: readonly VuButtonRadius[] = ["full", "md"];
 
 export type {
@@ -34,6 +39,7 @@ export type {
   VuButtonHoldMethod,
   VuButtonRadius,
   VuButtonSize,
+  VuButtonStatus,
   VuButtonType,
   VuButtonVariant,
 } from "./button.types.js";
@@ -65,6 +71,7 @@ export type {
  * (its `name` stays empty because this element itself contributes the `name`/`value` entry).
  * @property {boolean} disabled - Non-interactive; drops out of tab order. Default: `false`.
  * @property {boolean} loading - Shows a spinner and blocks clicks. Default: `false`.
+ * @property {VuButtonStatus} status - Outcome of the action: `success` draws a tick and `error` a cross in place of the start icon, both announced. The app sets it back to `idle`; `loading` wins while it is on. Default: `"idle"`.
  * @property {boolean} block - Stretches the button to fill its container. Default: `false`.
  * @property {boolean} iconOnly - Square 1:1 hit target; `label` is `aria-label` only. Default: `false`.
  * @property {string} label - Plain-text fallback for the default slot; icon-only buttons use it as `aria-label`.
@@ -82,6 +89,7 @@ export type {
  * @csspart end - Wrapper around the trailing icon slot.
  * @csspart label - Wrapper around the default text slot.
  * @csspart spinner - The loading spinner shown when `loading` is true.
+ * @csspart mark - The tick or cross shown while `status` is `success` or `error`.
  * @csspart progress - The fill that grows while the button is held (only with `hold`).
  *
  * @cssproperty --btn-strong - Saturated background channel used by `solid` (auto-pinned per intent).
@@ -153,6 +161,10 @@ export class VuButton extends LitElement {
   @property({ type: Boolean, reflect: true })
   loading = false;
 
+  /** Outcome of the action, shown as a drawn tick or cross; the app sets it back to `idle`. */
+  @property({ type: String, reflect: true })
+  status: VuButtonStatus = "idle";
+
   /** Stretches the button to fill its container. */
   @property({ type: Boolean, reflect: true })
   block = false;
@@ -210,6 +222,14 @@ export class VuButton extends LitElement {
   popupType: "menu" | "listbox" | "dialog" | "true" | "" = "";
 
   @state() private _holdPhase: ButtonHoldPhase = "idle";
+
+  /** Status the live region reads: set after it is in the page, so that the change is heard. */
+  @state() private _announced: VuButtonStatus = "idle";
+  private _announceTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Width while `loading` or a `status` shows; a new label may land before the next update. */
+  private _shownWidth = 0;
+  private _before: ButtonStatusSnapshot | null = null;
 
   @query('[part="base"]')
   private _button!: HTMLButtonElement | null;
@@ -307,6 +327,8 @@ export class VuButton extends LitElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this._hold.cancel();
+    clearTimeout(this._announceTimer);
+    this._announced = "idle";
   }
 
   /** Normalize restricted string props to their defaults (dev warning on invalid input). */
@@ -321,6 +343,10 @@ export class VuButton extends LitElement {
       devWarnInvalidPropValue(this, "color", this.color, BUTTON_COLORS, "default");
       this.color = "default";
     }
+    if (changed.has("status") && !BUTTON_STATUSES.includes(this.status)) {
+      devWarnInvalidPropValue(this, "status", this.status, BUTTON_STATUSES, "idle");
+      this.status = "idle";
+    }
     if (changed.has("radius") && !BUTTON_RADII.includes(this.radius)) {
       devWarnInvalidPropValue(this, "radius", this.radius, BUTTON_RADII, "full");
       this.radius = "full";
@@ -328,8 +354,36 @@ export class VuButton extends LitElement {
   }
 
   /** Reflect inferred icon-only for square CSS without flipping the `iconOnly` prop. */
-  override updated(_changed: PropertyValues<this>): void {
+  override updated(changed: PropertyValues<this>): void {
     this.toggleAttribute("data-icononly", this._iconOnly);
+    this._afterStatusUpdate(changed);
+  }
+
+  /** The outcome on screen: none while the spinner is there. */
+  private get _shownStatus(): VuButtonStatus {
+    return this.loading ? "idle" : this.status;
+  }
+
+  private _snapshot(changed: PropertyValues<this>): ButtonStatusSnapshot | null {
+    if (!this.hasUpdated || !(changed.has("status") || changed.has("loading"))) return null;
+    const loading = changed.has("loading") ? !!changed.get("loading") : this.loading;
+    const status = changed.has("status") ? changed.get("status") : this.status;
+    if ((loading ? "idle" : status) === this._shownStatus) return null;
+    return { loading, width: this._shownWidth || this.getBoundingClientRect().width };
+  }
+
+  private _afterStatusUpdate(changed: PropertyValues<this>): void {
+    if (!changed.has("status") && !changed.has("loading")) return;
+    const before = this._before;
+    const shown = this._shownStatus;
+    let width = 0;
+    if (before) {
+      width = playButtonStatus(this, before, shown);
+      clearTimeout(this._announceTimer);
+      this._announceTimer = setTimeout(() => (this._announced = shown), 0);
+    }
+    const busy = this.loading || this.status !== "idle";
+    this._shownWidth = busy ? width || this.getBoundingClientRect().width : 0;
   }
 
   /** Resolves the form this button submits / resets — `[form]` ID wins, otherwise `internals.form`. */
@@ -413,6 +467,7 @@ export class VuButton extends LitElement {
   }
 
   protected override update(changed: PropertyValues<this>): void {
+    this._before = this._snapshot(changed);
     this._suppressDisabledAttrSync = true;
     try {
       super.update(changed);
@@ -535,6 +590,19 @@ export class VuButton extends LitElement {
     return own ? `${own} ${hint}` : hint;
   }
 
+  /** Sits outside the button, like the hold status; there from the loading on, before its text. */
+  private _renderResultStatus(): TemplateResult {
+    const text =
+      this._announced === "success"
+        ? msg("Done", { desc: "Agent plan status: done." })
+        : this._announced === "error"
+          ? msg("Failed", { desc: "Step status: failed." })
+          : nothing;
+    return html`<span class="status"
+      ><span class="visually-hidden" role="status">${text}</span></span
+    >`;
+  }
+
   private _renderHoldFill(): TemplateResult {
     return html`<span
       part="progress"
@@ -562,6 +630,7 @@ export class VuButton extends LitElement {
   override render() {
     const ariaLabel = this._ariaLabel();
     const hold = this._holdOn ? this._hold : null;
+    const status = this._shownStatus;
 
     /* Radio mode (set by <vu-button-group selectionMode='single'>): the inner
        element becomes role='radio' + aria-checked, and tabindex follows the
@@ -604,6 +673,13 @@ export class VuButton extends LitElement {
         @blur=${hold?.cancel ?? nothing}
         @contextmenu=${hold?.onContextMenu ?? nothing}
       >
+        ${
+          status === "idle"
+            ? nothing
+            : html`<span part="mark"
+                >${keyed(status, renderDrawnMark(status === "error" ? "cross" : "check", true))}</span
+              >`
+        }
         <span part="start">
           <slot name="start" @slotchange=${this._onSlotChange}></slot>
         </span>
@@ -617,6 +693,7 @@ export class VuButton extends LitElement {
         ${hold ? this._renderHoldFill() : nothing}
       </button>
       ${hold ? this._renderHoldStatus() : nothing}
+      ${this.loading || this.status !== "idle" ? this._renderResultStatus() : nothing}
     `;
   }
 }

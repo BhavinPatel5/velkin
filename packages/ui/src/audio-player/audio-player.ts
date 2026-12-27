@@ -447,11 +447,11 @@ export class VuAudioPlayer extends LitElement {
       .label=${name}
       ?disabled=${!this.src}
       @click=${this._onPlayButton}
-      >${
-        this._waiting
-          ? html`<vu-spinner size="sm" aria-hidden="true"></vu-spinner>`
-          : html`<vu-icon icon=${icon} aria-hidden="true"></vu-icon>`
-      }</vu-button
+      ><vu-icon animated icon=${icon} ?data-waiting=${this._waiting} aria-hidden="true"></vu-icon
+      >${when(
+        this._waiting,
+        () => html`<vu-spinner size="sm" aria-hidden="true"></vu-spinner>`,
+      )}</vu-button
     >`;
   }
 

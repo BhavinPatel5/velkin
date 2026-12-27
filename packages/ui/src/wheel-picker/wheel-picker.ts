@@ -6,10 +6,7 @@ import { styleMap } from "lit/directives/style-map.js";
 import { when } from "lit/directives/when.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 import { FieldValidationController } from "../internals/form/field-validation-controller.js";
-import {
-  renderFieldErrors,
-  renderFieldHint,
-} from "../internals/form/field-validation-render.js";
+import { renderFieldErrors, renderFieldHint } from "../internals/form/field-validation-render.js";
 import { requiredFieldValidator } from "../internals/form/field-validation.js";
 import { FormControlBase, type FormState } from "../internals/form/form-control-base.js";
 import { unshadowFormControlFields } from "../internals/form/unshadow-fields.js";
@@ -513,9 +510,11 @@ export class VuWheelPicker extends FormControlBase {
             aria-selected=${selected ? "true" : "false"}
             aria-disabled=${item.disabled ? "true" : nothing}
           >
-            ${item.label}
+            <span class="face">${item.label}</span>
           </div>`
-        : html`<div part="item" class=${classes} aria-hidden="true">${item.label}</div>`;
+        : html`<div part="item" class=${classes} aria-hidden="true">
+            <span class="face">${item.label}</span>
+          </div>`;
     });
   }
 

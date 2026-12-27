@@ -6,6 +6,9 @@ export type VuInputSize = "sm" | "md" | "lg";
 /** Supported control modes; native `type` when not `textarea` or `file`. */
 export type VuInputType = string;
 
+/** Whether the app accepted the value; a wrong one shows through `invalid`. */
+export type VuInputStatus = "idle" | "success";
+
 export type VuInputValue = string | number | null;
 
 /** Same signature as FormControlBase validations. */

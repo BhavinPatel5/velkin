@@ -25,6 +25,7 @@ import type {
   VuColorSwatchPickerShape,
   VuColorSwatchSize,
 } from "./color-swatch-picker.types.js";
+import { glideMark } from "../internals/utils/mark-glide.js";
 import { isUserSetProp } from "../internals/utils/component-presets.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
@@ -444,6 +445,7 @@ export class VuColorSwatchPicker extends FormControlBase {
     if (swatch.disabled || this.readonly) return;
     const candidate = swatch.value || swatch.color;
     const previous = this.value;
+    if (!focus) this._glideRing(swatches, swatch);
     this.value = candidate;
     this._picked = swatch;
     this._syncChildren();
@@ -460,6 +462,25 @@ export class VuColorSwatchPicker extends FormControlBase {
         syncValidity: () => this.syncValidity(),
       });
     }
+  }
+
+  /** Sends the selected ring from the old swatch to `next`; their own rings wait until it lands. */
+  private _glideRing(swatches: VuColorSwatch[], next: VuColorSwatch): void {
+    const old = swatches.find((s) => s.selected && s !== next);
+    /* Layout size around the live centre: the pressed swatch is still scaled down. */
+    const [from, to] = [old, next].map((s) => {
+      const el = s?.shadowRoot?.querySelector<HTMLElement>('[part="base"]');
+      const r = el?.getBoundingClientRect();
+      if (!el || !r) return undefined;
+      const [w, h] = [el.offsetWidth, el.offsetHeight];
+      return new DOMRect(r.x + (r.width - w) / 2, r.y + (r.height - h) / 2, w, h);
+    });
+    if (!this._base || !old || !from?.width || !to) return;
+    const land = () => swatches.forEach((s) => s.removeAttribute("data-ring-away"));
+    land();
+    if (!glideMark(this._base, "gliding-ring", from, to, land)) return;
+    old.setAttribute("data-ring-away", "");
+    next.setAttribute("data-ring-away", "");
   }
 
   private _onKeydown = (event: KeyboardEvent): void => {

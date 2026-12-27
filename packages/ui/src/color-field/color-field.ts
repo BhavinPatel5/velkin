@@ -11,10 +11,7 @@ import {
   customFieldValidator,
   requiredFieldValidator,
 } from "../internals/form/field-validation.js";
-import {
-  renderFieldErrors,
-  renderFieldHint,
-} from "../internals/form/field-validation-render.js";
+import { renderFieldErrors, renderFieldHint } from "../internals/form/field-validation-render.js";
 import { unshadowFormControlFields } from "../internals/form/unshadow-fields.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 import { rgbToHexA } from "../internals/utils/color-conversion.js";

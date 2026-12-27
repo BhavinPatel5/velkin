@@ -5,7 +5,11 @@ import { styleMap } from "lit/directives/style-map.js";
 import { clampLevel, StreamLevelMeter } from "../internals/audio/stream-level.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 import { msg } from "../internals/utils/localize.js";
-import { prefersReducedMotion } from "../internals/utils/motion.js";
+import {
+  prefersReducedMotion,
+  readMotionDurationMs,
+  readMotionEasing,
+} from "../internals/utils/motion.js";
 import { voiceVisualizerStyles } from "./voice-visualizer.style.js";
 import type {
   VuVoiceVisualizerColor,
@@ -22,6 +26,8 @@ export type {
 /** Bars on each side of the middle one. */
 const REACH = 2;
 const BARS = Array.from({ length: REACH * 2 + 1 }, (_, i) => Math.abs(i - REACH));
+
+const BLEND_ID = "vu-visualizer-blend";
 
 /**
  * @element vu-voice-visualizer
@@ -83,13 +89,35 @@ export class VuVoiceVisualizer extends LitElement {
     this._meter.set(null);
   }
 
+  private _blends: (() => void)[] = [];
+
+  /** The loop of the last state stops anywhere: each bar moves on from there. */
+  private _captureBlends(): (() => void)[] {
+    if (prefersReducedMotion()) return [];
+    return [...this.renderRoot.querySelectorAll<HTMLElement>(".bar")].flatMap((bar) => {
+      const { translate, opacity } = getComputedStyle(bar);
+      const lifted = Number.parseFloat(translate?.split(" ")[1] ?? "") || 0;
+      if (typeof bar.animate !== "function" || (!lifted && Number(opacity || 1) === 1)) return [];
+      return () => {
+        for (const a of bar.getAnimations?.() ?? []) if (a.id === BLEND_ID) a.cancel();
+        bar.animate([{ translate, opacity }, {}], {
+          id: BLEND_ID,
+          duration: readMotionDurationMs(bar, "slow"),
+          easing: readMotionEasing(bar, "interactive"),
+        });
+      };
+    });
+  }
+
   protected override willUpdate(changed: PropertyValues): void {
+    if (changed.has("state") && this.hasUpdated) this._blends = this._captureBlends();
     /* Without a stream nothing would bring the last level back down. */
     if (changed.has("state") || (changed.has("stream") && !this.stream)) this._trail = [];
     if (changed.has("level") && this._talking) this._push(this.level);
   }
 
   protected override updated(changed: PropertyValues): void {
+    for (const play of this._blends.splice(0)) play();
     if (changed.has("stream") || changed.has("state")) this._measure();
   }
 

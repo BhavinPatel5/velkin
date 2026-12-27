@@ -1,8 +1,11 @@
 import { css } from "lit";
 import { forcedColorsIndicator } from "../internals/styles/forced-colors.css.js";
 import { forcedColorsFocusRing } from "../internals/styles/forced-colors.css.js";
+import { drawnMarkStyles } from "../internals/styles/drawn-mark.css.js";
 
 export const chatQuestionStyles = css`
+  ${drawnMarkStyles}
+
   :host {
     display: block;
     font-family: var(--vu-font-sans);
@@ -22,6 +25,8 @@ export const chatQuestionStyles = css`
     border: var(--vu-border-width) solid var(--vu-color-border);
     border-radius: var(--vu-radius-lg);
     background: var(--vu-color-surface);
+    /* A question on its way in stays inside the card. */
+    overflow-x: clip;
   }
 
   .body {
@@ -36,14 +41,25 @@ export const chatQuestionStyles = css`
     overflow-wrap: anywhere;
   }
 
+  /* The next question comes from the end of the line, an earlier one from its start. */
   .body.moved {
+    --question-from: calc(var(--vu-space-1) * (1 + 3 * var(--vu-motion-amount, 0)));
     animation: question-in var(--vu-duration-normal) var(--vu-ease-out-fluid);
+  }
+
+  .body.back,
+  :host(:dir(rtl)) .body.moved {
+    --question-from: calc(var(--vu-space-1) * (-1 - 3 * var(--vu-motion-amount, 0)));
+  }
+
+  :host(:dir(rtl)) .body.back {
+    --question-from: calc(var(--vu-space-1) * (1 + 3 * var(--vu-motion-amount, 0)));
   }
 
   @keyframes question-in {
     from {
       opacity: 0;
-      transform: translateY(var(--vu-space-1));
+      transform: translateX(var(--question-from));
     }
   }
 
@@ -142,10 +158,19 @@ export const chatQuestionStyles = css`
     border: 1.5px solid var(--vu-color-control-border);
     border-radius: var(--vu-radius-full);
     color: var(--vu-color-accent-foreground);
+    transition:
+      background-color var(--vu-duration-fast) var(--vu-ease-out-cubic),
+      border-color var(--vu-duration-fast) var(--vu-ease-out-cubic);
   }
 
-  .box vu-icon {
-    font-size: 0.7rem;
+  .box .drawn-mark {
+    font-size: 0.75rem;
+    stroke-width: 3.5;
+  }
+
+  .instant .box,
+  .instant .box .drawn-mark path {
+    transition: none;
   }
 
   .options.multiple .box {
@@ -320,6 +345,10 @@ export const chatQuestionStyles = css`
   @media (prefers-reduced-motion: reduce) {
     .body.moved {
       animation: none;
+    }
+
+    .box {
+      transition-duration: var(--vu-duration-instant);
     }
 
     [part="step"]::before {

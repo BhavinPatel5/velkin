@@ -1,10 +1,7 @@
 import { css } from "lit";
 import { overlaySurfaceGuard } from "../internals/styles/overlay-surface-guard.css.js";
 import { controlSizeMetricsTokens } from "../internals/styles/control-size-metrics.css.js";
-import {
-  overlaySurface,
-  overlaySurfaceTokens,
-} from "../internals/styles/overlay-surface.css.js";
+import { overlaySurface, overlaySurfaceTokens } from "../internals/styles/overlay-surface.css.js";
 import { iconButton, iconButtonTokens } from "../internals/styles/icon-button.css.js";
 
 export const notificationStyles = css`
@@ -336,6 +333,13 @@ export const notificationStyles = css`
     display: flex;
     align-items: flex-start;
     gap: var(--vu-space-2-5);
+  }
+
+  /* Spinner and icon trade places in here. */
+  .status {
+    position: relative;
+    display: flex;
+    flex: none;
   }
 
   [part="icon"] {

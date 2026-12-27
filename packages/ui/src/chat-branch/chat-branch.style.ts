@@ -1,4 +1,5 @@
 import { css } from "lit";
+import { digitStyles } from "../internals/styles/rolling-digits.css.js";
 import { softToolbar } from "../internals/styles/soft-toolbar.css.js";
 
 export const chatBranchStyles = css`
@@ -16,7 +17,12 @@ export const chatBranchStyles = css`
 
   ${softToolbar('[part="base"]')}
 
+  ${digitStyles}
+
   [part="meta"] {
+    /* "2 / 3" must not turn into "3 / 2" in right-to-left pages. */
+    direction: ltr;
+    unicode-bidi: isolate;
     font-size: var(--vu-font-size-xs);
     min-inline-size: 3rem;
     text-align: center;

@@ -4,6 +4,8 @@ import { withComponentPresets } from "../internals/controllers/preset-controller
 import { devTag, devWarnOnceForHost } from "../internals/utils/dev-warn.js";
 import { resolveIsRtl } from "../internals/utils/dir.js";
 import { canUseResizeObserver } from "../internals/utils/env.js";
+import type { VuButton } from "../button/button.js";
+import { PressedGlide } from "../button-group/internals/pressed-glide.js";
 import { VuDivider } from "../divider/divider.js";
 import { collectToolbarItems, whenRendered, type ToolbarItem } from "./internals/toolbar-items.js";
 import { toolbarStyles } from "./toolbar.style.js";
@@ -77,6 +79,12 @@ export class VuToolbar extends LitElement {
   /** Capture, so a menu button does not open on the arrow key that leaves it. */
   private readonly _keydown = {
     handleEvent: (e: KeyboardEvent): void => this._onKeydown(e),
+    capture: true,
+  };
+
+  /** Capture: the app's own click handler changes which button is pressed. */
+  private readonly _click = {
+    handleEvent: (e: MouseEvent): void => this._onClick(e),
     capture: true,
   };
 
@@ -176,6 +184,41 @@ export class VuToolbar extends LitElement {
     }
   }
 
+  private readonly _glide = new PressedGlide();
+
+  /**
+   * When a click presses one button and the app releases another between the same dividers, the
+   * pressed background moves over. Buttons that toggle on their own change in place.
+   */
+  private readonly _onClick = (e: MouseEvent): void => {
+    /* A key press on a button also sends a click, without a count. */
+    if (!e.detail) return;
+    const path = e.composedPath();
+    let group: VuButton[] = [];
+    let next: VuButton | undefined;
+    for (const el of this._slot?.assignedElements({ flatten: true }) ?? []) {
+      if (el instanceof VuDivider) {
+        if (next) break;
+        group = [];
+      } else if (el.localName === "vu-button") {
+        group.push(el as VuButton);
+        if (path.includes(el)) next = el as VuButton;
+      }
+    }
+    if (!next || next.pressed) return;
+    const button = next;
+    const vertical = this.orientation === "vertical";
+    const line = (b: VuButton) => b.getBoundingClientRect()[vertical ? "left" : "top"];
+    const row = group.filter((b) => b.variant === button.variant && line(b) === line(button));
+    const [previous, another] = row.filter((b) => b.pressed);
+    if (!previous || another) return;
+    const play = this._glide.capture(row, previous, button, vertical);
+    /* The app has changed both by the next frame, before anything is painted. */
+    requestAnimationFrame(() => {
+      if (button.isConnected && button.pressed && !previous.pressed) play();
+    });
+  };
+
   private readonly _onFocusIn = (e: FocusEvent): void => {
     const path = e.composedPath();
     const item = this._items.find(({ host }) => path.includes(host));
@@ -230,6 +273,7 @@ export class VuToolbar extends LitElement {
       aria-label=${this.label.trim() || nothing}
       aria-orientation=${this.orientation === "vertical" ? "vertical" : "horizontal"}
       @keydown=${this._keydown}
+      @click=${this._click}
       @focusin=${this._onFocusIn}
       @focusout=${this._onFocusOut}
     >

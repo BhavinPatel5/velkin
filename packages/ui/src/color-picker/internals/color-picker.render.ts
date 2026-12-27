@@ -247,7 +247,9 @@ export function renderColorPickerBody(
                             }
                             ?disabled=${host.disabled || host.readonly}
                           >
-                            ${host.format.toUpperCase()}
+                            <span class="format-box"
+                              ><span>${host.format.toUpperCase()}</span></span
+                            >
                             <vu-icon icon=${ICONS.selectChevron} aria-hidden="true"></vu-icon>
                           </button>
                           <vu-dropdown-item value="hex" label="HEX"></vu-dropdown-item>

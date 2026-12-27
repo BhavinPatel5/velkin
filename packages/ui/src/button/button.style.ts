@@ -1,10 +1,27 @@
 import { css } from "lit";
 import { controlSizeMetricsTokens } from "../internals/styles/control-size-metrics.css.js";
+import { drawnMarkStyles } from "../internals/styles/drawn-mark.css.js";
 import { pressFeedback, pressFeedbackTokens } from "../internals/styles/press-feedback.css.js";
+
+/** Red channels of `color="danger"`, also worn by `status="error"`. */
+const dangerPalette = css`
+  --btn-strong: var(--vu-color-danger);
+  --btn-strong-fg: var(--vu-color-danger-foreground);
+  --btn-strong-hover: color-mix(
+    in oklab,
+    var(--vu-color-danger) 92%,
+    var(--vu-color-foreground) 8%
+  );
+  --btn-soft: var(--vu-color-danger-soft);
+  --btn-soft-fg: var(--vu-color-danger-soft-foreground);
+  --btn-soft-hover: var(--vu-color-danger-soft-hover);
+  --btn-edge: var(--vu-color-danger);
+`;
 
 export const buttonStyles = css`
   ${controlSizeMetricsTokens}
   ${pressFeedbackTokens}
+  ${drawnMarkStyles}
 
   :host {
     display: inline-flex;
@@ -97,17 +114,13 @@ export const buttonStyles = css`
     --btn-edge: var(--vu-color-accent);
   }
   :host([color="danger"]) {
-    --btn-strong: var(--vu-color-danger);
-    --btn-strong-fg: var(--vu-color-danger-foreground);
-    --btn-strong-hover: color-mix(
-      in oklab,
-      var(--vu-color-danger) 92%,
-      var(--vu-color-foreground) 8%
-    );
-    --btn-soft: var(--vu-color-danger-soft);
-    --btn-soft-fg: var(--vu-color-danger-soft-foreground);
-    --btn-soft-hover: var(--vu-color-danger-soft-hover);
-    --btn-edge: var(--vu-color-danger);
+    ${dangerPalette}
+  }
+
+  [part="mark"] {
+    display: inline-flex;
+    flex: none;
+    font-size: var(--btn-icon-size);
   }
 
   :host([radius="md"]) {
@@ -192,6 +205,26 @@ export const buttonStyles = css`
     [part="base"],
   :host([variant="outline"][color="default"]) [part="base"] {
     background: transparent;
+  }
+
+  /* Outcome: a tick or cross in place of the start icon, on the matching palette. Placed and
+     weighted to win over the neutral outline / ghost rules. */
+  :host([status="success"][variant]:is([color], :not([color])):not([loading])) {
+    --btn-strong: var(--vu-color-success);
+    --btn-strong-fg: var(--vu-color-success-foreground);
+    --btn-strong-hover: var(--vu-color-success-hover);
+    --btn-soft: var(--vu-color-success-soft);
+    --btn-soft-fg: var(--vu-color-success-soft-foreground);
+    --btn-soft-hover: var(--vu-color-success-soft-hover);
+    --btn-edge: var(--vu-color-success);
+  }
+  :host([status="error"][variant]:is([color], :not([color])):not([loading])) {
+    ${dangerPalette}
+  }
+  :host(:is([status="success"], [status="error"]):not([loading])) [part="start"],
+  :host(:is([status="success"], [status="error"]):not([loading]):is([icononly], [data-icononly]))
+    :is([part="label"], [part="end"]) {
+    display: none;
   }
 
   /* Hover — gated for hover-capable devices so touch devices don't keep the tone after a tap. */

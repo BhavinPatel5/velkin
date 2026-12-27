@@ -15,6 +15,7 @@ import { FieldValidationController } from "../internals/form/field-validation-co
 import { requiredFieldValidator } from "../internals/form/field-validation.js";
 import { renderFieldErrors } from "../internals/form/field-validation-render.js";
 import { resolveIsRtl } from "../internals/utils/dir.js";
+import { captureThumb } from "../internals/utils/thumb-glide.js";
 import { colorSliderStyles } from "./color-slider.style.js";
 import {
   buildSliderColorObject,
@@ -493,8 +494,13 @@ export class VuColorSlider extends FormControlBase {
     this._isDragging = true;
     this._track?.setPointerCapture?.(event.pointerId);
     this.focus();
+    const slide = captureThumb(
+      this.renderRoot.querySelector<HTMLElement>('[part="thumb"]'),
+      this.orientation === "horizontal" && resolveIsRtl(this),
+    );
     this._updateFromPointer(event);
     this._emit("vu-input");
+    void this.updateComplete.then(slide);
   };
 
   private _onPointerMove = (event: PointerEvent): void => {

@@ -1,6 +1,9 @@
 import { css } from "lit";
+import { digitStyles } from "../internals/styles/rolling-digits.css.js";
 
 export const numberValueStyles = css`
+  ${digitStyles}
+
   :host {
     display: inline;
     font-variant-numeric: tabular-nums;

@@ -7,6 +7,11 @@ import { ICONS } from "../internals/icon.js";
 import { msg, str } from "../internals/utils/localize.js";
 import { codeSyntaxStyles, renderTokens, tokenizeCode } from "../internals/ai/code-highlight.js";
 import { matchesShortcut } from "../internals/ai/shortcut.js";
+import {
+  prefersReducedMotion,
+  readMotionDurationMs,
+  readMotionEasing,
+} from "../internals/utils/motion.js";
 import { isComposingKey } from "../internals/utils/composition.js";
 import { defaultTruePresenceConverter } from "../internals/utils/boolean-attribute.js";
 import type {
@@ -114,6 +119,20 @@ export class VuCodeEditor extends LitElement {
     }
     if (changed.has("value") && this._caret > this.value.length) {
       this._caret = this._selEnd = this.value.length;
+    }
+  }
+
+  /** A new suggestion fades in; typing along with it or moving the caret shows it at once. */
+  protected override updated(changed: PropertyValues<this>): void {
+    const old = changed.get("suggestion");
+    if (old === undefined || !this._showGhost || prefersReducedMotion()) return;
+    if (old && (old.endsWith(this.suggestion) || this.suggestion.startsWith(old))) return;
+    const line = this.renderRoot.querySelector(".ghost")?.parentElement;
+    for (const el of line?.querySelectorAll<HTMLElement>(":scope > .ghost, .ghost-rest") ?? []) {
+      el.animate?.([{ opacity: 0 }, {}], {
+        duration: readMotionDurationMs(this, "normal"),
+        easing: readMotionEasing(this, "interactive"),
+      });
     }
   }
 

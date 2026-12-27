@@ -1,8 +1,8 @@
 import { css } from "lit";
 
 /*
- * Loading: the host shows a neutral surface until the image decodes, then the image fades in
- * (opacity only). Empty (no src) and error (no fallback slotted) states show the same
+ * Loading: the host shows a neutral surface until the image arrives, then the image sharpens from
+ * a soft blur. Only the client marks an image as pending, so a server render always shows it. Empty (no src) and error (no fallback slotted) states show the same
  * surface with a muted image glyph, so a missing image is never an invisible box.
  * Consumer `background` on the host still wins (outer styles beat :host).
  */
@@ -36,12 +36,16 @@ export const imageStyles = css`
   img {
     object-fit: cover;
     object-position: center;
-    opacity: 0;
-    transition: opacity var(--vu-duration-normal) var(--vu-ease-out-fluid);
+    /* Ends without a filter, so the image does not stay on a layer of its own. */
+    transition:
+      opacity var(--vu-duration-normal) var(--vu-ease-out-fluid),
+      filter var(--vu-duration-slow) var(--vu-ease-out-cubic);
   }
 
-  :host([loaded]) img {
-    opacity: 1;
+  img.pending {
+    opacity: 0;
+    filter: blur(calc(var(--vu-blur-md) / 2));
+    transition-duration: var(--vu-duration-fast);
   }
 
   :host([fit="contain"]) img {
@@ -76,7 +80,8 @@ export const imageStyles = css`
   }
 
   @media (prefers-reduced-motion: reduce) {
-    img {
+    img,
+    img.pending {
       transition-duration: var(--vu-duration-instant);
     }
   }

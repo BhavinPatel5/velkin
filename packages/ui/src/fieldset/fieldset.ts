@@ -96,7 +96,11 @@ export class VuFieldset extends LitElement {
     this.requestUpdate();
   };
 
+  /** Kept while the region closes, so the text does not vanish before it. */
+  private _shownError = "";
+
   override render() {
+    if (this.error.trim()) this._shownError = this.error;
     const has = (slot: "legend" | "description" | "error") =>
       this._lightDom.ready ? slotOrPropVisible(this, slot, this[slot]) : !!this[slot].trim();
     const describedBy = [
@@ -138,14 +142,18 @@ export class VuFieldset extends LitElement {
         <div
           part="error-message"
           id="${this._id}-error"
-          class=${classMap({ "field-error-message": true, "has-text": !!this.error.trim() })}
+          class="field-error-message"
           aria-live="polite"
         >
-          <slot name="error" @slotchange=${this._onTextSlotChange}
-            ><div class="field-error-line">
-              <span class="field-error-text">${this.error}</span>
-            </div></slot
-          >
+          <div class="error-reveal" ?data-visible=${has("error")}>
+            <div class="error-text">
+              <slot name="error" @slotchange=${this._onTextSlotChange}
+                ><div class="field-error-line">
+                  <span class="field-error-text">${this._shownError}</span>
+                </div></slot
+              >
+            </div>
+          </div>
         </div>
         <div part="actions"><slot name="actions"></slot></div>
       </div>

@@ -2,8 +2,12 @@ import { html, LitElement, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
 import { when } from "lit/directives/when.js";
+import { ArriveOnce } from "../internals/controllers/arrive-once.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 import { SlotPresenceController } from "../internals/controllers/slot-presence.js";
+import { getDeepActiveElement } from "../internals/utils/focus.js";
+import { isExpressiveMotion } from "../internals/utils/motion.js";
+import { staggerEnter } from "../internals/utils/stagger.js";
 import { VuIcon } from "../icon/icon.js";
 import { emptyStateStyles } from "./empty-state.style.js";
 import type {
@@ -70,6 +74,25 @@ export class VuEmptyState extends LitElement {
   @property({ type: String, reflect: true }) size: VuEmptyStateSize = "md";
   /** `aria-level` of the heading; `0` renders plain text. */
   @property({ type: Number }) headingLevel: VuEmptyStateHeadingLevel = 3;
+
+  private readonly _entrance = new ArriveOnce(this, () => this._arrive());
+
+  protected override updated(): void {
+    this._entrance.ready();
+  }
+
+  /** Picture, texts and actions settle in one after the other. */
+  private _arrive(): void {
+    /* The search that is being typed found nothing: typing never plays anything. */
+    if (getDeepActiveElement()?.matches("input, textarea, [contenteditable]")) return;
+    const parts = [...this.renderRoot.querySelectorAll('[part="base"] > *')].flatMap((el) =>
+      el instanceof HTMLSlotElement ? el.assignedElements({ flatten: true }) : [el],
+    );
+    staggerEnter(
+      parts.filter((el) => el.getClientRects().length),
+      { scope: this, scale: 1, offset: { y: isExpressiveMotion(this) ? 8 : 4 } },
+    );
+  }
 
   private get _level(): number {
     const level = Math.trunc(Number(this.headingLevel));

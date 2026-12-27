@@ -3,6 +3,28 @@
 What changed in `@velkin/ui` and `@velkin/ui-pro`, which share one version number. Components marked
 (Pro) are in `@velkin/ui-pro`. The React and Vue packages follow the same names.
 
+## 0.3.0 - 2026-12-27
+
+### Changed
+
+- Theme: components now play expressive motion by default, such as stars that fill in a wave, drawn ticks, sliding highlights and lists that settle after a move. Set `motion: "calm"` in the theme for the quieter motion of 0.2. Reduced motion still turns it off.
+- Charts draw themselves in when they first appear: lines draw, bars and slices grow, links flow. `withoutAnimation` turns off the entrance as well as the change to new data.
+- `vu-code-diff`: with `reviewable`, a decided change folds to its header, which opens it again.
+
+### Features
+
+- `vu-theme-provider`: `theme.motion` is `"expressive"` or `"calm"`.
+- `vu-button`: `status` shows the outcome of an action as a drawn tick or cross.
+- `vu-input`, `vu-otp`, `vu-serial`: `status="success"` draws a tick with a message once the app accepted the value.
+- `vu-number-pad`: `reject()` empties the value and shakes the dots after a wrong PIN.
+- `vu-spinner`: `result` ends the loading as a tick or cross.
+- `vu-progress`: `showValue` shows the percentage, and a full bar or ring ends with a tick.
+- `vu-dialog`, `vu-popover`: `growFromTrigger` opens the surface out of the control that was pressed.
+- `vu-icon`: `animated` changes one icon into the next.
+- `vu-kbd`: `listen` dips the key cap while that key is held.
+- `vu-file-picker` (Pro): `uploads` shows the progress of each file.
+- `vu-range`, `vu-slider`: the value shows over the thumb while it is dragged.
+
 ## 0.2.1 - 2026-12-25
 
 ### Features

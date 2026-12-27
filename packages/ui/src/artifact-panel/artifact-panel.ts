@@ -1,6 +1,7 @@
-import { html, LitElement, nothing } from "lit";
+import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { localized } from "@lit/localize";
 import { customElement, property, state } from "lit/decorators.js";
+import { repeat } from "lit/directives/repeat.js";
 import { VuIcon } from "../icon/icon.js";
 import { VuButton } from "../button/button.js";
 import { VuCodeBlock } from "../code-block/code-block.js";
@@ -10,6 +11,9 @@ import { VuRegionSelect } from "../region-select/region-select.js";
 
 import { ICONS } from "../internals/icon.js";
 import { msg, str } from "../internals/utils/localize.js";
+import { resolveIsRtl } from "../internals/utils/dir.js";
+import { prefersReducedMotion } from "../internals/utils/motion.js";
+import { crossFadeViews, slideVersion } from "./internals/artifact-view-motion.js";
 import { defaultTruePresenceConverter } from "../internals/utils/boolean-attribute.js";
 import type {
   VuArtifactDevice,
@@ -29,6 +33,9 @@ export type {
   VuArtifactView,
   VuArtifactViewDetail,
 } from "./artifact-panel.types.js";
+
+/** In this order in the page, so that a view never moves in it: that would reload its content. */
+const VIEWS: readonly VuArtifactView[] = ["preview", "code", "compare"];
 
 /**
  * @element vu-artifact-panel
@@ -93,9 +100,50 @@ export class VuArtifactPanel extends LitElement {
 
   @state() private _annotating = false;
 
+  /** The view that fades out, still rendered. */
+  private _leaving: VuArtifactView | null = null;
+  private _scrollTop = 0;
+  /** The last view was picked with the pointer. */
+  private _pointer = false;
+  /** 1 while a newer version comes in, -1 for an older one. */
+  private _slide = 0;
+
   constructor() {
     super();
     ignoreNestedOpenEvents(this);
+  }
+
+  private get _bodyEl(): HTMLElement | null {
+    return this.renderRoot?.querySelector<HTMLElement>('[part="body"]') ?? null;
+  }
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    if (!changed.has("view")) return;
+    /* A view set from code shows at once. */
+    if (changed.get("view") !== this._leaving) this._leaving = null;
+    this._scrollTop = this._bodyEl?.scrollTop ?? 0;
+  }
+
+  protected override updated(changed: PropertyValues<this>): void {
+    const slide = this._slide;
+    this._slide = 0;
+    const body = this._bodyEl!;
+    const layer = body.querySelector<HTMLElement>(".layer:not(.leaving)")!;
+    if (changed.has("view") && this._leaving) {
+      const leaving = body.querySelector<HTMLElement>(".leaving")!;
+      crossFadeViews(body, leaving, layer, this._scrollTop, () => this._endLeaving());
+    } else if (slide) slideVersion(body, layer, resolveIsRtl(this) ? -slide : slide);
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._endLeaving();
+  }
+
+  private _endLeaving(): void {
+    if (!this._leaving) return;
+    this._leaving = null;
+    this.requestUpdate();
   }
 
   private get _index(): number {
@@ -107,9 +155,13 @@ export class VuArtifactPanel extends LitElement {
     this.dispatchEvent(new CustomEvent<T>(type, { detail, bubbles: true, composed: true }));
   }
 
-  private _go(i: number) {
+  private _go(i: number, press: MouseEvent) {
     const v = this.versions[i];
     if (!v || i === this._index) return;
+    /* From the keyboard it changes at once. */
+    const moves = press.detail > 0 && !prefersReducedMotion();
+    this._pointer = moves;
+    this._slide = moves ? Math.sign(i - this._index) : 0;
     this.value = v.id;
     if (this.view === "compare" && i === 0) this._setView("code");
     this._emit<VuArtifactVersionDetail>("vu-version-change", { id: v.id });
@@ -117,11 +169,17 @@ export class VuArtifactPanel extends LitElement {
 
   private _setView(view: VuArtifactView) {
     if (view === this.view) return;
+    this._leaving = this._pointer && !prefersReducedMotion() ? this.view : null;
     this.view = view;
     this._emit<VuArtifactViewDetail>("vu-view-change", { view });
   }
 
-  private _iconButton(icon: string, name: string, onClick: () => void, disabled = false) {
+  private _iconButton(
+    icon: string,
+    name: string,
+    onClick: (e: MouseEvent) => void,
+    disabled = false,
+  ) {
     return html`<button
       type="button"
       class="icon-btn"
@@ -134,8 +192,12 @@ export class VuArtifactPanel extends LitElement {
     </button>`;
   }
 
-  private _body(current: VuArtifactVersion | undefined, previous: VuArtifactVersion | undefined) {
-    if (this.view === "code") {
+  private _body(
+    view: VuArtifactView,
+    current: VuArtifactVersion | undefined,
+    previous: VuArtifactVersion | undefined,
+  ) {
+    if (view === "code") {
       return current?.code != null
         ? html`<vu-code-block
             plain
@@ -147,7 +209,7 @@ export class VuArtifactPanel extends LitElement {
             ${msg("No code for this version.", { desc: "Artifact has no code." })}
           </p>`;
     }
-    if (this.view === "compare") {
+    if (view === "compare") {
       return previous?.code != null && current?.code != null
         ? html`<vu-code-diff
             language=${current.language ?? ""}
@@ -191,11 +253,11 @@ export class VuArtifactPanel extends LitElement {
                   role="group"
                   aria-label=${msg("Versions", { desc: "Artifact versions group." })}
                 >
-                  ${this._iconButton(ICONS.chevronLeft, msg("Previous Version", { desc: "Previous AI reply version." }), () => this._go(i - 1), i === 0)}
+                  ${this._iconButton(ICONS.chevronLeft, msg("Previous Version", { desc: "Previous AI reply version." }), (e) => this._go(i - 1, e), i === 0)}
                   <span class="version" aria-live="polite"
                     >${msg(str`Version ${i + 1} of ${n}`, { desc: "Artifact version position." })}</span
                   >
-                  ${this._iconButton(ICONS.chevronRight, msg("Next Version", { desc: "Next AI reply version." }), () => this._go(i + 1), latest)}
+                  ${this._iconButton(ICONS.chevronRight, msg("Next Version", { desc: "Next AI reply version." }), (e) => this._go(i + 1, e), latest)}
                 </div>`
               : nothing
           }
@@ -251,6 +313,8 @@ export class VuArtifactPanel extends LitElement {
             label=${msg("View", { desc: "Label for opening a full-size file preview." })}
             .states=${views.map(([v, label]) => ({ value: v, label, disabled: v === "compare" && !previous }))}
             .value=${this.view}
+            @pointerdown=${() => (this._pointer = true)}
+            @keydown=${() => (this._pointer = false)}
             @vu-change=${(e: CustomEvent<{ value: string }>) => {
               e.stopPropagation();
               this._setView(e.detail.value as VuArtifactView);
@@ -279,7 +343,7 @@ export class VuArtifactPanel extends LitElement {
                   @click=${() => this._emit<VuArtifactVersionDetail>("vu-restore", { id: current.id })}
                   >${msg("Restore This Version", { desc: "Make an older artifact version current." })}</vu-button
                 >
-                <vu-button size="sm" variant="ghost" @click=${() => this._go(n - 1)}
+                <vu-button size="sm" variant="ghost" @click=${(e: MouseEvent) => this._go(n - 1, e)}
                   >${msg("Back to Latest", { desc: "Show the newest artifact version." })}</vu-button
                 >
               </div>`
@@ -287,7 +351,20 @@ export class VuArtifactPanel extends LitElement {
               ? html`<div class="latest-note">${current.note}</div>`
               : nothing
         }
-        <div part="body">${this._body(current, previous)}</div>
+        <div part="body">
+          ${repeat(
+            VIEWS.filter((view) => view === this.view || view === this._leaving),
+            (view) => view,
+            (view) =>
+              html`<div
+                class="layer ${view === this.view ? "" : "leaving"}"
+                data-view=${view}
+                ?inert=${view !== this.view}
+              >
+                ${this._body(view, current, previous)}
+              </div>`,
+          )}
+        </div>
       </section>
     `;
   }

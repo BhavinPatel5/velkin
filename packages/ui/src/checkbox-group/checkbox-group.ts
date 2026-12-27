@@ -7,11 +7,9 @@ import { localized, msg } from "../internals/utils/localize.js";
 import { FormControlBase, type FormState } from "../internals/form/form-control-base.js";
 import { FieldValidationController } from "../internals/form/field-validation-controller.js";
 import { requiredFieldValidator } from "../internals/form/field-validation.js";
-import {
-  renderFieldErrors,
-  renderFieldHint,
-} from "../internals/form/field-validation-render.js";
+import { renderFieldErrors, renderFieldHint } from "../internals/form/field-validation-render.js";
 import { unshadowFormControlFields } from "../internals/form/unshadow-fields.js";
+import { waveBoxes } from "./internals/checkbox-wave.js";
 import { slotOrPropVisible } from "../internals/utils/slot.js";
 import { VuCheckbox } from "../checkbox/checkbox.js";
 import {
@@ -266,10 +264,11 @@ export class VuCheckboxGroup extends FormControlBase {
   private _applyValuesToMembers(): void {
     if (this.values === undefined) return;
     const set = new Set(this.values ?? []);
-    for (const el of this._members ?? []) {
-      if (!(el instanceof VuCheckbox)) continue;
-      el.checked = set.has(this._memberValueToken(el));
-    }
+    const members = (this._members ?? []).filter((el) => el instanceof VuCheckbox);
+    const changing = members.filter((el) => el.checked !== set.has(this._memberValueToken(el)));
+    /* "Select all" from the app: the boxes follow each other instead of all at once. */
+    if (this._formDefaultCaptured) waveBoxes(changing);
+    for (const el of changing) el.checked = !el.checked;
   }
 
   private get _hasLabelRow(): boolean {

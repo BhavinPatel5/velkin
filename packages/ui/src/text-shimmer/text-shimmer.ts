@@ -1,8 +1,14 @@
-import { html, LitElement, nothing } from "lit";
+import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { textShimmerStyles } from "./text-shimmer.style.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 import { defaultTruePresenceConverter } from "../internals/utils/boolean-attribute.js";
+import {
+  bindAnimationFinish,
+  prefersReducedMotion,
+  readMotionDurationMs,
+  readMotionEasing,
+} from "../internals/utils/motion.js";
 
 /**
  * @element vu-text-shimmer
@@ -32,6 +38,10 @@ export class VuTextShimmer extends LitElement {
 
   /** Slotted text mirrored into the decorative highlight layer. */
   @state() private _slotText = "";
+
+  /** The work ended: the highlight stays for as long as it fades out. */
+  @state() private _settling = false;
+  private _fades: Animation[] = [];
 
   /** Text changed in place fires no `slotchange`, so the slotted nodes are watched too. */
   private _textObserver: MutationObserver | null = null;
@@ -71,13 +81,49 @@ export class VuTextShimmer extends LitElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this._textObserver?.disconnect();
+    this._stopFades();
+    this._settling = false;
+  }
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    if (!changed.has("active")) return;
+    this._settling =
+      !this.active &&
+      changed.get("active") === true &&
+      typeof this.animate === "function" &&
+      !prefersReducedMotion();
+  }
+
+  protected override updated(changed: PropertyValues<this>): void {
+    if (!changed.has("active")) return;
+    this._stopFades();
+    if (this._settling) this._settle();
+  }
+
+  private _stopFades() {
+    for (const fade of this._fades) fade.cancel();
+    this._fades = [];
+  }
+
+  /** The shine keeps moving while it fades and the text returns to its full colour. */
+  private _settle() {
+    const [text, shine] = ["text", "highlight"].map((part) =>
+      this.renderRoot.querySelector<HTMLElement>(`[part="${part}"]`),
+    );
+    if (!text || !shine) return;
+    const duration = readMotionDurationMs(this, "slow");
+    const timing = { duration, easing: readMotionEasing(this, "interactive") };
+    const quiet = "color-mix(in oklab, currentColor 40%, var(--vu-color-muted))";
+    const out = shine.animate([{ opacity: 1 }, { opacity: 0 }], { ...timing, fill: "forwards" });
+    this._fades = [out, text.animate([{ color: quiet }, {}], timing)];
+    bindAnimationFinish(out, duration, () => (this._settling = false));
   }
 
   override render() {
     const label = this._slotText || this.text;
     return html`<span part="text"><slot @slotchange=${this._onSlotChange}>${this.text}</slot></span
       >${
-        this.active && label
+        (this.active || this._settling) && label
           ? html`<span part="highlight" aria-hidden="true">${label}</span>`
           : nothing
       }`;

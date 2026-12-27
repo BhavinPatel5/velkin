@@ -29,6 +29,7 @@ export const documentTabsStyles = css`
   }
 
   [part="list"] {
+    position: relative;
     flex: 1 1 auto;
     min-inline-size: 0;
     display: flex;
@@ -81,6 +82,26 @@ export const documentTabsStyles = css`
     background: var(--doc-tab-active-bg);
     color: var(--vu-color-foreground);
     box-shadow: var(--vu-shadow-raised);
+    transition-property: color;
+  }
+
+  /* The raised tab on its way to the pressed one; the tabs leave theirs out meanwhile. */
+  .mark {
+    border-radius: var(--doc-tab-radius);
+    background: var(--doc-tab-active-bg);
+    box-shadow: var(--vu-shadow-raised);
+  }
+  [data-gliding] .tab-wrap {
+    transition-property: color;
+  }
+  [data-closing] .tab-wrap {
+    transition: none;
+  }
+  @media not (forced-colors: active) {
+    [data-gliding] .tab-wrap.selected {
+      background: transparent;
+      box-shadow: none;
+    }
   }
 
   ${forcedColorsSelected(".tab-wrap.selected")}

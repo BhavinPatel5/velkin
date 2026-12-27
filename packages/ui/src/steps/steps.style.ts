@@ -1,5 +1,6 @@
 import { css } from "lit";
 import { directionHost } from "../internals/styles/direction.css.js";
+import { drawnMarkStyles } from "../internals/styles/drawn-mark.css.js";
 import {
   forcedColorsConnector,
   forcedColorsIndicator,
@@ -11,6 +12,8 @@ import {
 } from "./steps.vertical.style.js";
 
 export const stepsSharedStyles = css`
+  ${drawnMarkStyles}
+
   .node {
     position: relative;
     box-sizing: border-box;
@@ -97,6 +100,20 @@ export const stepsSharedStyles = css`
   .node.show-regular-icon .regular-icon,
   .node.show-checked-icon .checked-icon {
     display: inline-grid;
+  }
+
+  /* A done step still holds what it showed before, for the moment it turns into the mark. */
+  .node > * {
+    grid-area: 1 / 1;
+  }
+  .before {
+    visibility: hidden;
+  }
+  .checked-icon .drawn-mark {
+    font-size: var(--steps-icon-size, var(--vu-space-4));
+  }
+  .checked-icon .drawn-mark[data-drawn] path {
+    transition-delay: var(--steps-mark-delay, var(--vu-duration-instant));
   }
 
   .labels {
@@ -247,8 +264,8 @@ export const stepsSharedStyles = css`
     transform: scaleX(0);
     background: var(--vu-color-accent);
     border-radius: inherit;
-    transition: transform var(--steps-anim-ms, var(--vu-duration-normal))
-      var(--steps-anim-ease, var(--vu-ease-out-cubic));
+    /* Drains faster than it fills. */
+    transition: transform var(--vu-duration-exit) var(--steps-anim-ease, var(--vu-ease-out-cubic));
   }
 
   :host(:dir(rtl)) .connector::after {
@@ -257,6 +274,7 @@ export const stepsSharedStyles = css`
 
   .connector.active::after {
     transform: scaleX(1);
+    transition-duration: var(--steps-anim-ms, var(--vu-duration-normal));
   }
 
   ${forcedColorsConnector(".connector")}
@@ -264,6 +282,7 @@ export const stepsSharedStyles = css`
 
   @media (prefers-reduced-motion: reduce) {
     .connector::after,
+    .connector.active::after,
     .step-btn {
       transition-duration: var(--vu-duration-instant);
     }

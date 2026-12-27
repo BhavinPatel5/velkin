@@ -1,7 +1,8 @@
-import { html, LitElement, nothing } from "lit";
+import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { localized } from "@lit/localize";
 import { customElement, property } from "lit/decorators.js";
 import { describeKey, parseShortcut, usesCommandKey } from "../internals/ai/shortcut.js";
+import { HeldKeys, isKeyHeld } from "./internals/kbd-held-keys.js";
 import type { VuKbdSize } from "./kbd.types.js";
 import { kbdStyles } from "./kbd.style.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
@@ -17,6 +18,7 @@ export type { VuKbdSize } from "./kbd.types.js";
  * @property {string} keys - Shortcut such as `mod+k`, `shift+enter` or a sequence `mod+k mod+s`. `mod` is ⌘ or Ctrl for the platform.
  * @property {VuKbdSize} size - Key cap density. Default: `"md"`.
  * @property {boolean} plain - Keys without caps (for use inside menu rows). Default: `false`.
+ * @property {boolean} listen - A key cap dips while that key is held on the keyboard, in the whole page. Default: `false`.
  * @csspart base - Wrapper (also carries the spoken name).
  * @csspart key - One key cap.
  */
@@ -32,6 +34,33 @@ export class VuKbd extends LitElement {
   @property({ type: String, reflect: true }) size: VuKbdSize = "md";
   /** Keys without caps. */
   @property({ type: Boolean, reflect: true }) plain = false;
+  /** A key cap dips while that key is held on the keyboard. */
+  @property({ type: Boolean, reflect: true }) listen = false;
+
+  private readonly _heldKeys = new HeldKeys(() => this._showHeld());
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    if (this.hasUpdated) this._heldKeys.listen(this.listen);
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._heldKeys.listen(false);
+  }
+
+  protected override updated(changed: PropertyValues<this>): void {
+    if (changed.has("listen")) this._heldKeys.listen(this.listen);
+    if (this.listen && changed.has("keys")) this._showHeld();
+  }
+
+  /** Straight on the caps: typing on the page must not render every shortcut on it. */
+  private _showHeld(): void {
+    const tokens = parseShortcut(this.keys).flat();
+    this.renderRoot.querySelectorAll('[part="key"]').forEach((cap, i) => {
+      cap.toggleAttribute("data-held", isKeyHeld(tokens[i]!, this._heldKeys.held));
+    });
+  }
 
   override render() {
     const commandKey = usesCommandKey();

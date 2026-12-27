@@ -4,10 +4,7 @@ import { when } from "lit/directives/when.js";
 import { FormControlBase, type FormState } from "../internals/form/form-control-base.js";
 import { FieldValidationController } from "../internals/form/field-validation-controller.js";
 import { requiredFieldValidator } from "../internals/form/field-validation.js";
-import {
-  renderFieldErrors,
-  renderFieldHint,
-} from "../internals/form/field-validation-render.js";
+import { renderFieldErrors, renderFieldHint } from "../internals/form/field-validation-render.js";
 import { unshadowFormControlFields } from "../internals/form/unshadow-fields.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 import { isUserSetProp } from "../internals/utils/component-presets.js";

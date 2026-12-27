@@ -1,4 +1,4 @@
-import { html, LitElement, nothing, type TemplateResult } from "lit";
+import { html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { localized } from "@lit/localize";
 import { customElement, property, state } from "lit/decorators.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
@@ -12,6 +12,7 @@ import {
 import { returnFocusFrom } from "../internals/utils/focus.js";
 import { VuCodeBlock } from "../code-block/code-block.js";
 import type { VuChatSize } from "../internals/ai/chat-types.js";
+import { BlockFade } from "./internals/block-fade.js";
 import { chatMarkdownStyles } from "./chat-markdown.style.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
@@ -55,6 +56,8 @@ export class VuChatMarkdown extends LitElement {
   @property({ attribute: false }) renderMath?: (tex: string, display: boolean) => string;
   /** Load remote images straight away. */
   @property({ type: Boolean }) loadImages = false;
+
+  private readonly _fade = new BlockFade();
 
   @state() private _loaded = new Set<string>();
 
@@ -127,6 +130,14 @@ export class VuChatMarkdown extends LitElement {
           />
           ${blocks}
         </li>`;
+  }
+
+  /** A reply that streams in only grows; text that is there from the start shows at once. */
+  protected override updated(changed: PropertyValues<this>): void {
+    const root = this.renderRoot.firstElementChild;
+    if (!root || !changed.has("content")) return;
+    const before = changed.get("content");
+    this._fade.update(root, !!before?.trim() && this.content.startsWith(before));
   }
 
   override render() {

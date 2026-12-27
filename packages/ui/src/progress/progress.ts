@@ -19,6 +19,9 @@ import {
 import { progressStyles } from "./progress.style.js";
 import type { VuProgressColor, VuProgressSize, VuProgressVariant } from "./progress.types.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
+import { RollingText } from "../internals/controllers/rolling-text.js";
+import { drawMark, renderDrawnMark } from "../internals/styles/drawn-mark.css.js";
+import { isExpressiveMotion, MOTION_DURATION_MS } from "../internals/utils/motion.js";
 
 export type {
   VuProgressColor,
@@ -45,6 +48,8 @@ const VARIANTS: readonly VuProgressVariant[] = ["default", "ring"];
  * @csspart indeterminate - Animated segment in indeterminate mode.
  * @csspart ring - Ring SVG (`variant="ring"` only).
  * @csspart track - Ring track stroke (`variant="ring"` only).
+ * @csspart value - The percentage (only with `showValue`).
+ * @csspart mark - The tick drawn when progress reaches 100% in an expressive theme: inside a ring, or in place of the value.
  *
  * @cssproperty --progress-track-size - Track block size; overridden by `size`.
  * @cssproperty --progress-radius - Track and bar corner radius.
@@ -64,6 +69,7 @@ const VARIANTS: readonly VuProgressVariant[] = ["default", "ring"];
  * @property {VuProgressSize} size - Track thickness preset. Default: `"md"`.
  * @property {boolean} block - Stretches to the container width. Default: `false`.
  * @property {VuProgressColor} color - Foreground fill intent token. Default: `"primary"`.
+ * @property {boolean} showValue - Shows the percentage after the bar or ring. Default: `false`.
  * @property {string} label - Accessible name; empty uses locale catalog. Default: `""`.
  */
 @customElement("vu-progress")
@@ -88,8 +94,17 @@ export class VuProgress extends LitElement {
   @property({ type: Boolean, reflect: true }) block = false;
   /** Foreground fill intent token. */
   @property({ type: String, reflect: true }) color: VuProgressColor = "primary";
+  /** Shows the percentage after the bar or ring. */
+  @property({ type: Boolean, reflect: true }) showValue = false;
   /** Accessible name; empty uses locale catalog. */
   @property({ type: String }) label = "";
+
+  private readonly _roll = new RollingText(this);
+  private _rolledAt = 0;
+  private _shownText = "";
+  private _complete = false;
+  /** Progress reached 100% while it was on screen. */
+  private _ticked = false;
 
   private get _isRing(): boolean {
     return this.variant === "ring";
@@ -130,7 +145,15 @@ export class VuProgress extends LitElement {
       devWarnInvalidPropValue(this, "variant", this.variant, VARIANTS, "default");
       this.variant = "default";
     }
+    const complete = !this.indeterminate && progressPercent(this.value, this.max) >= 100;
+    if (complete !== this._complete) {
+      this._ticked = complete && this.hasUpdated && isExpressiveMotion(this);
+      if (this._ticked) this._drawTick = true;
+    }
+    this._complete = complete;
   }
+
+  private _drawTick = false;
 
   override updated(changed: PropertyValues<this>): void {
     if (
@@ -147,6 +170,10 @@ export class VuProgress extends LitElement {
 
     if (changed.has("indeterminate") || changed.has("value")) {
       this._syncHostVars();
+    }
+    if (this._drawTick) {
+      this._drawTick = false;
+      drawMark(this.renderRoot);
     }
   }
 
@@ -201,7 +228,33 @@ export class VuProgress extends LitElement {
         ${this.buffer > 0 ? this._ringArc("buffer", widths.buffer) : nothing}
         ${this._ringArc("bar", widths.progress)}
       </svg>
+      ${when(this._ticked, () => this._renderTick())}
     `;
+  }
+
+  private _renderTick() {
+    return html`<span part="mark" aria-hidden="true">${renderDrawnMark("check", true)}</span>`;
+  }
+
+  /** The digits roll for single steps; a stream of updates just shows the latest number. */
+  private _renderValue() {
+    const text = this.indeterminate ? "" : String(this._ariaValueText());
+    let roll = true;
+    if (text !== this._shownText) {
+      const now = performance.now();
+      roll = !this._ticked && now - this._rolledAt > MOTION_DURATION_MS.slow;
+      this._rolledAt = now;
+      this._shownText = text;
+    }
+    const digits = this._roll.render(text, undefined, roll);
+    const tick = this._ticked && !this._isRing;
+    return html`<span part="value" aria-hidden="true"
+      >${
+        tick
+          ? this._renderTick()
+          : html`<span ?data-rolling=${this._roll.active}>${digits}${text}</span>`
+      }</span
+    >`;
   }
 
   override render() {
@@ -219,6 +272,7 @@ export class VuProgress extends LitElement {
       >
         ${this._isRing ? this._renderRing(widths) : this._renderLinear(widths)}
       </div>
+      ${when(this.showValue, () => this._renderValue())}
     `;
   }
 }

@@ -20,6 +20,7 @@ import {
 import { VuIcon } from "../icon/icon.js";
 import { VuAdaptiveItem } from "../adaptive-item/adaptive-item.js";
 import { adaptiveBarMeasureLayout, adaptiveBarParsePx } from "./internals/adaptive-bar-measure.js";
+import { AdaptiveBarMotion, LEAVING_SLOT } from "./internals/adaptive-bar-motion.js";
 import { adaptiveBarStyles } from "./adaptive-bar.style.js";
 import type {
   VuAdaptiveBarJustify,
@@ -247,7 +248,7 @@ export class VuAdaptiveBar extends LitElement {
     if (changed.has("placement")) this.dropdownPopover.refreshTargets();
     if (changed.has("size") || changed.has("gapThreshold")) this._scheduleMeasure();
     if (changed.has("menuOpen") && this.menuOpen !== this.dropdownPopover.open) {
-      if (this.menuOpen) this.dropdownPopover.openPopover();
+      if (this.menuOpen) this.openMenu();
       else void this.dropdownPopover.closePopover();
     }
   }
@@ -311,7 +312,17 @@ export class VuAdaptiveBar extends LitElement {
     this._ro?.disconnect();
     this._mo?.disconnect();
     resetMenuTypeahead(this._menuTypeahead);
+    this._motion.flush();
   }
+
+  /** @internal */
+  private readonly _motion = new AdaptiveBarMotion((item) => {
+    /* The app can have taken it out meanwhile. */
+    if (!this._itemElements.includes(item)) return;
+    item.setAttribute("slot", "overflow");
+    this._applyPlainItemOverflowRole(item);
+    this._clearPlainItemListRole(item);
+  });
 
   /** @internal */
   private _onItemSizeChange = () => {
@@ -400,6 +411,7 @@ export class VuAdaptiveBar extends LitElement {
       return;
     }
 
+    const live = this._motion.live();
     for (const item of this._itemElements) {
       item.removeAttribute("slot");
       this._clearPlainItemOverflowRole(item);
@@ -417,7 +429,10 @@ export class VuAdaptiveBar extends LitElement {
     btn.style.pointerEvents = "none";
 
     const itemGap = adaptiveBarParsePx(getComputedStyle(mainItems).gap);
-    const itemWidths = this._itemElements.map((el) => el.getBoundingClientRect().width);
+    const rects = this._itemElements.map((el) => el.getBoundingClientRect());
+    const itemWidths = rects.map((rect) => rect.width);
+    const row = mainItems.parentElement!.getBoundingClientRect();
+    const button = btn.getBoundingClientRect();
     const availableWidth = mainItems.clientWidth;
     const { hiddenCount, fullyOverflowed } = adaptiveBarMeasureLayout({
       itemWidths,
@@ -435,10 +450,11 @@ export class VuAdaptiveBar extends LitElement {
     }
 
     const hidden = this._itemElements.slice(this._itemElements.length - hiddenCount);
-    for (const el of hidden) {
-      el.setAttribute("slot", "overflow");
-      this._applyPlainItemOverflowRole(el);
-    }
+    this._motion.apply(
+      { items: this._itemElements, rects, row, button, width: availableWidth, hidden },
+      live,
+      this.menuOpen,
+    );
     this._syncPlainItemListRoles();
 
     this._fullyOverflowed = fullyOverflowed;
@@ -505,6 +521,7 @@ export class VuAdaptiveBar extends LitElement {
 
   /** Opens the overflow menu. */
   openMenu() {
+    this._motion.flush();
     this.dropdownPopover.openPopover();
   }
 
@@ -515,6 +532,7 @@ export class VuAdaptiveBar extends LitElement {
 
   /** Toggles the overflow menu. */
   toggleMenu() {
+    this._motion.flush();
     this.dropdownPopover.toggle();
   }
 
@@ -525,7 +543,7 @@ export class VuAdaptiveBar extends LitElement {
 
   /** @internal */
   private _onOverflowClick = () => {
-    this.dropdownPopover.toggle();
+    this.toggleMenu();
   };
 
   /** @internal */
@@ -537,7 +555,7 @@ export class VuAdaptiveBar extends LitElement {
     }
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      this.dropdownPopover.toggle();
+      this.toggleMenu();
     }
   };
 
@@ -567,6 +585,7 @@ export class VuAdaptiveBar extends LitElement {
           >
             <vu-icon icon=${icon} aria-hidden="true"></vu-icon>
           </button>
+          <div class="leaving" inert><slot name=${LEAVING_SLOT}></slot></div>
         </div>
       </div>
 

@@ -7,6 +7,7 @@ import { VuDropdownItem } from "../dropdown-item/dropdown-item.js";
 import { ICONS } from "../internals/icon.js";
 import { msg, str } from "../internals/utils/localize.js";
 import type { VuNavigatorPrompt, VuPromptNavigateDetail } from "./prompt-navigator.types.js";
+import { RollingText } from "../internals/controllers/rolling-text.js";
 import { promptNavigatorStyles } from "./prompt-navigator.style.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
@@ -42,6 +43,8 @@ export class VuPromptNavigator extends LitElement {
   /** Prompt in view. */
   @property({ type: String }) value = "";
 
+  private readonly _roll = new RollingText(this);
+
   private get _index(): number {
     const i = this.prompts.findIndex((p) => p.id === this.value);
     return i < 0 ? this.prompts.length - 1 : i;
@@ -64,6 +67,8 @@ export class VuPromptNavigator extends LitElement {
     const n = this.prompts.length;
     if (!n) return html``;
     const i = this._index;
+    const position = `${i + 1} / ${n}`;
+    const digits = this._roll.render(position, i);
     const prev = msg("Previous Prompt", { desc: "Jump to the previous prompt." });
     const next = msg("Next Prompt", { desc: "Jump to the next prompt." });
     return html`
@@ -98,7 +103,7 @@ export class VuPromptNavigator extends LitElement {
             class="position"
             aria-label=${msg(str`Prompt ${i + 1} of ${n}. Show all prompts`, { desc: "Prompt navigator list button." })}
           >
-            ${i + 1} / ${n}
+            <span ?data-rolling=${this._roll.active}>${digits}${position}</span>
           </button>
           ${this.prompts.map(
             (p, k) =>

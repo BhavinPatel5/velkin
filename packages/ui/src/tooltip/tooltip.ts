@@ -1,6 +1,7 @@
 import { html, LitElement, type PropertyValues } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
+import { HoverHandoff } from "../internals/controllers/hover-handoff.js";
 import { PopoverController } from "../internals/controllers/popover-controller.js";
 import { OVERLAY_PRESET_DEFAULTS } from "../internals/controllers/popover-presets.js";
 import { isComposedWithin, releaseFocusWithin } from "../internals/utils/focus.js";
@@ -136,6 +137,13 @@ export class VuTooltip extends LitElement {
   private _arrowSyncTimer: ReturnType<typeof setTimeout> | null = null;
   private _arrowSyncRaf = 0;
 
+  /** From one trigger to the next, the bubble moves over instead of closing and opening. */
+  private readonly _handoff = new HoverHandoff(this, {
+    getTrigger: () => this._triggerEl,
+    getSurface: () => this._surfaceEl,
+    close: () => this.hide(),
+  });
+
   private readonly _popover = new PopoverController(this, {
     getAnchor: () => this._triggerEl ?? null,
     getPopover: () => this._surfaceEl ?? null,
@@ -151,7 +159,7 @@ export class VuTooltip extends LitElement {
     getMaxWidthMode: () => "cap",
     getFlip: () => true,
     getFlipOrder: () => [],
-    getPreset: () => OVERLAY_PRESET_DEFAULTS.tooltip,
+    getPreset: () => (this._handoff.active ? "none" : OVERLAY_PRESET_DEFAULTS.tooltip),
     getCloseOnEscape: () => true,
     getEscapeRequiresFocus: () => false,
     getCloseOnOutside: () => true,
@@ -160,6 +168,7 @@ export class VuTooltip extends LitElement {
     getRepositionMs: () => motionDurationMs(readMotionDurationMs(this, "normal")),
     respectReducedMotion: true,
     onOpenChange: (next) => {
+      this._handoff.sync(next);
       this._syncingFromController = true;
       if (this.open !== next) this.open = next;
       this._syncingFromController = false;
@@ -349,6 +358,7 @@ export class VuTooltip extends LitElement {
     // `open` without content is clamped in willUpdate.
     if (this.open && !this._popover.open) {
       this._popover.openPopover();
+      this._handoff.play();
       return;
     }
     if (!this.open && (previousOpen || this._popover.open)) {
@@ -488,13 +498,19 @@ export class VuTooltip extends LitElement {
     }
   }
 
-  private _scheduleOpen(): void {
+  /** `slide`: a pointer came from a neighbour (`null`: no hand-off, as for a tap). */
+  private _scheduleOpen(slide: boolean | null): void {
     if (this.noAutoTrigger) return;
     if (this.open || this._popover.open) {
+      this._handoff.stay();
       this._clearOpenTimer();
       return;
     }
     this._clearOpenTimer();
+    if (slide !== null && this._hasContent && this._handoff.take(slide)) {
+      this.show();
+      return;
+    }
     const ms =
       this.delay !== undefined
         ? Math.max(0, this.delay)
@@ -511,6 +527,7 @@ export class VuTooltip extends LitElement {
 
   private _scheduleHideAfterLeave(): void {
     this._clearHideDelayTimer();
+    if (this.open) this._handoff.leave();
     const ms =
       this.closeDelay !== undefined
         ? Math.max(0, this.closeDelay)
@@ -536,10 +553,10 @@ export class VuTooltip extends LitElement {
   /** A press dismissed the tag; it stays closed until the pointer leaves the trigger. */
   private _pressSuppressed = false;
 
-  private _onTriggerPointerEnter = (): void => {
+  private _onTriggerPointerEnter = (event: PointerEvent): void => {
     if (!this._pointerOpenTrigger() || this._pressSuppressed) return;
     this._clearHideDelayTimer();
-    this._scheduleOpen();
+    this._scheduleOpen(event.pointerType === "touch" ? null : true);
   };
 
   /* Help tags vanish the moment the control is pressed (a hover-only tooltip; click and
@@ -569,7 +586,7 @@ export class VuTooltip extends LitElement {
   private _onTriggerFocusIn = (): void => {
     if (!this._pointerOpenTrigger() || this._pressSuppressed) return;
     this._clearHideDelayTimer();
-    this._scheduleOpen();
+    this._scheduleOpen(false);
   };
 
   private _onTriggerFocusOut = (event: FocusEvent): void => {
@@ -599,6 +616,7 @@ export class VuTooltip extends LitElement {
   private _onSurfacePointerEnter = (): void => {
     if (this.noAutoTrigger || !this._pointerOpenTrigger()) return;
     this._clearHideDelayTimer();
+    this._handoff.stay();
   };
 
   private _onSurfacePointerLeave = (event: PointerEvent): void => {

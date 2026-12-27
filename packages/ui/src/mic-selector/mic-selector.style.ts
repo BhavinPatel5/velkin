@@ -43,6 +43,27 @@ export const micSelectorStyles = css`
     font-size: 0.85em;
   }
 
+  /* Both icons share their place: the crossed one is uncovered along its slash. */
+  .mic {
+    --mic-wipe: 0%;
+    display: grid;
+    font-size: var(--btn-icon-size);
+  }
+  .mic[data-muted] {
+    --mic-wipe: 100%;
+  }
+  .mic > vu-icon {
+    grid-area: 1 / 1;
+    clip-path: inset(0 0 0 var(--mic-wipe));
+    transition: clip-path var(--vu-duration-exit) var(--vu-ease-in-out-cubic);
+  }
+  .mic > .off {
+    clip-path: inset(0 calc(100% - var(--mic-wipe)) 0 0);
+  }
+  .mic[data-muted] > vu-icon {
+    transition: clip-path var(--vu-duration-slow) var(--vu-ease-out-cubic);
+  }
+
   [part="meter"] {
     flex: 0 0 4rem;
   }
@@ -55,5 +76,12 @@ export const micSelectorStyles = css`
   }
   [part="message"]:empty {
     margin: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mic > vu-icon,
+    .mic[data-muted] > vu-icon {
+      transition: none;
+    }
   }
 `;

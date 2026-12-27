@@ -1,7 +1,12 @@
 import { css } from "lit";
+import { directionHost } from "../internals/styles/direction.css.js";
 import { forcedColorsFocusRing } from "../internals/styles/forced-colors.css.js";
+import { digitStyles } from "../internals/styles/rolling-digits.css.js";
 
 export const contextMeterStyles = css`
+  ${directionHost}
+  ${digitStyles}
+
   :host {
     display: inline-flex;
     vertical-align: middle;
@@ -141,6 +146,8 @@ export const contextMeterStyles = css`
     block-size: 100%;
     border-radius: inherit;
     background: var(--vu-color-accent);
+    translate: calc(var(--vu-dir) * (var(--share) - 1) * 100%) 0;
+    transition: translate var(--vu-duration-slow) var(--vu-ease-out-cubic);
   }
 
   .hint {
@@ -149,7 +156,8 @@ export const contextMeterStyles = css`
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .value {
+    .value,
+    .bar > span {
       transition: none;
     }
   }

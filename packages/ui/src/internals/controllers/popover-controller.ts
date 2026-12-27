@@ -138,6 +138,11 @@ export interface PopoverControllerOptions {
   /** When false, positions as a viewport bottom sheet instead of anchoring to the trigger. */
   getAnchorPosition?: () => boolean;
   getPreset?: () => PopoverPreset;
+  /**
+   * The host's own frames for a phase, with theme timing; null plays the preset. Read before running
+   * animations are cancelled, so it can start from the live look. Not used with the preset `none`.
+   */
+  getMotionFrames?: (phase: "open" | "close") => Keyframe[] | null;
   getDuration?: () => number;
   getCloseDuration?: () => number;
   getAnimateReposition?: () => boolean;
@@ -324,6 +329,7 @@ export class PopoverController implements ReactiveController {
     getFlipOrder: () => PopoverSide[];
     getAnchorPosition: () => boolean;
     getPreset: () => PopoverPreset;
+    getMotionFrames?: (phase: "open" | "close") => Keyframe[] | null;
     getDuration: () => number;
     getCloseDuration: () => number;
     getAnimateReposition: () => boolean;
@@ -396,6 +402,7 @@ export class PopoverController implements ReactiveController {
         options.preset,
         OVERLAY_PRESET_DEFAULTS.menu,
       ),
+      getMotionFrames: options.getMotionFrames,
       getDuration: PopoverController.createGetter(options.getDuration, options.duration, dur),
       getCloseDuration: PopoverController.createGetter(
         options.getCloseDuration,
@@ -1209,6 +1216,8 @@ export class PopoverController implements ReactiveController {
     const preset = this.opts.getPreset();
     if (preset === "none") return;
 
+    const ownFrames = this.opts.getMotionFrames?.(phase) ?? null;
+
     // cancel transform-related animations
     this.moveAnim?.cancel();
     this.presetAnim?.cancel();
@@ -1223,10 +1232,10 @@ export class PopoverController implements ReactiveController {
     );
     const scope = this.motionScope(pop);
 
-    const presetMs = phase === "open" ? cfg.enterDuration : cfg.exitDuration;
     const userMs = phase === "open" ? this.opts.getDuration() : this.opts.getCloseDuration();
     const baseMs =
       phase === "open" ? POPOVER_PRESET_DURATION_BASE.enter : POPOVER_PRESET_DURATION_BASE.exit;
+    const presetMs = ownFrames ? baseMs : phase === "open" ? cfg.enterDuration : cfg.exitDuration;
     const scaledPresetMs = Math.round(presetMs * (userMs / baseMs));
 
     const duration = resolvePopoverDurationMs(scope, phase, scaledPresetMs);
@@ -1247,9 +1256,15 @@ export class PopoverController implements ReactiveController {
     pop.style.willChange = "opacity, transform, filter";
 
     const presetEasing = phase === "open" ? cfg.easingOpen : cfg.easingClose;
-    const easing = resolvePopoverEasing(scope, phase, preset, presetEasing, themeRole);
+    const easing = resolvePopoverEasing(
+      scope,
+      phase,
+      preset,
+      presetEasing,
+      ownFrames ? (phase === "open" ? "enter" : "exit") : themeRole,
+    );
 
-    const anim = pop.animate(keyframes as any, {
+    const anim = pop.animate(ownFrames ?? (keyframes as any), {
       duration,
       easing,
       fill: "both",

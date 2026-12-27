@@ -5,6 +5,8 @@ import { VuIcon } from "../icon/icon.js";
 import { ICONS } from "../internals/icon.js";
 import { msg, str } from "../internals/utils/localize.js";
 import { panelRowStyles, splitPath } from "../internals/ai/file-kind.js";
+import { FoldMotion } from "../internals/controllers/fold-motion.js";
+import { RollingText } from "../internals/controllers/rolling-text.js";
 import type {
   VuSearchDetail,
   VuSearchFileResult,
@@ -78,11 +80,17 @@ export class VuSearchPanel extends LitElement {
 
   @state() private _collapsed = new Set<string>();
 
+  private readonly _roll = new RollingText(this);
+  private readonly _fold = new FoldMotion(this);
+  /** The results on their way answer typing: their count changes at once. */
+  private _typing = false;
+
   private _emit<T>(type: string, detail?: T) {
     this.dispatchEvent(new CustomEvent<T>(type, { detail, bubbles: true, composed: true }));
   }
 
-  private _search() {
+  private _search(typing = false) {
+    this._typing = typing;
     this._emit<VuSearchDetail>("vu-search", {
       query: this.query,
       replace: this.replace,
@@ -121,8 +129,15 @@ export class VuSearchPanel extends LitElement {
     >`;
   }
 
-  private _toggle(file: string) {
+  private _replaceMatches(detail: VuSearchReplaceDetail) {
+    this._typing = false;
+    this._emit<VuSearchReplaceDetail>("vu-replace", detail);
+  }
+
+  private _toggle(file: string, press: MouseEvent) {
     const next = new Set(this._collapsed);
+    /* From the keyboard it opens at once. */
+    if (press.detail) this._fold.play(file, next.has(file));
     if (next.has(file)) next.delete(file);
     else next.add(file);
     this._collapsed = next;
@@ -140,6 +155,14 @@ export class VuSearchPanel extends LitElement {
     const total = this.results.reduce((n, r) => n + r.matches.length, 0);
     const files = this.results.length;
     const replacing = this.showReplace;
+    const summary = this.searching
+      ? msg("Searching…", { desc: "Search in progress." })
+      : total
+        ? this._countText(total, files)
+        : msg("No results", { desc: "Search found nothing." });
+    /* A sentence set from the right cannot be laid out digit by digit: it changes at once. */
+    const rolls = this.hasUpdated && !this._typing;
+    const digits = this._roll.render(summary, total, rolls);
     return html`
       <div part="base">
         <div class="fields">
@@ -170,7 +193,7 @@ export class VuSearchPanel extends LitElement {
                 .value=${this.query}
                 @input=${(e: Event) => {
                   this.query = (e.target as HTMLInputElement).value;
-                  this._search();
+                  this._search(true);
                 }}
               />
               ${this._option("matchCase", "Aa", msg("Match Case", { desc: "Search option." }))}
@@ -189,7 +212,7 @@ export class VuSearchPanel extends LitElement {
                       .value=${this.replace}
                       @input=${(e: Event) => {
                         this.replace = (e.target as HTMLInputElement).value;
-                        this._search();
+                        this._search(true);
                       }}
                     />
                     <button
@@ -198,7 +221,10 @@ export class VuSearchPanel extends LitElement {
                       ?disabled=${!total}
                       aria-label=${msg("Replace All", { desc: "Replace every match." })}
                       title=${msg("Replace All", { desc: "Replace every match." })}
-                      @click=${() => this._emit("vu-replace-all")}
+                      @click=${() => {
+                        this._typing = false;
+                        this._emit("vu-replace-all");
+                      }}
                     >
                       <vu-icon icon=${ICONS.replace} aria-hidden="true"></vu-icon>
                     </button>
@@ -210,19 +236,16 @@ export class VuSearchPanel extends LitElement {
         ${
           this.query
             ? html`<p part="summary" class="muted" role="status">
-                ${
-                  this.searching
-                    ? msg("Searching…", { desc: "Search in progress." })
-                    : total
-                      ? this._countText(total, files)
-                      : msg("No results", { desc: "Search found nothing." })
-                }
+                <span class="count-text" ?data-rolling=${this._roll.active}
+                  >${digits}${summary}</span
+                >
               </p>`
             : nothing
         }
         <ul class="groups">
           ${this.results.map((r) => {
             const open = !this._collapsed.has(r.file);
+            const closing = this._fold.closing(r.file);
             const { base, dir } = splitPath(r.file);
             return html`<li part="group">
               <div class="head">
@@ -230,7 +253,7 @@ export class VuSearchPanel extends LitElement {
                   type="button"
                   class="row-btn"
                   aria-expanded=${open ? "true" : "false"}
-                  @click=${() => this._toggle(r.file)}
+                  @click=${(e: MouseEvent) => this._toggle(r.file, e)}
                 >
                   <vu-icon
                     class="chevron ${open ? "open" : ""}"
@@ -248,7 +271,7 @@ export class VuSearchPanel extends LitElement {
                         class="icon-btn"
                         aria-label=${msg(str`Replace in ${base}`, { desc: "Replace all matches in one file." })}
                         title=${msg(str`Replace in ${base}`, { desc: "Replace all matches in one file." })}
-                        @click=${() => this._emit<VuSearchReplaceDetail>("vu-replace", { file: r.file, replace: this.replace })}
+                        @click=${() => this._replaceMatches({ file: r.file, replace: this.replace })}
                       >
                         <vu-icon icon=${ICONS.replace} aria-hidden="true"></vu-icon>
                       </button>`
@@ -256,43 +279,45 @@ export class VuSearchPanel extends LitElement {
                 }
               </div>
               ${
-                open
-                  ? html`<ul class="rows">
-                      ${r.matches.map(
-                        (m) =>
-                          html`<li part="match">
-                            <button
-                              type="button"
-                              class="row-btn"
-                              aria-label=${msg(str`Line ${m.line}: ${m.text.trim()}`, { desc: "Search match name." })}
-                              @click=${() => this._emit<VuSearchOpenDetail>("vu-open", { file: r.file, line: m.line, start: m.start, length: m.length })}
-                            >
-                              ${this._line(m)}
-                              <span class="ln muted" aria-hidden="true">${m.line}</span>
-                            </button>
-                            ${
-                              replacing
-                                ? html`<button
-                                    type="button"
-                                    class="icon-btn"
-                                    aria-label=${msg(str`Replace on Line ${m.line}`, { desc: "Replace one match." })}
-                                    title=${msg("Replace", { desc: "Show the replace field." })}
-                                    @click=${() =>
-                                      this._emit<VuSearchReplaceDetail>("vu-replace", {
-                                        file: r.file,
-                                        line: m.line,
-                                        start: m.start,
-                                        length: m.length,
-                                        replace: this.replace,
-                                      })}
-                                  >
-                                    <vu-icon icon=${ICONS.replace} aria-hidden="true"></vu-icon>
-                                  </button>`
-                                : nothing
-                            }
-                          </li>`,
-                      )}
-                    </ul>`
+                open || closing
+                  ? html`<div data-fold=${r.file} ?inert=${!open}>
+                      <ul class="rows">
+                        ${r.matches.map(
+                          (m) =>
+                            html`<li part="match">
+                              <button
+                                type="button"
+                                class="row-btn"
+                                aria-label=${msg(str`Line ${m.line}: ${m.text.trim()}`, { desc: "Search match name." })}
+                                @click=${() => this._emit<VuSearchOpenDetail>("vu-open", { file: r.file, line: m.line, start: m.start, length: m.length })}
+                              >
+                                ${this._line(m)}
+                                <span class="ln muted" aria-hidden="true">${m.line}</span>
+                              </button>
+                              ${
+                                replacing
+                                  ? html`<button
+                                      type="button"
+                                      class="icon-btn"
+                                      aria-label=${msg(str`Replace on Line ${m.line}`, { desc: "Replace one match." })}
+                                      title=${msg("Replace", { desc: "Show the replace field." })}
+                                      @click=${() =>
+                                        this._replaceMatches({
+                                          file: r.file,
+                                          line: m.line,
+                                          start: m.start,
+                                          length: m.length,
+                                          replace: this.replace,
+                                        })}
+                                    >
+                                      <vu-icon icon=${ICONS.replace} aria-hidden="true"></vu-icon>
+                                    </button>`
+                                  : nothing
+                              }
+                            </li>`,
+                        )}
+                      </ul>
+                    </div>`
                   : nothing
               }
             </li>`;

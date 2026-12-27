@@ -1,4 +1,4 @@
-import { html, LitElement } from "lit";
+import { html, LitElement, type PropertyValues } from "lit";
 import { localized } from "@lit/localize";
 import { customElement, property, state } from "lit/decorators.js";
 import { VuIcon } from "../icon/icon.js";
@@ -15,6 +15,8 @@ import type {
   VuChatHistorySort,
   VuChatHistoryViewDetail,
 } from "./chat-history.types.js";
+import { MovingMark } from "../internals/utils/moving-mark.js";
+import { captureRows } from "../internals/utils/row-glide.js";
 import { chatHistoryStyles } from "./chat-history.style.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
@@ -78,6 +80,39 @@ export class VuChatHistory extends LitElement {
   @property({ type: Number }) now = 0;
 
   @state() private _confirming: string | null = null;
+
+  private readonly _mark = new MovingMark(this, {
+    track: '[part="base"]',
+    marked: '[part="item"].current',
+    className: "mark",
+  });
+  private _playRows: (() => void) | null = null;
+
+  /** Rows and group names by a key that stays when a chat moves to another group. */
+  private _rowsByKey(): Map<string, HTMLElement> {
+    const rows = this.renderRoot.querySelectorAll<HTMLElement>('li[data-id], [part="group"]');
+    return new Map(
+      [...rows].map((el) => [el.dataset["id"] ? `chat ${el.dataset["id"]}` : el.textContent!, el]),
+    );
+  }
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    /* Searching is typing, and other groups are another list: both show at once. */
+    if (!this.hasUpdated || changed.has("query") || changed.has("groupBy")) return;
+    if (changed.has("items") || changed.has("sort"))
+      this._playRows = captureRows(() => this._rowsByKey(), this);
+  }
+
+  protected override updated(changed: PropertyValues<this>): void {
+    if (changed.has("value")) this._mark.settle();
+    this._playRows?.();
+    this._playRows = null;
+  }
+
+  private _open(id: string, e: MouseEvent) {
+    if (id !== this.value) this._mark.capture(e);
+    this._emit<VuChatHistoryItemDetail>("vu-select", { id });
+  }
 
   private _emit<T>(type: string, detail: T) {
     this.dispatchEvent(new CustomEvent<T>(type, { detail, bubbles: true, composed: true }));
@@ -200,7 +235,7 @@ export class VuChatHistory extends LitElement {
         type="button"
         class="open"
         aria-current=${current ? "true" : "false"}
-        @click=${() => this._emit<VuChatHistoryItemDetail>("vu-select", { id: item.id })}
+        @click=${(e: MouseEvent) => this._open(item.id, e)}
       >
         <span class="title">${item.title}</span>
       </button>

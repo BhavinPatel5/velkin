@@ -4,10 +4,7 @@ import {
   glassOverlayHost,
   glassReducedTransparency,
 } from "../internals/styles/glass-surface.css.js";
-import {
-  overlaySurface,
-  overlaySurfaceTokens,
-} from "../internals/styles/overlay-surface.css.js";
+import { overlaySurface, overlaySurfaceTokens } from "../internals/styles/overlay-surface.css.js";
 
 export const tocStyles = css`
   ${overlaySurfaceGuard}
@@ -60,6 +57,7 @@ export const tocStyles = css`
   }
 
   [part="list"] {
+    position: relative;
     border-inline-start: var(--vu-border-width) solid var(--vu-color-separator);
   }
 
@@ -99,6 +97,19 @@ export const tocStyles = css`
     border-inline-start-color: var(--vu-color-accent-text);
     color: var(--vu-color-accent-text);
     font-weight: var(--vu-font-weight-medium);
+    transition-property: color;
+  }
+
+  /* The line on its way to the new section; the entries leave theirs out meanwhile. */
+  .mark {
+    box-sizing: border-box;
+    border-inline-start: var(--vu-border-width-emphasis) solid var(--vu-color-accent-text);
+  }
+  [data-gliding] [part~="link"] {
+    transition-property: color;
+  }
+  [data-gliding] [part~="link"][aria-current] {
+    border-inline-start-color: transparent;
   }
 
   [part~="link"]:focus-visible {
@@ -197,8 +208,11 @@ export const tocStyles = css`
       color: LinkText;
     }
     [part~="link"][aria-current] {
-      border-inline-start-color: Highlight;
       color: CanvasText;
+    }
+    [part="list"]:not([data-gliding]) [part~="link"][aria-current],
+    .mark {
+      border-inline-start-color: Highlight;
     }
     [part~="link"]:focus-visible,
     [part="bars"]:focus-visible {

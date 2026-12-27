@@ -162,11 +162,12 @@ export class VuCodeBlock extends LitElement {
               size="sm"
               variant="ghost"
               iconOnly
+              status=${this._copied ? "success" : "idle"}
               label=${this._copied ? copiedName : copyName}
               title=${this._copied ? copiedName : copyName}
               @click=${this._copy}
             >
-              <vu-icon icon=${this._copied ? ICONS.check : ICONS.copy}></vu-icon>
+              <vu-icon icon=${ICONS.copy}></vu-icon>
             </vu-button>
             ${
               this.showInsert

@@ -49,6 +49,34 @@ export const chatTypingStyles = css`
     }
   }
 
+  /* The reply is here: the dots gather while their copy fades. */
+  :host([data-leaving]) [part="dots"] i {
+    opacity: 0.55;
+    animation: vu-chat-typing-gather var(--vu-duration-normal) var(--vu-ease-out-cubic) both;
+  }
+
+  [part="dots"] i:first-child {
+    --gather: calc(100% + var(--vu-space-1));
+  }
+
+  [part="dots"] i:last-child {
+    --gather: calc(-100% - var(--vu-space-1));
+  }
+
+  [part="dots"]:dir(rtl) i:first-child {
+    --gather: calc(-100% - var(--vu-space-1));
+  }
+
+  [part="dots"]:dir(rtl) i:last-child {
+    --gather: calc(100% + var(--vu-space-1));
+  }
+
+  @keyframes vu-chat-typing-gather {
+    to {
+      transform: translateX(var(--gather, 0));
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     [part="dots"] i {
       animation: none;

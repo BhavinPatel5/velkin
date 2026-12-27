@@ -1,9 +1,11 @@
 import { css } from "lit";
+import { foldStyles } from "../internals/ai/fold.css.js";
 import { forcedColorsFocusRing } from "../internals/styles/forced-colors.css.js";
 import { sourceBadgeStyles } from "../internals/ai/source-styles.js";
 
 export const chatSourcesStyles = [
   sourceBadgeStyles,
+  foldStyles,
   css`
     :host {
       display: block;
@@ -142,8 +144,10 @@ export const chatSourcesStyles = [
       -webkit-box-orient: vertical;
     }
 
-    [hidden] {
-      display: none !important;
+    @media (prefers-reduced-motion: reduce) {
+      .chevron {
+        transition: none;
+      }
     }
   `,
 ];

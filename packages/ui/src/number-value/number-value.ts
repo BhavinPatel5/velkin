@@ -2,6 +2,7 @@ import { html, LitElement } from "lit";
 import { localized } from "@lit/localize";
 import { customElement, property } from "lit/decorators.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
+import { RollingText } from "../internals/controllers/rolling-text.js";
 import { getLocale, msg } from "../internals/utils/localize.js";
 import { formatNumberSafely } from "../internals/utils/number-format.js";
 import { numberValueStyles } from "./number-value.style.js";
@@ -64,6 +65,8 @@ const parseNumber = (text: string | null) => (text?.trim() ? Number(text) : unde
 export class VuNumberValue extends LitElement {
   static override styles = numberValueStyles;
 
+  private readonly _roll = new RollingText(this);
+
   /** The number. */
   @property({ converter: parseNumber }) value: number | undefined = undefined;
   /** Kind of number; `percent` shows 0.25 as 25%. */
@@ -116,6 +119,14 @@ export class VuNumberValue extends LitElement {
     >`;
   }
 
+  private _renderNumber(value: number) {
+    const text = this._format(value);
+    const digits = this._roll.render(text, value);
+    return html`<data part="value" value=${value} ?data-rolling=${this._roll.active}
+      >${digits}${text}</data
+    >`;
+  }
+
   override render() {
     /* React and Vue may assign the attribute text to the property. */
     const raw: unknown = this.value;
@@ -123,7 +134,7 @@ export class VuNumberValue extends LitElement {
     return html`<span part="base"
       ><slot name="start"></slot>${
         typeof value === "number" && Number.isFinite(value)
-          ? html`<data part="value" value=${value}>${this._format(value)}</data>`
+          ? this._renderNumber(value)
           : this._renderPlaceholder()
       }<slot name="end"></slot
     ></span>`;

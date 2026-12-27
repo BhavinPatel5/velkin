@@ -6,11 +6,9 @@ import { when } from "lit/directives/when.js";
 import { FormControlBase, type FormState } from "../internals/form/form-control-base.js";
 import { FieldValidationController } from "../internals/form/field-validation-controller.js";
 import { requiredFieldValidator } from "../internals/form/field-validation.js";
-import {
-  renderFieldErrors,
-  renderFieldHint,
-} from "../internals/form/field-validation-render.js";
+import { renderFieldErrors, renderFieldHint } from "../internals/form/field-validation-render.js";
 import { unshadowFormControlFields } from "../internals/form/unshadow-fields.js";
+import { glideMark } from "../internals/utils/mark-glide.js";
 import { slotOrPropVisible } from "../internals/utils/slot.js";
 import { VuRadio } from "../radio/radio.js";
 import type { VuRadioSize, VuRadioVariant } from "../radio/radio.types.js";
@@ -107,6 +105,7 @@ export class VuRadioGroup extends FormControlBase {
 
   constructor() {
     super();
+    this.addEventListener("click", this._onPress, { capture: true });
 
     unshadowFormControlFields(this);
   }
@@ -316,6 +315,7 @@ export class VuRadioGroup extends FormControlBase {
        listeners on the group only ever see the group-shaped detail. */
     e.stopImmediatePropagation();
     if (this.disabled || this.readonly) return;
+    this._glideDot(t);
     const next = this._readValueFromMembers();
     if (this.value !== undefined) {
       this.value = next;
@@ -333,6 +333,25 @@ export class VuRadioGroup extends FormControlBase {
       syncValidity: () => this.syncValidity(),
     });
   };
+
+  /** The choice at the start of a press: when `change` arrives, the members may show the new one. */
+  private _pressedFrom: VuRadio | undefined;
+  private readonly _onPress = (): void => {
+    this._pressedFrom = this._members.find((el) => el.checked);
+  };
+
+  /** Sends a dot from the old choice to `next`. Arrow keys and cards change at once. */
+  private _glideDot(next: VuRadio): void {
+    const track = this.shadowRoot?.querySelector<HTMLElement>('[part="fields"]');
+    if (!track || next.variant === "card") return;
+    if (next.shadowRoot?.querySelector("input")?.matches(":focus-visible")) return;
+    const old = this._pressedFrom === next ? undefined : this._pressedFrom;
+    const boxes = [old, next].map((el) => {
+      const r = el?.shadowRoot?.querySelector(".ring")?.getBoundingClientRect();
+      return r && new DOMRect(r.x + r.width / 4, r.y + r.height / 4, r.width / 2, r.height / 2);
+    });
+    if (boxes[0]?.width && boxes[1]) glideMark(track, "gliding-dot", boxes[0], boxes[1]);
+  }
 
   private _memberSyncQueued = false;
 

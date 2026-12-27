@@ -1,5 +1,6 @@
 import { html, LitElement } from "lit";
 import { customElement, property } from "lit/decorators.js";
+import { OptionWave } from "../internals/ai/option-wave.js";
 import { resolveChatOptionValue } from "../internals/ai/chat-option-value.js";
 import type { VuChatSize, VuChatSuggestionSelectDetail } from "../internals/ai/chat-types.js";
 import { chatPromptsStyles } from "./chat-prompts.style.js";
@@ -24,6 +25,8 @@ export class VuChatPrompts extends LitElement {
   static override styles = chatPromptsStyles;
   /** Prompt density. */
   @property({ type: String, reflect: true }) size: VuChatSize = "md";
+  private readonly _wave = new OptionWave(this);
+  private _onOptions = (e: Event) => this._wave.changed(e.currentTarget as HTMLSlotElement);
 
   private _onClick(e: Event) {
     const value = resolveChatOptionValue(e, this);
@@ -39,7 +42,9 @@ export class VuChatPrompts extends LitElement {
 
   override render() {
     // eslint-disable-next-line lit-a11y/click-events-have-key-events -- delegated click from slotted interactive children, which provide native keyboard activation
-    return html`<div part="base" @click=${this._onClick}><slot></slot></div>`;
+    return html`<div part="base" @click=${this._onClick}>
+      <slot @slotchange=${this._onOptions}></slot>
+    </div>`;
   }
 }
 declare global {

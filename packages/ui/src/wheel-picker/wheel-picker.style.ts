@@ -106,20 +106,76 @@ export const wheelPickerStyles = css`
     box-sizing: border-box;
     block-size: var(--wheel-picker-item-height);
     padding-inline: var(--vu-space-1);
-    overflow: hidden;
     border-radius: var(--vu-radius-sm);
     font-size: var(--wheel-picker-font-size);
     font-variant-numeric: tabular-nums;
     line-height: var(--wheel-picker-item-height);
     text-align: center;
-    text-overflow: ellipsis;
     white-space: nowrap;
-    /* A long Latin name in an RTL page loses its end, not its start. */
-    unicode-bidi: plaintext;
     scroll-snap-align: center;
     cursor: pointer;
     transition: background-color var(--vu-duration-fast) var(--vu-ease-out-cubic);
     -webkit-tap-highlight-color: transparent;
+  }
+  .face {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    /* A long Latin name in an RTL page loses its end, not its start. */
+    unicode-bidi: plaintext;
+  }
+  /* Expressive motion: the text lies on a drum that turns with the scroll position. Only the text
+     moves, because the wheel finds its centred row by the boxes around it. */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .face {
+        --_turn: calc(67.5deg * var(--vu-motion-amount, 0));
+        --_pull: calc(
+          (var(--_rows) + 1) / 2 * var(--wheel-picker-item-height) * var(--vu-motion-amount, 0)
+        );
+        --_depth: perspective(calc(var(--wheel-picker-item-height) * 8));
+        animation: wheel-turn var(--vu-ease-linear) both;
+        animation-timeline: view(block);
+      }
+    }
+  }
+  /* A row's way through the wheel: from under it, over the centre (50%), to above it. */
+  @keyframes wheel-turn {
+    0% {
+      transform: translateY(calc(var(--_pull) * -0.216)) var(--_depth)
+        rotateX(calc(var(--_turn) * -1));
+    }
+    12.5% {
+      transform: translateY(calc(var(--_pull) * -0.094)) var(--_depth)
+        rotateX(calc(var(--_turn) * -0.75));
+    }
+    25% {
+      transform: translateY(calc(var(--_pull) * -0.028)) var(--_depth)
+        rotateX(calc(var(--_turn) * -0.5));
+    }
+    40% {
+      transform: translateY(0) var(--_depth) rotateX(calc(var(--_turn) * -0.2));
+      scale: 1;
+    }
+    50% {
+      transform: translateY(0) var(--_depth) rotateX(0deg);
+      scale: calc(1 + 0.12 * var(--vu-motion-amount, 0));
+    }
+    60% {
+      transform: translateY(0) var(--_depth) rotateX(calc(var(--_turn) * 0.2));
+      scale: 1;
+    }
+    75% {
+      transform: translateY(calc(var(--_pull) * 0.028)) var(--_depth)
+        rotateX(calc(var(--_turn) * 0.5));
+    }
+    87.5% {
+      transform: translateY(calc(var(--_pull) * 0.094)) var(--_depth)
+        rotateX(calc(var(--_turn) * 0.75));
+    }
+    100% {
+      transform: translateY(calc(var(--_pull) * 0.216)) var(--_depth) rotateX(var(--_turn));
+    }
   }
   :is(.locked, .free) [part="item"] {
     cursor: inherit;

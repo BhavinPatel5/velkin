@@ -393,7 +393,8 @@ export class NotificationStackLayout {
 
   private _effectiveFrontNatural(measured: number, list: HTMLElement | null): number {
     const cached = Number.parseFloat(list?.style.getPropertyValue("--nt-front-height") ?? "") || 0;
-    const effective = Math.max(measured, cached, this._lastFrontNatural);
+    /* A front card that cannot be measured yet keeps the last height. */
+    const effective = measured > 0 ? measured : cached || this._lastFrontNatural;
     if (effective > 0) this._lastFrontNatural = effective;
     return effective;
   }

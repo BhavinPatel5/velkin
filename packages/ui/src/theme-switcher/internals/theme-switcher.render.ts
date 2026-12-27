@@ -1,12 +1,12 @@
-import { html, type TemplateResult } from "lit";
+import { html, nothing, type TemplateResult } from "lit";
+import { map } from "lit/directives/map.js";
 import { msg, str } from "../../internals/utils/localize.js";
 import type { VuTabChangeDetail, VuTabStateItem } from "../../tab/tab.types.js";
 import type { ThemePreference } from "../../theme-provider/internals/theme-core.js";
 import type { VuThemeSwitcherSize, VuThemeSwitcherType } from "../theme-switcher.types.js";
 import {
-  applyThemePreference,
   iconForPreference,
-  nextThemePreference,
+  THEME_CYCLE,
   type ThemeSwitcherActionHost,
 } from "./theme-switcher.logic.js";
 
@@ -19,15 +19,14 @@ export type ThemeSwitcherRenderHost = ThemeSwitcherActionHost & {
   lightIcon: string;
   darkIcon: string;
   systemIcon: string;
+  /** Preference before the last change, when a press made that change. */
+  turnedFrom: ThemePreference | null;
+  choose: (next: ThemePreference) => void;
+  chooseNext: () => void;
 };
 
 function preference(host: ThemeSwitcherRenderHost): ThemePreference {
   return host.themeCtx?.preference ?? "system";
-}
-
-function onButtonClick(host: ThemeSwitcherRenderHost): void {
-  if (!host.themeCtx || host.disabled) return;
-  applyThemePreference(host, nextThemePreference(preference(host)));
 }
 
 function onTabChange(host: ThemeSwitcherRenderHost, e: CustomEvent<VuTabChangeDetail>): void {
@@ -35,7 +34,7 @@ function onTabChange(host: ThemeSwitcherRenderHost, e: CustomEvent<VuTabChangeDe
   e.stopPropagation();
   const next = e.detail.value;
   if (next !== "light" && next !== "dark" && next !== "system") return;
-  applyThemePreference(host, next);
+  host.choose(next);
 }
 
 function switchStates(
@@ -97,7 +96,6 @@ export function renderThemeSwitcher(host: ThemeSwitcherRenderHost): TemplateResu
     `;
   }
 
-  const icon = iconForPreference(pref, icons);
   /* Localized option name, not the raw preference token. */
   const prefText = pref === "light" ? lightText : pref === "dark" ? darkText : autoText;
   const buttonLabel = String(
@@ -117,9 +115,21 @@ export function renderThemeSwitcher(host: ThemeSwitcherRenderHost): TemplateResu
         ?iconOnly=${true}
         ?disabled=${host.disabled}
         title=${buttonLabel}
-        @click=${() => onButtonClick(host)}
+        @click=${host.chooseNext}
       >
-        <slot name="icon"><vu-icon part="icon" .icon=${icon}></vu-icon></slot>
+        <slot name="icon"
+          ><span class="icons" ?data-turning=${host.turnedFrom !== null}
+            >${map(
+              THEME_CYCLE,
+              (option) =>
+                html`<vu-icon
+                  part="icon"
+                  .icon=${iconForPreference(option, icons)}
+                  data-is=${option === pref ? "now" : option === host.turnedFrom ? "before" : nothing}
+                ></vu-icon>`,
+            )}</span
+          ></slot
+        >
       </vu-button>
     </div>
   `;

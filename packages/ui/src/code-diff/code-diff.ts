@@ -5,6 +5,8 @@ import { VuButton } from "../button/button.js";
 import { VuIcon } from "../icon/icon.js";
 import { ICONS } from "../internals/icon.js";
 import { msg, str } from "../internals/utils/localize.js";
+import { FoldMotion } from "../internals/controllers/fold-motion.js";
+import { rollingCount } from "../internals/utils/rolling-count.js";
 import { returnFocusFrom } from "../internals/utils/focus.js";
 import { renderTokens, tokenizeCode, type CodeToken } from "../internals/ai/code-highlight.js";
 import {
@@ -47,7 +49,7 @@ type SplitCell = { line: number; tokens: CodeToken[]; kind: "same" | "del" | "ad
  * @property {string} language - Language id for syntax colours.
  * @property {string} filename - File path in the header.
  * @property {VuCodeDiffView} view - `unified` or `split` (side by side). Default: `"unified"`.
- * @property {boolean} reviewable - Adds Keep / Undo for each change and for the whole file. Default: `false`.
+ * @property {boolean} reviewable - Adds Keep / Undo for each change and for the whole file; a decided change folds to its header, which opens it again. Default: `false`.
  * @property {number} context - Unchanged lines shown around each change. Default: `3`.
  * @property {VuChatSize} size - Type scale. Default: `"md"`.
  * @fires {CustomEvent<VuCodeDiffChangeDetail>} vu-change - A review decision changed; carries every hunk's decision and the resulting file text.
@@ -86,6 +88,11 @@ export class VuCodeDiff extends LitElement {
   @property({ type: String, reflect: true }) size: VuChatSize = "md";
 
   @state() private _decisions: VuCodeDiffDecision[] = [];
+  /** Changes folded to their header. */
+  @state() private _folded = new Set<number>();
+  private readonly _fold = new FoldMotion(this);
+  /** Keeps the change at the top of the view in its place when all of them fold. */
+  private _keepPlace: (() => void) | null = null;
 
   private _rows: DiffRow[] = [];
   private _hunks: DiffHunk[] = [];
@@ -99,12 +106,14 @@ export class VuCodeDiff extends LitElement {
       this._rows = diffLines(this.original, this.modified);
       this._hunks = this._group();
       this._decisions = this._hunks.map(() => "pending");
+      this._folded = new Set();
     } else if (changed.has("context")) {
       const hunks = this._group();
       const decided = this._decisions.some((d) => d !== "pending");
       this._regrouped = decided && hunks.length !== this._hunks.length;
       this._decisions = this._carryOver(hunks);
       this._hunks = hunks;
+      this._folded = this._decided();
     }
     if (changed.has("original") || changed.has("modified") || changed.has("language")) {
       this._aTokens = tokenizeCode(this.original, this.language);
@@ -113,9 +122,36 @@ export class VuCodeDiff extends LitElement {
   }
 
   protected override updated(): void {
+    this._keepPlace?.();
+    this._keepPlace = null;
     if (!this._regrouped) return;
     this._regrouped = false;
     this._emitChange();
+  }
+
+  private _decided(): Set<number> {
+    return new Set([...this._decisions.keys()].filter((i) => this._decisions[i] !== "pending"));
+  }
+
+  /** Folds or opens changes; only a single one that was pressed moves, never the whole file. */
+  private _setFolded(next: Set<number>, press: MouseEvent, only?: number) {
+    if (only === undefined) this._keepPlace = this._capturePlace();
+    else if (press.detail && next.has(only) !== this._folded.has(only)) {
+      this._fold.play(String(only), !next.has(only));
+    }
+    this._folded = next;
+  }
+
+  private _capturePlace(): (() => void) | null {
+    const body = this.renderRoot.querySelector<HTMLElement>('[part="body"]');
+    if (!body?.scrollTop) return null;
+    const { top } = body.getBoundingClientRect();
+    const hunk = [...body.querySelectorAll('[part="hunk"]')].find(
+      (el) => el.getBoundingClientRect().bottom > top,
+    );
+    if (!hunk) return null;
+    const at = Math.max(top, hunk.getBoundingClientRect().top);
+    return () => (body.scrollTop += hunk.getBoundingClientRect().top - at);
   }
 
   private _group(): DiffHunk[] {
@@ -144,11 +180,14 @@ export class VuCodeDiff extends LitElement {
     );
   }
 
-  private _decide(index: number | "all", decision: VuCodeDiffDecision) {
+  private _decide(index: number | "all", decision: VuCodeDiffDecision, press: MouseEvent) {
     this._decisions =
       index === "all"
         ? this._decisions.map(() => decision)
         : this._decisions.map((d, i) => (i === index ? decision : d));
+    const one = index === "all" && this._hunks.length === 1 ? 0 : index;
+    if (one === "all") this._setFolded(this._decided(), press);
+    else this._setFolded(new Set([...this._folded, one]), press, one);
     this._emitChange();
     void this._focusOpposite(index, decision);
   }
@@ -243,12 +282,9 @@ export class VuCodeDiff extends LitElement {
     const decision = this._decisions[i] ?? "pending";
     const total = this._hunks.length;
     const n = i + 1;
-    return html`<div
-      part="hunk"
-      class="hunk ${decision}"
-      role="group"
-      aria-label=${msg(str`Change ${n} of ${total}`, { desc: "Diff change group name." })}
-    >
+    const name = msg(str`Change ${n} of ${total}`, { desc: "Diff change group name." });
+    const open = !this._folded.has(i);
+    return html`<div part="hunk" class="hunk ${decision}" role="group" aria-label=${name}>
       <div part="hunk-header" class="hunk-header">
         <span class="range" aria-hidden="true"
           >@@ −${h.aStart},${h.aCount} +${h.bStart},${h.bCount} @@</span
@@ -256,8 +292,21 @@ export class VuCodeDiff extends LitElement {
         ${
           decision !== "pending"
             ? html`<span class="decision"
-                >${decision === "kept" ? msg("Kept", { desc: "Diff change was kept." }) : msg("Undone", { desc: "Diff change was undone." })}</span
-              >`
+                  >${decision === "kept" ? msg("Kept", { desc: "Diff change was kept." }) : msg("Undone", { desc: "Diff change was undone." })}</span
+                ><button
+                  type="button"
+                  class="fold"
+                  aria-label=${name}
+                  aria-expanded=${open ? "true" : "false"}
+                  @click=${(e: MouseEvent) => {
+                    const next = new Set(this._folded);
+                    if (open) next.add(i);
+                    else next.delete(i);
+                    this._setFolded(next, e, i);
+                  }}
+                >
+                  <vu-icon icon=${ICONS.chevronRight} aria-hidden="true"></vu-icon>
+                </button>`
             : nothing
         }
         ${
@@ -269,7 +318,7 @@ export class VuCodeDiff extends LitElement {
                   variant="ghost"
                   label=${msg(str`Undo Change ${n}`, { desc: "Undo one diff change." })}
                   ?disabled=${decision === "undone"}
-                  @click=${() => this._decide(i, "undone")}
+                  @click=${(e: MouseEvent) => this._decide(i, "undone", e)}
                   ><span class="action-text"
                     >${msg("Undo", { desc: "Undo a change." })}</span
                   ></vu-button
@@ -280,7 +329,7 @@ export class VuCodeDiff extends LitElement {
                   variant="soft"
                   label=${msg(str`Keep Change ${n}`, { desc: "Keep one diff change." })}
                   ?disabled=${decision === "kept"}
-                  @click=${() => this._decide(i, "kept")}
+                  @click=${(e: MouseEvent) => this._decide(i, "kept", e)}
                   ><span class="action-text strong"
                     >${msg("Keep", { desc: "Keep a change." })}</span
                   ></vu-button
@@ -290,16 +339,19 @@ export class VuCodeDiff extends LitElement {
         }
       </div>
       ${
-        this.view === "split"
-          ? this._splitRows(h.rows).map(
-              ([l, r]) =>
-                html`<div part="row" class="split-row">
-                  ${this._splitCell(l)}${this._splitCell(r)}
-                </div>`,
-            )
-          : h.rows.map((r) => this._unifiedRow(r))
+        open || this._fold.closing(String(i))
+          ? html`<div data-fold=${i} ?inert=${!open}>${this._lines(h)}</div>`
+          : nothing
       }
     </div>`;
+  }
+
+  private _lines(h: DiffHunk) {
+    if (this.view !== "split") return h.rows.map((r) => this._unifiedRow(r));
+    return this._splitRows(h.rows).map(
+      ([l, r]) =>
+        html`<div part="row" class="split-row">${this._splitCell(l)}${this._splitCell(r)}</div>`,
+    );
   }
 
   override render() {
@@ -323,7 +375,8 @@ export class VuCodeDiff extends LitElement {
               : nothing
           }
           <span part="stats">
-            <span class="added">+${added}</span><span class="removed">−${removed}</span>
+            <span class="added">${rollingCount(added, `+${added}`)}</span
+            ><span class="removed">${rollingCount(removed, `−${removed}`)}</span>
             <span class="visually-hidden"
               >${msg(str`${added} lines added, ${removed} removed`, { desc: "Diff line counts." })}</span
             >
@@ -348,7 +401,7 @@ export class VuCodeDiff extends LitElement {
                       size="sm"
                       variant="ghost"
                       ?disabled=${!pending && this._decisions.every((d) => d === "undone")}
-                      @click=${() => this._decide("all", "undone")}
+                      @click=${(e: MouseEvent) => this._decide("all", "undone", e)}
                       ><span class="action-text"
                         >${msg("Undo All", { desc: "Undo every change in the file." })}</span
                       ></vu-button
@@ -358,7 +411,7 @@ export class VuCodeDiff extends LitElement {
                       variant="soft"
                       color="primary"
                       ?disabled=${!pending && this._decisions.every((d) => d === "kept")}
-                      @click=${() => this._decide("all", "kept")}
+                      @click=${(e: MouseEvent) => this._decide("all", "kept", e)}
                       ><span class="action-text strong"
                         >${msg("Keep All", { desc: "Keep every change in the file." })}</span
                       ></vu-button

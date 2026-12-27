@@ -13,6 +13,8 @@ import type {
 import { CONTEXT_KIND_ICON } from "../internals/ai/context-kind.js";
 import { contextChipStyles } from "./context-chip.style.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
+import { RemovalGap } from "../internals/controllers/removal-gap.js";
+import { popIn } from "../internals/utils/pop-in.js";
 
 export type {
   VuContextChipRemoveDetail,
@@ -61,6 +63,16 @@ export class VuContextChip extends LitElement {
   /** Density. */
   @property({ type: String, reflect: true }) size: VuContextChipSize = "md";
 
+  private readonly _gap = new RemovalGap(this);
+  /** A shadow root this early is declarative: people have seen the chip already. */
+  private readonly _serverRendered = !!this.shadowRoot;
+
+  /** Pops in when it answers something the user just did, not when a page opens with it. */
+  protected override firstUpdated(): void {
+    if (this._serverRendered || !navigator.userActivation?.isActive) return;
+    popIn(this.renderRoot.querySelector<HTMLElement>('[part="base"]')!, 0.8);
+  }
+
   private _kindName(): string {
     switch (this.kind) {
       case "folder":
@@ -85,6 +97,7 @@ export class VuContextChip extends LitElement {
   }
 
   private _remove() {
+    this._gap.expect();
     this.dispatchEvent(
       new CustomEvent<VuContextChipRemoveDetail>("vu-close", {
         detail: { label: this.label, kind: this.kind },

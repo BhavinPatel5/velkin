@@ -2,7 +2,8 @@ import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { localized } from "@lit/localize";
 import { customElement, property, state } from "lit/decorators.js";
 import { VuTextShimmer } from "../text-shimmer/text-shimmer.js";
-import { renderStepMark, resolveStepMark, stepStatusText } from "../internals/ai/step-mark.js";
+import { resolveStepMark, stepStatusText } from "../internals/ai/step-mark.js";
+import { WorkMark } from "../internals/ai/work-mark.js";
 import type {
   VuAgentProgressSize,
   VuAgentTaskChangeDetail,
@@ -70,6 +71,7 @@ export class VuAgentProgressTask extends LitElement {
   /** Set by the parent plan on the earliest active / waiting task. */
   @state() current = false;
 
+  private readonly _mark = new WorkMark(this);
   @state() private _hasDescription = false;
   @state() private _hasActions = false;
   @state() private _hasDetail = false;
@@ -123,7 +125,7 @@ export class VuAgentProgressTask extends LitElement {
     const title = shimmer ? this.activeLabel : this.heading;
     return html`
       <div part="base">
-        <span part="lane" class="lane">${renderStepMark(mark)}</span>
+        <span part="lane" class="lane">${this._mark.render(mark)}</span>
         <div part="body">
           <div part="row">
             <span part="title"

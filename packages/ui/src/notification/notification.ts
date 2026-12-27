@@ -52,6 +52,7 @@ import {
   readNotificationMotionMs,
 } from "./internals/notification-motion.js";
 import { NotificationStackLayout } from "./internals/notification-stack.js";
+import { captureToastUpdate, drawToastIcon } from "./internals/notification-update-motion.js";
 import { notificationStyles } from "./notification.style.js";
 import type {
   VuNotificationQueueDetail,
@@ -287,7 +288,8 @@ export class VuNotification extends LitElement {
     getPreset: () => "none",
     getDuration: () => motionDurationMs(readMotionDurationMs(this, "normal")),
     getCloseDuration: () => motionDurationMs(readMotionDurationMs(this, "fast")),
-    getAnimateReposition: () => true,
+    /* A toast that changes its height moves the panel by itself, frame by frame. */
+    getAnimateReposition: () => performance.now() > this._reshapeUntil,
     getRepositionMs: () => motionDurationMs(readMotionDurationMs(this, "fast")),
     getCloseOnEscape: () => false,
     getCloseOnOutside: () => false,
@@ -308,6 +310,10 @@ export class VuNotification extends LitElement {
   );
 
   private readonly _listMotion = new NotificationListMotion();
+
+  /** Plays the change of a toast that was updated in place; set for the running update only. */
+  private _playUpdate: (() => void) | null = null;
+  private _reshapeUntil = 0;
 
   private readonly _swipe = new NotificationSwipeDismiss(
     () => this.position,
@@ -396,11 +402,16 @@ export class VuNotification extends LitElement {
     if (changed.has("position")) {
       this.position = normalizeNotificationPosition(this.position);
     }
+    const before = changed.has("notifications") && this.hasUpdated && changed.get("notifications");
+    this._playUpdate = before
+      ? captureToastUpdate(this, this._toastRoot, before, this.notifications)
+      : null;
     /* List layout: toasts that stay glide into their new slots when one is added or removed
        (FLIP, transform only). Measured here, before the DOM update; the stack layout animates its
        own frames. */
     if (
       changed.has("notifications") &&
+      !this._playUpdate &&
       !changed.has("layout") &&
       this.layout === "list" &&
       this.hasUpdated
@@ -448,6 +459,19 @@ export class VuNotification extends LitElement {
 
   override updated(changed: PropertyValues<this>): void {
     this._modalHost.sync();
+    const before = changed.get("notifications");
+    if (before) {
+      const known = new Set(before.map((item) => item.id));
+      for (const { id } of this.notifications) {
+        if (!known.has(id)) drawToastIcon(this, this._toastRoot, id);
+      }
+    }
+    if (this._playUpdate) {
+      this._reshapeUntil =
+        performance.now() + readMotionDurationMs(this, "slow") + EXIT_START_FRAMES_MS;
+      this._playUpdate();
+      this._playUpdate = null;
+    }
     if (changed.has("visibleToasts")) {
       this._syncViewportTokens();
     }

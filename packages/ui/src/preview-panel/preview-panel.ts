@@ -7,6 +7,7 @@ import { ICONS } from "../internals/icon.js";
 import { msg } from "../internals/utils/localize.js";
 import { SAFE_EMBED_SCHEMES, safeUrl } from "../internals/utils/safe-url.js";
 import { isComposingKey } from "../internals/utils/composition.js";
+import { captureLoadingBar, captureScreen } from "./internals/preview-motion.js";
 import type {
   VuPreviewDevice,
   VuPreviewDeviceDetail,
@@ -90,13 +91,23 @@ export class VuPreviewPanel extends LitElement {
     return safeUrl(this.src, FRAME_URL);
   }
 
-  protected override willUpdate(changed: PropertyValues): void {
+  /** The last device was picked with the pointer: its width glides. */
+  private _pointer = false;
+  private _plays: ((() => void) | null)[] = [];
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("src")) {
       if (this._frameSrc) this.loading = true;
       /* The frame is gone, so its load event will not come. */
       else if (this.hasUpdated && !changed.has("loading")) this.loading = false;
     }
     if (changed.has("src") || changed.has("url")) this._draft = null;
+    const bar = this.renderRoot?.querySelector<HTMLElement>(".bar");
+    if (bar && changed.get("loading") && !this.loading) this._plays.push(captureLoadingBar(bar));
+  }
+
+  protected override updated(): void {
+    for (const play of this._plays.splice(0)) play?.();
   }
 
   private _emit<T>(type: string, detail?: T) {
@@ -123,6 +134,10 @@ export class VuPreviewPanel extends LitElement {
 
   private _setDevice(device: VuPreviewDevice) {
     if (device === this.device) return;
+    const [viewport, screen] = ['[part="viewport"]', ".screen"].map((part) =>
+      this.renderRoot.querySelector<HTMLElement>(part)!,
+    );
+    if (this._pointer) this._plays.push(captureScreen(viewport!, screen!));
     this.device = device;
     this._emit<VuPreviewDeviceDetail>("vu-device-change", { device });
   }
@@ -197,6 +212,8 @@ export class VuPreviewPanel extends LitElement {
             label=${msg("Preview width", { desc: "Preview width options group." })}
             .states=${devices.map(([d, icon, label]) => ({ value: d, icon, ariaLabel: label }))}
             .value=${this.device}
+            @pointerdown=${() => (this._pointer = true)}
+            @keydown=${() => (this._pointer = false)}
             @vu-change=${(e: CustomEvent<{ value: string }>) => {
               e.stopPropagation();
               this._setDevice(e.detail.value as VuPreviewDevice);
@@ -215,7 +232,7 @@ export class VuPreviewPanel extends LitElement {
                 ></a>`
               : nothing
           }
-          <span class="progress" aria-hidden="true"></span>
+          <span class="progress" aria-hidden="true"><span class="bar"></span></span>
         </div>
         <div part="viewport">
           <div class="screen">

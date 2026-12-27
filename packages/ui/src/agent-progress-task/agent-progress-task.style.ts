@@ -1,8 +1,8 @@
 import { css } from "lit";
-import { stepMarkStyles } from "../internals/ai/step-mark.js";
+import { workMarkStyles } from "../internals/ai/work-mark.js";
 
 export const agentProgressTaskStyles = [
-  stepMarkStyles,
+  workMarkStyles,
   css`
     :host {
       display: block;

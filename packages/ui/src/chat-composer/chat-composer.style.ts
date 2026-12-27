@@ -91,6 +91,8 @@ export const chatComposerStyles = css`
   [part="textarea"] {
     flex: 1 1 9rem;
     min-inline-size: 0;
+    /* The script sets the height to scrollHeight, which counts the padding. */
+    box-sizing: border-box;
     resize: none;
     border: 0;
     outline: none;
@@ -100,7 +102,11 @@ export const chatComposerStyles = css`
     font-size: var(--chat-composer-font);
     line-height: var(--vu-line-height-md, 1.5);
     max-block-size: 12rem;
-    padding-block: var(--vu-space-1);
+    /* One line sits level with the round button, which ends above the room below the toolbar. */
+    padding-block: max(
+      var(--vu-space-1),
+      (var(--vu-csm-action-min-block-size) + 2 * var(--vu-space-half) - 1lh) / 2
+    );
     caret-color: var(--vu-color-accent);
   }
 
@@ -134,6 +140,22 @@ export const chatComposerStyles = css`
   /* The paper plane points along the reading direction. */
   :host(:dir(rtl)) .send-glyph {
     scale: -1 1;
+  }
+
+  .send-box {
+    position: relative;
+    display: inline-flex;
+  }
+
+  /* A copy of the pressed button over the real one; its arrow leaves through the edge. */
+  .flight {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: inline-flex;
+    overflow: clip;
+    border-radius: var(--vu-radius-full);
+    pointer-events: none;
   }
 
   /* Stop reads as a small square inside the round button. */

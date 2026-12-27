@@ -8,6 +8,8 @@ import { avatarGroupStyles } from "./avatar-group.style.js";
 import { defaultTruePresenceConverter } from "../internals/utils/boolean-attribute.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 import { devWarnInvalidPropValue } from "../internals/utils/dev-warn.js";
+import { isExpressiveMotion } from "../internals/utils/motion.js";
+import { fanClose, fanOpen, springOut } from "./internals/avatar-group-motion.js";
 
 /** Allowed `radius` values; anything else normalizes to `"full"`. */
 const AVATAR_GROUP_RADII: readonly VuAvatarRadius[] = ["full", "md"];
@@ -101,6 +103,62 @@ export class VuAvatarGroup extends LitElement {
   @state()
   private _slottedChildren: Element[] = [];
 
+  /** The row is open (hover or keyboard focus, expressive themes); closed again by the same items. */
+  private _fanned: HTMLElement[] | null = null;
+  /** Where the `+N` tile was before an update that raises `max`. */
+  private _tileRect: DOMRect | undefined;
+
+  constructor() {
+    super();
+    this.addEventListener("pointerenter", (e) => {
+      if (e.pointerType !== "touch") this._openFan(false);
+    });
+    this.addEventListener("pointerleave", () => {
+      if (!this.querySelector(":focus-visible")) this._closeFan(false);
+    });
+    this.addEventListener("focusin", () => {
+      if (this.querySelector(":focus-visible")) this._openFan(true);
+    });
+    this.addEventListener("focusout", () => {
+      if (!this.matches(":hover")) this._closeFan(true);
+    });
+  }
+
+  /** Avatars in view, then the `+N` tile (own or slotted). */
+  private get _row(): HTMLElement[] {
+    const tile = this._tile;
+    return [...this._avatars.slice(0, this._limit), ...(tile ? [tile] : [])];
+  }
+
+  private get _tile(): HTMLElement | null {
+    return (
+      this.querySelector<HTMLElement>(':scope > [slot="overflow"]') ??
+      this.renderRoot.querySelector<HTMLElement>('[part="overflow"]')
+    );
+  }
+
+  private _openFan(instant: boolean): void {
+    if (this._fanned || this.disabled || !isExpressiveMotion(this)) return;
+    const group = this.renderRoot.querySelector('[part="group"]');
+    group?.setAttribute("data-fan", instant ? "instant" : "open");
+    this._fanned = this._row;
+    fanOpen(this._fanned);
+  }
+
+  private _closeFan(instant: boolean): void {
+    if (!this._fanned) return;
+    const group = this.renderRoot.querySelector('[part="group"]');
+    if (instant) group?.setAttribute("data-fan", "instant");
+    else group?.removeAttribute("data-fan");
+    fanClose(this._fanned);
+    this._fanned = null;
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._closeFan(true);
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
     this._slottedChildren = Array.from(this.children).filter((el) => !el.getAttribute("slot"));
@@ -121,8 +179,21 @@ export class VuAvatarGroup extends LitElement {
     }
   }
 
+  protected override update(changed: PropertyValues<this>): void {
+    const raised = this.hasUpdated && changed.has("max") && isExpressiveMotion(this);
+    this._tileRect = raised ? this._tile?.getBoundingClientRect() : undefined;
+    super.update(changed);
+  }
+
   override updated(_changed: PropertyValues<this>): void {
-    this._forwardAttributes();
+    const shown = this._forwardAttributes();
+    if (this._fanned) {
+      const row = this._row;
+      fanClose(this._fanned.filter((el) => !row.includes(el)));
+      this._fanned = row;
+      fanOpen(row);
+    }
+    if (this._tileRect && shown.length) springOut(shown, this._tile, this._tileRect);
   }
 
   /** Slotted `vu-avatar` elements, minus avatars the consumer hid themselves. */
@@ -161,8 +232,12 @@ export class VuAvatarGroup extends LitElement {
     }
   }
 
-  /** Mirrors group props onto every slotted avatar; runs post-render so overflow math is settled first. */
-  private _forwardAttributes(): void {
+  /**
+   * Mirrors group props onto every slotted avatar; runs post-render so overflow math is settled
+   * first. Returns the avatars that it takes out of hiding.
+   */
+  private _forwardAttributes(): HTMLElement[] {
+    const shown: HTMLElement[] = [];
     const avatars = this._avatars;
     const limit = this._limit;
     const visible = avatars.slice(0, limit);
@@ -177,6 +252,7 @@ export class VuAvatarGroup extends LitElement {
       if (this._owns(av, "hidden")) {
         av.hidden = false;
         this._setOwned(av, "hidden", false);
+        shown.push(av);
       }
       av.style.setProperty("position", "relative");
       /* Stack: the leading avatar is on top; each later one (and the +N tile) tucks behind. */
@@ -208,6 +284,7 @@ export class VuAvatarGroup extends LitElement {
         this._setOwned(av, "hidden", true);
       }
     });
+    return shown;
   }
 
   /** Clears `hidden` / `disabled` this group set on avatars that are no longer its own. */

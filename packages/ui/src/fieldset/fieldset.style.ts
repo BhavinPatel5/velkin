@@ -1,9 +1,11 @@
 import { css } from "lit";
 import { fieldValidationStyles } from "../internals/form/field-validation.style.js";
+import { partPresence, partPresenceTokens } from "../internals/styles/part-presence.css.js";
 import { collapseWhenSlotMissing } from "../internals/styles/slot-collapse.css.js";
 
 export const fieldsetStyles = css`
   ${fieldValidationStyles}
+  ${partPresenceTokens}
 
   :host {
     display: block;
@@ -101,7 +103,15 @@ export const fieldsetStyles = css`
     );
   }
 
-  ${collapseWhenSlotMissing("error", '[part="error-message"]:not(.has-text)')}
+  /* The gap above belongs to the text, so it opens and closes with it. */
+  [part="error-message"] {
+    margin-block-start: calc(-1 * var(--fieldset-gap));
+  }
+  ${partPresence(".error-reveal", { axis: "block" })}
+  .error-text > slot {
+    display: block;
+    padding-block-start: var(--fieldset-gap);
+  }
 
   [part="actions"] {
     display: flex;

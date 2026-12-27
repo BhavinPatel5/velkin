@@ -64,6 +64,24 @@ export const kbdStyles = css`
     font-variant-emoji: text;
   }
 
+  .key[data-held] {
+    color: var(--vu-color-foreground);
+  }
+  /* A pressed cap sinks onto its bottom edge. */
+  :host(:not([plain])) .key {
+    transition:
+      translate var(--vu-duration-press) var(--vu-ease-out-cubic),
+      box-shadow var(--vu-duration-press) var(--vu-ease-out-cubic);
+  }
+  :host(:not([plain])) .key[data-held] {
+    translate: 0 1px;
+    background: linear-gradient(var(--vu-color-active-tint), var(--vu-color-active-tint))
+      var(--vu-color-surface);
+    box-shadow:
+      inset 0 0 0 var(--vu-border-width) var(--vu-color-border),
+      0 0 0 var(--vu-color-border);
+  }
+
   .plus {
     color: inherit;
     opacity: 0.7;
@@ -93,9 +111,21 @@ export const kbdStyles = css`
     white-space: nowrap;
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    :host(:not([plain])) .key {
+      transition: none;
+    }
+    :host(:not([plain])) .key[data-held] {
+      translate: none;
+    }
+  }
+
   @media (forced-colors: active) {
     .key {
       border: 1px solid CanvasText;
+    }
+    .key[data-held] {
+      border-color: Highlight;
     }
   }
 `;

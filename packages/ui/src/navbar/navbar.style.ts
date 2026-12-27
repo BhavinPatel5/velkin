@@ -16,11 +16,7 @@ import {
   glassReducedTransparency,
 } from "../internals/styles/glass-surface.css.js";
 import { controlSizeMetricsTokens } from "../internals/styles/control-size-metrics.css.js";
-import {
-  chromeClip,
-  chromeItem,
-  chromeItemTokens,
-} from "../internals/styles/chrome-item.css.js";
+import { chromeClip, chromeItem, chromeItemTokens } from "../internals/styles/chrome-item.css.js";
 import {
   selectionIndicator,
   selectionIndicatorTokens,

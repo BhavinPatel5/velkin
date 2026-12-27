@@ -1,6 +1,7 @@
 import { LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { VuIcon } from "../icon/icon.js";
+import { drawMark } from "../internals/styles/drawn-mark.css.js";
 import { dropdownItemStyles } from "./dropdown-item.style.js";
 import {
   renderDropdownItemBase,
@@ -371,12 +372,23 @@ export class VuDropdownItem extends LitElement {
     }
     if (this.kind === "checkbox") {
       e.preventDefault();
-      this.checked = !this.checked;
+      this._tick(!this.checked);
     } else if (this.kind === "radio") {
-      this.checked = true;
+      this._tick(true);
     }
     this._emitSelect();
   };
+
+  /** A person changed the tick, so it draws itself; one that the app sets is simply there. */
+  private _tick(checked: boolean): void {
+    if (this.checked === checked) return;
+    this.checked = checked;
+    if (!checked) return;
+    void this.updateComplete.then(() => {
+      const check = this.shadowRoot?.querySelector('[part="check"]');
+      if (check) drawMark(check);
+    });
+  }
 
   private _onKeyDown = (e: KeyboardEvent): void => {
     if (this._fromSubmenu(e)) return;
@@ -394,9 +406,9 @@ export class VuDropdownItem extends LitElement {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       if (this.kind === "checkbox" && e.key === " ") {
-        this.checked = !this.checked;
+        this._tick(!this.checked);
       } else if (this.kind === "radio") {
-        this.checked = true;
+        this._tick(true);
       }
       this._emitSelect();
     }

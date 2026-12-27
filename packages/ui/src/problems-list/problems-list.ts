@@ -1,10 +1,11 @@
-import { html, LitElement, nothing } from "lit";
+import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { localized } from "@lit/localize";
 import { customElement, property, state } from "lit/decorators.js";
 import { VuIcon } from "../icon/icon.js";
 import { ICONS } from "../internals/icon.js";
 import { msg, str } from "../internals/utils/localize.js";
 import { panelRowStyles, splitPath } from "../internals/ai/file-kind.js";
+import { captureLeaving, dropFixedCopies } from "./internals/problems-fixed-motion.js";
 import type { VuProblem, VuProblemDetail, VuProblemSeverity } from "./problems-list.types.js";
 import { problemsListStyles } from "./problems-list.style.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
@@ -16,6 +17,22 @@ const SEVERITY_ICON: Record<VuProblemSeverity, string> = {
   warning: ICONS.intentWarning,
   info: ICONS.intentInfo,
 };
+/** More problems than this at once is a new check, which shows at once. */
+const MAX_LEAVING = 3;
+
+/** Names for problems that survive a check: lines shift while a file is edited. */
+function problemKeys(problems: readonly VuProblem[]): Map<VuProblem, string> {
+  const seen = new Map<string, number>();
+  return new Map(
+    problems.map((p) => {
+      const name = JSON.stringify([p.file, p.severity, p.message, p.source, p.code]);
+      const n = seen.get(name) ?? 0;
+      seen.set(name, n + 1);
+      return [p, `${n}${name}`];
+    }),
+  );
+}
+
 const ORDER: Record<VuProblemSeverity, number> = { error: 0, warning: 1, info: 2 };
 
 /**
@@ -48,6 +65,41 @@ export class VuProblemsList extends LitElement {
 
   @state() private _hidden = new Set<VuProblemSeverity>();
   @state() private _collapsed = new Set<string>();
+
+  private _keys = new Map<VuProblem, string>();
+  /** Problems the user asked to fix; one of them that leaves the list was fixed. */
+  private _asked = new Set<string>();
+  private _playLeaving: (() => void) | null = null;
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    if (!changed.has("problems")) return;
+    const before = new Set(this._keys.values());
+    this._keys = problemKeys(this.problems);
+    const now = new Set(this._keys.values());
+    const gone = [...before].filter((key) => !now.has(key));
+    const added = [...now].some((key) => !before.has(key));
+    if (this.hasUpdated && gone.length && gone.length <= MAX_LEAVING && !added) {
+      const files = new Set(
+        this.problems.filter((p) => !this._hidden.has(p.severity)).map((p) => p.file),
+      );
+      this._playLeaving = captureLeaving(
+        this.renderRoot,
+        new Set(gone.filter((key) => this._asked.has(key))),
+        (file) => files.has(file),
+      );
+    } else dropFixedCopies(this.renderRoot);
+    for (const key of this._asked) if (!now.has(key)) this._asked.delete(key);
+  }
+
+  protected override updated(): void {
+    this._playLeaving?.();
+    this._playLeaving = null;
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    dropFixedCopies(this.renderRoot);
+  }
 
   private _emit(type: "vu-open" | "vu-fix", problem: VuProblem) {
     this.dispatchEvent(
@@ -115,10 +167,11 @@ export class VuProblemsList extends LitElement {
                 ${[...groups].map(([file, items]) => {
                   const open = !this._collapsed.has(file);
                   const { base, dir } = splitPath(file);
-                  return html`<li part="group">
+                  return html`<li part="group" data-file=${file}>
                     <button
                       type="button"
                       class="row-btn group-head"
+                      data-key=${file}
                       aria-expanded=${open ? "true" : "false"}
                       @click=${() => (this._collapsed = this._toggleSet(this._collapsed, file))}
                     >
@@ -136,7 +189,11 @@ export class VuProblemsList extends LitElement {
                         ? html`<ul class="rows">
                             ${items.map(
                               (p) =>
-                                html`<li part="problem" data-severity=${p.severity}>
+                                html`<li
+                                  part="problem"
+                                  data-severity=${p.severity}
+                                  data-key=${this._keys.get(p) ?? nothing}
+                                >
                                   <button
                                     type="button"
                                     class="row-btn"
@@ -179,7 +236,10 @@ export class VuProblemsList extends LitElement {
                                           class="icon-btn fix"
                                           aria-label=${msg(str`Fix with Assistant: ${p.message}`, { desc: "Fix a problem." })}
                                           title=${msg("Fix with Assistant", { desc: "Fix a problem." })}
-                                          @click=${() => this._emit("vu-fix", p)}
+                                          @click=${() => {
+                                            this._asked.add(this._keys.get(p)!);
+                                            this._emit("vu-fix", p);
+                                          }}
                                         >
                                           <vu-icon
                                             icon=${ICONS.sparkles}

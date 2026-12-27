@@ -8,6 +8,7 @@ import { msg } from "../internals/utils/localize.js";
 import { returnFocusFrom } from "../internals/utils/focus.js";
 import { formatElapsed } from "../internals/ai/elapsed.js";
 import { renderWaveBars } from "../internals/audio/wave-bars.js";
+import { captureVoiceShape } from "./internals/voice-input-motion.js";
 import type { VuVoiceStatus } from "./voice-input.types.js";
 import { voiceInputStyles } from "./voice-input.style.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
@@ -60,9 +61,11 @@ export class VuVoiceInput extends LitElement {
   @state() private _levels: number[] = Array.from({ length: BARS }, () => 0);
   @state() private _now = Date.now();
   private _timer: ReturnType<typeof setInterval> | undefined;
+  private _playShape: (() => void) | null = null;
 
   protected override willUpdate(changed: PropertyValues): void {
     if (changed.has("status")) {
+      if (this.hasUpdated) this._playShape = captureVoiceShape(this);
       if (this.shadowRoot?.activeElement) this._hadFocus = true;
       if (this.status === "listening") this._levels = Array.from({ length: BARS }, () => 0);
       this._sync();
@@ -73,6 +76,8 @@ export class VuVoiceInput extends LitElement {
   }
 
   protected override updated(changed: PropertyValues): void {
+    this._playShape?.();
+    this._playShape = null;
     /* Keep focus with the control as it changes shape (button → recording bar → button). */
     if (changed.has("status") && this._hadFocus && this.status !== "processing") {
       this._hadFocus = false;

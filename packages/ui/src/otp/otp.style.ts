@@ -1,6 +1,7 @@
 import { css } from "lit";
 import { fieldChromeVariantStyles } from "../internals/form/field-chrome.style.js";
 import { fieldValidationStyles } from "../internals/form/field-validation.style.js";
+import { successLineStyles } from "../internals/form/success-line.js";
 import { fieldToneSoftHost } from "../internals/styles/field-tone-soft.css.js";
 import { controlSizeMetricsTokens } from "../internals/styles/control-size-metrics.css.js";
 import { fieldShell, fieldShellTokens } from "../internals/styles/field-shell.css.js";
@@ -11,6 +12,7 @@ export const otpStyles = css`
   ${fieldToneSoftHost}
   ${controlSizeMetricsTokens}
   ${fieldShellTokens}
+  ${successLineStyles}
 
   :host {
     display: inline-block;
@@ -165,6 +167,11 @@ export const otpStyles = css`
   /* The fieldShell ring (box-shadow on :focus-within) replaces the UA outline. */
   .otp-cell:focus-visible {
     outline: none;
+  }
+
+  /* Accepted: green edges and a line that says so, never the colour alone. */
+  :host([status="success"]) .otp-cell {
+    --field-shell-edge: var(--vu-color-success);
   }
 
   @media (prefers-contrast: more) {

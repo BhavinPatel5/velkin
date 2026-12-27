@@ -32,6 +32,7 @@ export const terminalPanelStyles = css`
   }
 
   [part="tabs"] {
+    position: relative;
     display: flex;
     gap: 2px;
     min-inline-size: 0;
@@ -57,6 +58,22 @@ export const terminalPanelStyles = css`
   .selected [role="tab"] {
     background: var(--vu-color-fill-secondary);
     color: var(--vu-color-foreground);
+  }
+
+  /* The fill on its way to the pressed tab, which leaves its own out meanwhile. */
+  .mark {
+    border-radius: var(--vu-radius-sm);
+    background: var(--vu-color-fill-secondary);
+  }
+
+  .tab-wrap {
+    position: relative;
+  }
+
+  @media not (forced-colors: active) {
+    [data-gliding] .selected [role="tab"] {
+      background: transparent;
+    }
   }
 
   @media (hover: hover) {

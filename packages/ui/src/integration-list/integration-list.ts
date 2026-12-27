@@ -1,4 +1,4 @@
-import { html, LitElement, nothing } from "lit";
+import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { localized } from "@lit/localize";
 import { customElement, property } from "lit/decorators.js";
 import { VuIcon } from "../icon/icon.js";
@@ -16,6 +16,8 @@ import type {
 } from "./integration-list.types.js";
 import { integrationListStyles } from "./integration-list.style.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
+import { drawMark, renderDrawnMark } from "../internals/styles/drawn-mark.css.js";
+import { captureSwap } from "../internals/utils/content-swap.js";
 
 export type {
   VuIntegration,
@@ -70,6 +72,29 @@ export class VuIntegrationList extends LitElement {
   /** View only. */
   @property({ type: Boolean, reflect: true }) readonly = false;
 
+  private _swaps: (() => void)[] = [];
+
+  /** A new status of a row that stays in its place changes there, as one movement. */
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    const before = changed.get("items");
+    if (!before || !this.hasUpdated) return;
+    const boxes = this.renderRoot.querySelectorAll<HTMLElement>(".status");
+    this._swaps = this.items.flatMap((it, i) => {
+      const old = before[i];
+      const box = boxes[i];
+      if (!box || old?.id !== it.id || old.status === it.status) return [];
+      const swap = captureSwap(box, { width: true });
+      return () => {
+        swap();
+        if (it.status === "connected") drawMark(box);
+      };
+    });
+  }
+
+  protected override updated(): void {
+    for (const play of this._swaps.splice(0)) play();
+  }
+
   private _emit<T>(type: string, detail: T) {
     this.dispatchEvent(new CustomEvent<T>(type, { detail, bubbles: true, composed: true }));
   }
@@ -98,7 +123,11 @@ export class VuIntegrationList extends LitElement {
         ${it.description ? html`<span class="description">${it.description}</span>` : nothing}
         <span class="meta">
           <span class="status"
-            ><span class="dot" aria-hidden="true"></span>${this._statusText(it.status)}</span
+            ><span class="state" data-status=${it.status}
+              ><span class="dot" aria-hidden="true"
+                >${it.status === "connected" ? renderDrawnMark("check", true) : nothing}</span
+              >${this._statusText(it.status)}</span
+            ></span
           >
           ${it.detail ? html`<span class="detail">${it.detail}</span>` : nothing}
         </span>

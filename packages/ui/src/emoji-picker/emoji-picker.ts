@@ -9,6 +9,7 @@ import { ICONS } from "../internals/icon.js";
 import { resolveIsRtl } from "../internals/utils/dir.js";
 import { canUseResizeObserver } from "../internals/utils/env.js";
 import { msg, str } from "../internals/utils/localize.js";
+import { glideMark } from "../internals/utils/mark-glide.js";
 import { pointerMoved } from "../internals/utils/pointer-moved.js";
 import { VuEmptyState } from "../empty-state/empty-state.js";
 import { VuIcon } from "../icon/icon.js";
@@ -392,7 +393,13 @@ export class VuEmojiPicker extends LitElement {
     this._query = String(e.detail.value ?? "");
   }
 
-  private _jump(group: number): void {
+  private get _currentCategory(): HTMLElement | null {
+    return this.renderRoot.querySelector('[part="category"][aria-current="true"]');
+  }
+
+  private _jump(group: number, e?: MouseEvent): void {
+    /* Keyboard presses change the mark at once, as scrolling does. */
+    const from = e?.detail ? this._currentCategory?.getBoundingClientRect() : undefined;
     this._query = "";
     void this.updateComplete.then(() => {
       const row = this._rows.findIndex((r) => r.group === group);
@@ -402,7 +409,16 @@ export class VuEmojiPicker extends LitElement {
       this._window();
       /* The last categories may be too short to reach the top. */
       this._group = group;
+      if (from) void this.updateComplete.then(() => this._glideCategory(from));
     });
+  }
+
+  private _glideCategory(from: DOMRect): void {
+    const nav = this.renderRoot.querySelector<HTMLElement>('[part="nav"]');
+    const to = this._currentCategory?.getBoundingClientRect();
+    if (!nav || !to || to.left === from.left) return;
+    const on = glideMark(nav, "category-glide", from, to, () => nav.classList.remove("gliding"));
+    nav.classList.toggle("gliding", on);
   }
 
   private _activate(row: number, col: number): void {
@@ -684,7 +700,7 @@ export class VuEmojiPicker extends LitElement {
             aria-label=${this._groupName(group)}
             aria-current=${!searching && group === current ? "true" : nothing}
             tabindex=${group === current ? "0" : "-1"}
-            @click=${() => this._jump(group)}
+            @click=${(e: MouseEvent) => this._jump(group, e)}
           >
             <vu-icon icon=${icons[group]!}></vu-icon>
           </button>`,
@@ -714,7 +730,7 @@ export class VuEmojiPicker extends LitElement {
           role="gridcell"
           aria-label=${entry.label}
         >
-          ${text}
+          <span class="glyph">${text}</span>
         </div>`;
       })}
     </div>`;

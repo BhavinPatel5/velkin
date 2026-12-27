@@ -1,9 +1,11 @@
 import { css } from "lit";
 import { directionHost } from "../internals/styles/direction.css.js";
+import { digitStyles } from "../internals/styles/rolling-digits.css.js";
 import { linearFill } from "../progress/progress.style.js";
 
 export const meterStyles = css`
   ${directionHost}
+  ${digitStyles}
 
   :host {
     display: block;

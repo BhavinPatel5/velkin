@@ -1,6 +1,6 @@
 {
   "name": "@velkin/mcp",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "MCP server for Velkin — component catalog, API docs, framework snippets, and theme guidance for AI coding assistants.",
   "type": "module",
   "bin": {
@@ -35,7 +35,7 @@
     "zod": "^4.6.7"
   },
   "peerDependencies": {
-    "@velkin/ui": "^0.2.1"
+    "@velkin/ui": "^0.3.0"
   },
   "peerDependenciesMeta": {
     "@velkin/ui-pro": {

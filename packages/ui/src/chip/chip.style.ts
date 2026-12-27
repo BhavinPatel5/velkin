@@ -1,5 +1,6 @@
 import { css } from "lit";
 import { controlSizeMetricsTokens } from "../internals/styles/control-size-metrics.css.js";
+import { drawnMarkStyles } from "../internals/styles/drawn-mark.css.js";
 import { forcedColorsSelected } from "../internals/styles/forced-colors.css.js";
 import { iconButton, iconButtonTokens } from "../internals/styles/icon-button.css.js";
 import { pressFeedback, pressFeedbackTokens } from "../internals/styles/press-feedback.css.js";
@@ -8,6 +9,7 @@ export const chipStyles = css`
   ${controlSizeMetricsTokens}
   ${pressFeedbackTokens}
   ${iconButtonTokens}
+  ${drawnMarkStyles}
 
   :host {
     display: inline-block;

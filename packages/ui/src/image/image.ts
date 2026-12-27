@@ -60,7 +60,8 @@ export type {
  * @cssproperty --image-placeholder-bg - Surface shown while loading, empty or failed (default `--vu-color-surface-secondary`).
  * @cssproperty --image-placeholder-fg - Glyph colour on that surface.
  *
- * The host gets a `loaded` attribute once the image decodes; the image fades in on it.
+ * The host gets a `loaded` attribute once the image has loaded; an image that was not there yet
+ * sharpens from a soft blur.
  */
 @customElement("vu-image")
 @withComponentPresets
@@ -141,12 +142,24 @@ export class VuImage extends LitElement {
     if (changed.has("autoSizes") && !this.autoSizes) this._computedSizes = "";
   }
 
-  /** Mirrors the decoded state on the host (`loaded`), which drives the fade-in. */
+  /** Mirrors the loaded state on the host (`loaded`), which ends the placeholder surface. */
   private _setLoaded(loaded: boolean): void {
     this.toggleAttribute("loaded", loaded);
   }
 
+  /**
+   * Hides the image only while it is really on its way: a cached one shows at once, and one that
+   * finished before this code ran (server render) sends no load event any more.
+   */
+  private _markPending(): void {
+    const img = this.renderRoot.querySelector("img");
+    if (!img) return;
+    if (img.complete && img.naturalWidth) this._setLoaded(true);
+    img.classList.toggle("pending", !img.complete);
+  }
+
   override updated(changed: PropertyValues<this>): void {
+    if (changed.has("src") || (changed as PropertyValues).get("_error")) this._markPending();
     if (changed.has("autoSizes")) {
       this._syncAutoSizes();
     }
@@ -169,7 +182,8 @@ export class VuImage extends LitElement {
     );
   }
 
-  private _onLoad = (): void => {
+  private _onLoad = (event: Event): void => {
+    (event.currentTarget as HTMLImageElement).classList.remove("pending");
     this._error = false;
     this._setLoaded(true);
     this._emit("vu-load");

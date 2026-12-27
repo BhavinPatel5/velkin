@@ -1,9 +1,11 @@
 import { css } from "lit";
 import { forcedColorsFocusRing } from "../internals/styles/forced-colors.css.js";
-import { stepMarkStyles } from "../internals/ai/step-mark.js";
+import { foldStyles } from "../internals/ai/fold.css.js";
+import { workMarkStyles } from "../internals/ai/work-mark.js";
 
 export const chatToolStyles = [
-  stepMarkStyles,
+  workMarkStyles,
+  foldStyles,
   css`
     :host {
       display: block;
@@ -140,7 +142,6 @@ export const chatToolStyles = [
       display: grid;
       gap: var(--vu-space-2-5);
       padding: var(--vu-space-1) var(--tool-pad) var(--tool-pad);
-      animation: tool-reveal var(--vu-duration-enter) var(--vu-ease-out-cubic) both;
     }
 
     [part="section"] {
@@ -208,26 +209,9 @@ export const chatToolStyles = [
       display: none !important;
     }
 
-    @keyframes tool-reveal {
-      from {
-        opacity: 0;
-        transform: translateY(-2px);
-      }
-    }
-
     @media (prefers-reduced-motion: reduce) {
       [part="chevron"] {
         transition: none;
-      }
-
-      [part="panel"] {
-        animation-name: tool-fade;
-      }
-
-      @keyframes tool-fade {
-        from {
-          opacity: 0;
-        }
       }
     }
   `,

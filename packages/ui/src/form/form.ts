@@ -4,6 +4,7 @@ import { ifDefined } from "lit/directives/if-defined.js";
 import { formById } from "../internals/form/vu-form-owner.js";
 import { isClient } from "../internals/utils/env.js";
 import { defaultTruePresenceConverter } from "../internals/utils/boolean-attribute.js";
+import { playShake } from "../internals/utils/shake.js";
 import { isComposingKey } from "../internals/utils/composition.js";
 import {
   FORM_ASSOCIATED_SELECTOR,
@@ -645,7 +646,9 @@ export class VuForm extends LitElement {
       (this.noValidate
         ? undefined
         : this._slottedNativeControls().find((el) => el.willValidate && !el.validity.valid));
-    if (firstInvalid) this._focusElement(firstInvalid);
+    if (!firstInvalid) return;
+    this._focusElement(firstInvalid);
+    playShake(firstInvalid);
   }
 
   private _focusElement(element: HTMLElement): void {

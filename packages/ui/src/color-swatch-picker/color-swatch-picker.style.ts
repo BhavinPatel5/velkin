@@ -36,6 +36,20 @@ export const colorSwatchPickerStyles = css`
     min-inline-size: 0;
   }
 
+  [part="base"] {
+    position: relative;
+  }
+
+  /* Same ring as a selected swatch; it travels between two of them. */
+  .gliding-ring {
+    border-radius: var(--vu-radius-full);
+    outline: var(--vu-border-width-emphasis) solid var(--vu-color-foreground);
+    outline-offset: var(--vu-space-half);
+  }
+  :host([shape="square"]) .gliding-ring {
+    border-radius: var(--vu-radius-sm);
+  }
+
   .error-message {
     margin-block-start: var(--vu-space-half);
   }

@@ -10,13 +10,11 @@ import {
   customFieldValidator,
   requiredFieldValidator,
 } from "../internals/form/field-validation.js";
-import {
-  renderFieldErrors,
-  renderFieldHint,
-} from "../internals/form/field-validation-render.js";
+import { renderFieldErrors, renderFieldHint } from "../internals/form/field-validation-render.js";
 import { unshadowFormControlFields } from "../internals/form/unshadow-fields.js";
 import { PopoverController } from "../internals/controllers/popover-controller.js";
 import { OVERLAY_PRESET_DEFAULTS } from "../internals/controllers/popover-presets.js";
+import { captureSwap } from "../internals/utils/content-swap.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 import { ICONS } from "../internals/icon.js";
 import { isComposingKey } from "../internals/utils/composition.js";
@@ -386,6 +384,11 @@ export class VuPhoneInput extends FormControlBase {
     const known = phoneCountry(this.country ?? "")?.code;
     this.country = known && this._isAllowed(known) ? known : this._fallbackCountry();
     if (!this.hasUpdated) this._initialCountry = this.country;
+    else if (this.country !== this._paintedCountry) {
+      const box = this.renderRoot.querySelector<HTMLElement>(".country .flag-box");
+      this._playFlag = box ? captureSwap(box) : null;
+    }
+    this._paintedCountry = this.country;
 
     const newValue = this.value !== this._ownValue;
     if (newValue) {
@@ -405,7 +408,12 @@ export class VuPhoneInput extends FormControlBase {
     }
   }
 
+  private _paintedCountry = "";
+  private _playFlag: (() => void) | null = null;
+
   override updated(changed: PropertyValues<this>): void {
+    this._playFlag?.();
+    this._playFlag = null;
     if (
       changed.has("value") ||
       changed.has("country") ||
@@ -673,7 +681,8 @@ export class VuPhoneInput extends FormControlBase {
     const label = msg(str`Country: ${name}, +${dial}`, {
       desc: "vu-phone-input: name of the country button, e.g. Country: France, +33",
     });
-    const content = html`${this._renderFlag(code)}<span class="dial">+${dial}</span>`;
+    const content = html`<span class="flag-box">${this._renderFlag(code)}</span
+      ><span class="dial">+${dial}</span>`;
     if (this._codes(this.countries).length === 1) {
       return html`<span class="country" part="country" role="img" aria-label=${label}
         >${content}</span

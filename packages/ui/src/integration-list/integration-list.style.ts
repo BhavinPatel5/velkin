@@ -1,6 +1,9 @@
 import { css } from "lit";
+import { drawnMarkStyles } from "../internals/styles/drawn-mark.css.js";
 
 export const integrationListStyles = css`
+  ${drawnMarkStyles}
+
   :host {
     display: block;
     font-family: var(--vu-font-sans);
@@ -87,10 +90,36 @@ export const integrationListStyles = css`
     overflow: hidden;
   }
 
+  /* The old status shrinks away over the new one. */
   .status {
+    position: relative;
     display: inline-flex;
+  }
+
+  .status > * {
+    transform-origin: left;
+  }
+
+  :host(:dir(rtl)) .status > * {
+    transform-origin: right;
+  }
+
+  .status > [data-swap-ghost] {
+    justify-content: flex-start !important;
+  }
+
+  /* Until the width arrives, the new status stays off the detail beside it. */
+  .status:has(> [data-swap-ghost]) {
+    overflow: clip;
+    overflow-clip-margin: var(--vu-space-1);
+  }
+
+  .state {
+    display: inline-flex;
+    flex: none;
     align-items: center;
     gap: var(--vu-space-1);
+    white-space: nowrap;
   }
 
   .dot {
@@ -101,23 +130,32 @@ export const integrationListStyles = css`
     background: var(--vu-color-muted);
   }
 
-  [data-status="connected"] .dot {
-    background: var(--vu-color-success);
+  /* The tick is a little larger than the dots but takes the same room. */
+  [data-status="connected"] > .dot {
+    display: grid;
+    place-content: center;
+    background: none;
+    color: var(--vu-color-success-text);
   }
 
-  [data-status="connecting"] .dot {
+  .dot > .drawn-mark {
+    font-size: 0.875rem;
+    stroke-width: 3.5;
+  }
+
+  [data-status="connecting"] > .dot {
     background: var(--vu-color-accent);
   }
 
-  [data-status="needs-auth"] .dot {
+  [data-status="needs-auth"] > .dot {
     background: var(--vu-color-warning);
   }
 
-  [data-status="error"] .dot {
+  [data-status="error"] > .dot {
     background: var(--vu-color-danger);
   }
 
-  [data-status="error"] .status {
+  .state[data-status="error"] {
     color: var(--vu-color-danger-text);
   }
 

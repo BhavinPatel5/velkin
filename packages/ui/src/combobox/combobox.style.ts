@@ -14,17 +14,12 @@ import {
 } from "../internals/styles/menu-panel-radius.css.js";
 import { controlSizeMetricsTokens } from "../internals/styles/control-size-metrics.css.js";
 import { fieldShell, fieldShellTokens } from "../internals/styles/field-shell.css.js";
+import { glidingHighlight } from "../internals/styles/gliding-highlight.css.js";
 import { iconButton, iconButtonTokens } from "../internals/styles/icon-button.css.js";
 import { loaderTokens, spinnerArc } from "../internals/styles/loader.css.js";
-import {
-  overlaySurface,
-  overlaySurfaceTokens,
-} from "../internals/styles/overlay-surface.css.js";
+import { overlaySurface, overlaySurfaceTokens } from "../internals/styles/overlay-surface.css.js";
 import { rowStates, rowStateTokens } from "../internals/styles/row-states.css.js";
-import {
-  forcedColorsFocusRing,
-  forcedColorsIcon,
-} from "../internals/styles/forced-colors.css.js";
+import { forcedColorsFocusRing, forcedColorsIcon } from "../internals/styles/forced-colors.css.js";
 import { directionHost } from "../internals/styles/direction.css.js";
 
 export const comboboxStyles = css`
@@ -529,6 +524,36 @@ export const comboboxStyles = css`
       background-color: transparent;
       color: inherit;
     }
+  }
+
+  /* Under the pointer, one highlight moves from row to row in place of each row's own paint. */
+  .dropdown-scroller {
+    position: relative;
+  }
+  ${glidingHighlight(".row-glide")}
+  .row-glide {
+    ${menuPanelItemCorners}
+    background: var(--row-hover-bg);
+  }
+  :host(:not([multiple])) .row-glide {
+    background: var(--vu-color-accent);
+  }
+  .dropdown-scroller[data-gliding] .dropdown-item {
+    transition-duration: var(--vu-duration-fast);
+  }
+  .dropdown-scroller[data-gliding] .dropdown-item[part="option"]:not([aria-selected="true"]):hover,
+  :host(:not([multiple])) .dropdown-scroller[data-gliding] .dropdown-item[part="option"]:hover {
+    background-color: transparent;
+    transition-property: color;
+  }
+  /* No gap between rows for the pointer to fall into. */
+  .dropdown-item[part="option"] {
+    position: relative;
+  }
+  .dropdown-item[part="option"]::before {
+    content: "";
+    position: absolute;
+    inset: calc(var(--vu-space-half) / -2) 0;
   }
 
   .option-content {

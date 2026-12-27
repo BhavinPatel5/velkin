@@ -2,6 +2,7 @@ import { html, type TemplateResult } from "lit";
 import { classMap } from "lit/directives/class-map.js";
 import { when } from "lit/directives/when.js";
 import { ICONS } from "../../internals/icon.js";
+import { renderDrawnMark } from "../../internals/styles/drawn-mark.css.js";
 import type { VuStepStatus, VuStepsLabelPlacement } from "../steps.types.js";
 
 /** Resolves which node inner variant to show. */
@@ -39,9 +40,9 @@ export function renderStepNode(options: {
 }): TemplateResult {
   const stepIcon = options.icon ?? options.stepIconDefault;
   /* Completed steps show a check by default (complete = fill + check; current = ring + number). */
-  const checkedIcon = options.checkedIcon ?? options.checkedIconDefault ?? ICONS.check;
+  const checkedIcon = options.checkedIcon ?? options.checkedIconDefault;
   const errorIcon = options.errorIcon ?? ICONS.stepError;
-  const hasChecked = Boolean(checkedIcon);
+  const hasChecked = checkedIcon === undefined || Boolean(checkedIcon);
   const hasRegular = Boolean(stepIcon);
 
   const showClass = stepNodeShowClass({
@@ -54,10 +55,12 @@ export function renderStepNode(options: {
   const inner =
     options.status === "error"
       ? html`<span class="icon error-icon" aria-hidden="true">${options.iconTag(errorIcon)}</span>`
-      : options.status === "finish" && checkedIcon
-        ? html`<span class="icon checked-icon" aria-hidden="true"
-            >${options.iconTag(checkedIcon)}</span
-          >`
+      : options.status === "finish" && hasChecked
+        ? html`<span class=${classMap({ before: true, icon: hasRegular })} aria-hidden="true"
+              >${stepIcon ? options.iconTag(stepIcon) : options.showNumbers ? options.index1 : "•"}</span
+            ><span class="icon checked-icon" aria-hidden="true"
+              >${checkedIcon ? options.iconTag(checkedIcon) : renderDrawnMark("check", true)}</span
+            >`
         : stepIcon && options.status !== "wait"
           ? html`<span class="icon regular-icon" aria-hidden="true"
               >${options.iconTag(stepIcon)}</span

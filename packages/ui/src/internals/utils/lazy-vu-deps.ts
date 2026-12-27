@@ -13,16 +13,12 @@ export function ensureVuColorArea(): Promise<void> {
 }
 
 export function ensureVuColorSlider(): Promise<void> {
-  colorSliderPromise ??= import("../../color-slider/color-slider.js").then(
-    () => undefined,
-  );
+  colorSliderPromise ??= import("../../color-slider/color-slider.js").then(() => undefined);
   return colorSliderPromise;
 }
 
 export function ensureVuColorSwatch(): Promise<void> {
-  colorSwatchPromise ??= import("../../color-swatch/color-swatch.js").then(
-    () => undefined,
-  );
+  colorSwatchPromise ??= import("../../color-swatch/color-swatch.js").then(() => undefined);
   return colorSwatchPromise;
 }
 
@@ -37,8 +33,6 @@ export function ensureVuDropdown(): Promise<void> {
 }
 
 export function ensureVuDropdownItem(): Promise<void> {
-  vuDropdownItemPromise ??= import("../../dropdown-item/dropdown-item.js").then(
-    () => undefined,
-  );
+  vuDropdownItemPromise ??= import("../../dropdown-item/dropdown-item.js").then(() => undefined);
   return vuDropdownItemPromise;
 }

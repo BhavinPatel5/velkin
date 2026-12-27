@@ -93,7 +93,9 @@ export const carouselStyles = css`
     flex-direction: row;
     gap: var(--carousel-gap);
     inline-size: 100%;
-    transition: transform var(--carousel-duration) var(--carousel-easing);
+    /* A swipe sets the second pair, so that its speed carries on into the settle. */
+    transition: transform var(--_settle-duration, var(--carousel-duration))
+      var(--_settle-easing, var(--carousel-easing));
     will-change: transform;
     /* --vu-dir flips the travel in RTL, where the flex row starts at the inline-start (right). */
     transform: translateX(
@@ -215,6 +217,7 @@ export const carouselStyles = css`
 
   [part="dots"] {
     grid-area: dots;
+    position: relative;
     display: flex;
     flex-flow: row wrap;
     justify-content: center;
@@ -275,6 +278,25 @@ export const carouselStyles = css`
   [part~="dot"]:focus-visible {
     outline: none;
     box-shadow: var(--vu-focus-ring);
+  }
+  /* Shown in place of the active dot while it stretches towards another one. */
+  .dot-mark {
+    position: absolute;
+    inset: 0;
+    visibility: hidden;
+    background: currentColor;
+    pointer-events: none;
+  }
+  @media not (forced-colors: active) {
+    [part="dots"][data-stretching] > .dot-mark {
+      visibility: visible;
+    }
+    [part="dots"][data-stretching] > [part~="dot"]::before {
+      transition: none;
+    }
+    [part="dots"][data-stretching] > [part~="dot-active"]::before {
+      background-color: var(--carousel-dot-rest);
+    }
   }
 
   [part="live"] {

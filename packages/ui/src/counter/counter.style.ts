@@ -4,6 +4,7 @@ import { fieldValidationStyles } from "../internals/form/field-validation.style.
 import { fieldToneSoftHost } from "../internals/styles/field-tone-soft.css.js";
 import { controlSizeMetricsTokens } from "../internals/styles/control-size-metrics.css.js";
 import { fieldShell, fieldShellTokens } from "../internals/styles/field-shell.css.js";
+import { digitStyles } from "../internals/styles/rolling-digits.css.js";
 import { directionHost } from "../internals/styles/direction.css.js";
 
 export const counterStyles = css`
@@ -13,6 +14,7 @@ export const counterStyles = css`
   ${controlSizeMetricsTokens}
   ${fieldShellTokens}
   ${directionHost}
+  ${digitStyles}
 
   :host {
     display: inline-block;
@@ -185,21 +187,9 @@ export const counterStyles = css`
       color var(--vu-duration-normal) var(--vu-ease-out-cubic);
   }
 
-  /* Inner radius = shell radius minus its border,
-  so fills hug the rounded edge. */
-  :host(:not(:has([slot="start"]))) [part~="button--decrease"] {
-    border-start-start-radius: calc(var(--field-shell-radius) - var(--field-shell-border-width));
-    border-end-start-radius: calc(var(--field-shell-radius) - var(--field-shell-border-width));
-  }
-  so
-    fills
-    hug
-    the
-    rounded
-    edge.
-    */
-    :host([data-vu-slots]:not([data-vu-slots~="start"]))
-    [part~="button--decrease"] {
+  /* Inner radius = shell radius minus its border, so fills hug the rounded edge. */
+  :host(:not(:has([slot="start"]))) [part~="button--decrease"],
+  :host([data-vu-slots]:not([data-vu-slots~="start"])) [part~="button--decrease"] {
     border-start-start-radius: calc(var(--field-shell-radius) - var(--field-shell-border-width));
     border-end-start-radius: calc(var(--field-shell-radius) - var(--field-shell-border-width));
   }
@@ -265,6 +255,25 @@ export const counterStyles = css`
 
   input:focus-visible {
     outline: none;
+  }
+
+  /* An input cannot roll its own digits: this lies over it for as long as they move. */
+  .container {
+    position: relative;
+  }
+  .roll {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: clip;
+    font-weight: var(--vu-font-weight-medium);
+    font-variant-numeric: tabular-nums;
+    line-height: var(--vu-line-height-snug);
+    white-space: pre;
+    /* As the digits: left to right in every page direction. */
+    direction: ltr;
+    pointer-events: none;
   }
 
   input[type="number"] {

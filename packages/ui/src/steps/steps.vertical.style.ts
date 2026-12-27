@@ -105,6 +105,7 @@ export const stepsVerticalRailStyles = (item: string) => {
       display: none;
     }
 
+    ${unsafeCSS(`${notLast(item)}::before`)},
     ${unsafeCSS(`${notLast(item)}::after`)} {
       content: "";
       position: absolute;
@@ -115,12 +116,25 @@ export const stepsVerticalRailStyles = (item: string) => {
       width: var(--steps-rail-width);
       background: var(--steps-connector-color, var(--vu-color-separator));
       z-index: 0;
-      transition: background-color var(--steps-anim-ms, var(--vu-duration-normal))
-        var(--steps-anim-ease, var(--vu-ease-out-cubic));
+    }
+
+    /* The accent line lies over the rail and fills it once the step is done; it drains faster. */
+    ${unsafeCSS(`${notLast(item)}::after`)} {
+      background: var(--vu-color-accent);
+      transform-origin: top;
+      transform: scaleY(0);
+      transition: transform var(--vu-duration-exit) var(--steps-anim-ease, var(--vu-ease-out-cubic));
     }
 
     ${unsafeCSS(completedRail)} {
-      background: var(--vu-color-accent);
+      transform: scaleY(1);
+      transition-duration: var(--steps-anim-ms, var(--vu-duration-normal));
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      ${unsafeCSS(`${notLast(item)}::after`)}, ${unsafeCSS(completedRail)} {
+        transition-duration: var(--vu-duration-instant);
+      }
     }
 
     ${unsafeCSS(`${isLast(item)}::after`)} {
@@ -138,12 +152,6 @@ export const stepsVerticalRailStyles = (item: string) => {
       background: var(--steps-connector-color, var(--vu-color-separator));
       z-index: 0;
       pointer-events: none;
-    }
-
-    /* Accent only once a step is done, as the horizontal connectors, so the line below the current
-       step never reads as already reached. */
-    :host([orientation="vertical"][completed]:not([last])) .v-rail {
-      background: var(--vu-color-accent);
     }
 
     :host([orientation="vertical"][last]) .v-inner {

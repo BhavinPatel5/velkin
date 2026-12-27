@@ -22,6 +22,7 @@ import type {
 } from "./chat-question.types.js";
 import { chatQuestionStyles } from "./chat-question.style.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
+import { renderDrawnMark } from "../internals/styles/drawn-mark.css.js";
 
 export type {
   VuChatQuestionAnswerDetail,
@@ -124,6 +125,9 @@ export class VuChatQuestion extends LitElement {
   @state() private _step = 0;
   /* The shown question changed after the first render: play the enter motion. */
   private _moved = false;
+  private _back = false;
+  /* The last pick came from the keyboard: it shows at once. */
+  private _byKey = false;
   /* Say the new question aloud. Off when focus moves into it, which already reads it. */
   private _announce = false;
   /* Question to focus once it is rendered. */
@@ -202,6 +206,7 @@ export class VuChatQuestion extends LitElement {
     const index = this._index;
     if (this.hasUpdated && !reopened && index !== this._renderedStep) {
       this._moved = true;
+      this._back = index < this._renderedStep;
       this._announce = this._focusStep !== index;
     }
   }
@@ -385,6 +390,7 @@ export class VuChatQuestion extends LitElement {
       !e.metaKey
     ) {
       e.preventDefault();
+      this._byKey = true;
       this._toggle(item, item.options[n - 1]!.value);
     } else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
@@ -407,11 +413,12 @@ export class VuChatQuestion extends LitElement {
         type=${item.multiple ? "checkbox" : "radio"}
         name=${this._id}
         .checked=${checked}
-        @change=${() => this._toggle(item, value)}
+        @change=${(e: Event) => {
+          this._byKey = (e.target as HTMLElement).matches(":focus-visible");
+          this._toggle(item, value);
+        }}
       />
-      <span class="box" aria-hidden="true"
-        >${when(checked, () => html`<vu-icon icon=${ICONS.check}></vu-icon>`)}</span
-      >
+      <span class="box" aria-hidden="true">${renderDrawnMark("check", checked)}</span>
       <span class="text">
         <span class="label">${label}</span>
         ${when(description, () => html`<span class="description">${description}</span>`)}
@@ -447,7 +454,14 @@ export class VuChatQuestion extends LitElement {
   /** Question, detail and choices. */
   private _renderQuestion(item: Resolved) {
     const titleId = `${this._id}-title`;
-    return html`<div class=${classMap({ body: true, moved: this._moved })}>
+    return html`<div
+      class=${classMap({
+        body: true,
+        moved: this._moved,
+        back: this._back,
+        instant: this._byKey,
+      })}
+    >
       <div class="head">
         <vu-icon class="lead" icon=${ICONS.question} aria-hidden="true"></vu-icon>
         <div>

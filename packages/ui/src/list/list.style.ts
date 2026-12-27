@@ -4,6 +4,7 @@ import {
   glassSurfaceHost,
   glassReducedTransparency,
 } from "../internals/styles/glass-surface.css.js";
+import { menuGlide } from "../internals/styles/menu-glide.css.js";
 
 export const listStyles = css`
   ${surfaceToneInteractionHost}
@@ -18,7 +19,19 @@ export const listStyles = css`
     box-sizing: border-box;
   }
 
+  ${menuGlide}
+  /* Over the surface and under the rows, which stay unpositioned. */
+  .row-glide {
+    z-index: -1;
+    border-radius: 0;
+  }
+  [part="base"][data-gliding] ::slotted(vu-listitem) {
+    --row-hover-bg: transparent;
+  }
+
   [part="base"] {
+    position: relative;
+    isolation: isolate;
     display: block;
     width: 100%;
     margin: 0;

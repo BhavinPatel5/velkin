@@ -2,7 +2,15 @@ import { html, LitElement, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { when } from "lit/directives/when.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
+import { RollingText } from "../internals/controllers/rolling-text.js";
 import { getLocale, localized, msg } from "../internals/utils/localize.js";
+import { isInMoment, playMoment } from "../internals/utils/moment.js";
+import {
+  isExpressiveMotion,
+  readMotionDurationMs,
+  readMotionEasing,
+} from "../internals/utils/motion.js";
+import { clearSparkBurst, sparkBurst } from "../internals/utils/spark-burst.js";
 import { chatReactionStyles } from "./chat-reaction.style.js";
 import type { VuChatReactionToggleDetail, VuChatSize } from "./chat-reaction.types.js";
 
@@ -48,6 +56,8 @@ export class VuChatReaction extends LitElement {
 
   static override styles = chatReactionStyles;
 
+  private readonly _roll = new RollingText(this);
+
   /** The emoji character. */
   @property({ type: String }) emoji = "";
   /** How many people reacted; hidden when zero or unset. */
@@ -73,6 +83,7 @@ export class VuChatReaction extends LitElement {
 
   private _onClick = (): void => {
     this.selected = !this.selected;
+    this._playMoment();
     this.dispatchEvent(
       new CustomEvent<VuChatReactionToggleDetail>("vu-change", {
         detail: { value: this.value || this.emoji, selected: this.selected },
@@ -82,13 +93,46 @@ export class VuChatReaction extends LitElement {
     );
   };
 
+  /** Adding a reaction pops the emoji with a ring and sparks; taking it back only stops them. */
+  private _playMoment(): void {
+    const emoji = this.renderRoot.querySelector<HTMLElement>('[part="emoji"]');
+    const spot = emoji?.parentElement;
+    if (!emoji || !spot) return;
+    if (!this.selected || !isExpressiveMotion(spot)) {
+      clearSparkBurst(spot);
+      if (isInMoment(emoji)) {
+        playMoment(
+          emoji,
+          [
+            { transform: "none", easing: readMotionEasing(emoji, "interactive") },
+            { transform: "none" },
+          ],
+          { durationMs: readMotionDurationMs(emoji, "fast") },
+        );
+      }
+      return;
+    }
+    playMoment(emoji, [
+      { transform: "none", easing: readMotionEasing(emoji, "interactive") },
+      {
+        transform: "scale(0.7) rotate(-12deg)",
+        offset: 0.22,
+        easing: readMotionEasing(emoji, "pop"),
+      },
+      { transform: "none" },
+    ]);
+    sparkBurst(spot, { color: "var(--vu-color-accent)" });
+  }
+
   private _renderContent() {
     const label = this.label.trim();
     const count = this._count;
-    return html`<span part="emoji" aria-hidden=${label ? "true" : nothing}
-        ><slot name="emoji">${this.emoji}</slot></span
+    const digits = this._roll.render(count, Number(this.count ?? 0));
+    /* The sparks sit on the wrapper, so they do not shrink and turn with the emoji. */
+    return html`<span class="spot" aria-hidden=${label ? "true" : nothing}
+        ><span part="emoji"><slot name="emoji">${this.emoji}</slot></span></span
       >${when(label, () => html`<span class="visually-hidden">${label}</span>`)}
-      ${when(count, () => html`<span part="count">${count}</span>`)}`;
+      ${when(count, () => html`<span part="count" ?data-rolling=${this._roll.active}>${digits}${count}</span>`)}`;
   }
 
   override render() {

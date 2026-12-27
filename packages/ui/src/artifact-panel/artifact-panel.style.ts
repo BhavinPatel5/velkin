@@ -121,13 +121,31 @@ export const artifactPanelStyles = css`
   }
 
   [part="body"] {
+    position: relative;
     flex: 1 1 auto;
     min-block-size: 0;
     overflow: auto;
   }
 
-  :host([view="compare"]) [part="body"] {
+  :host([view="compare"]) [part="body"],
+  .leaving[data-view="compare"] {
     padding: var(--vu-space-2);
+  }
+
+  .layer {
+    display: contents;
+  }
+
+  /* The old view over the new one, as much of it as was in sight. */
+  .leaving {
+    position: absolute;
+    inset: 0;
+    inset-block-start: var(--artifact-scroll, 0);
+    display: block;
+    box-sizing: border-box;
+    block-size: 100%;
+    overflow: hidden;
+    pointer-events: none;
   }
 
   .empty {

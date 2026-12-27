@@ -1,8 +1,10 @@
 import { css } from "lit";
 import { directionHost } from "../internals/styles/direction.css.js";
+import { digitStyles } from "../internals/styles/rolling-digits.css.js";
 
 export const badgeStyles = css`
   ${directionHost}
+  ${digitStyles}
 
   :host {
     display: inline-flex;
@@ -105,7 +107,12 @@ export const badgeStyles = css`
     transform: translate(calc(var(--badge-translate-x) * var(--vu-dir)), var(--badge-translate-y));
     transition:
       opacity var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      transform var(--vu-duration-normal) var(--vu-ease-out-cubic);
+      transform
+        calc(
+          var(--vu-duration-normal) + var(--vu-motion-amount, 0) *
+            (var(--vu-duration-slow) - var(--vu-duration-normal))
+        )
+        var(--vu-ease-pop);
   }
 
   /* After size rules so padding wins over :host([size]) [part=badge] when both match. */
@@ -123,6 +130,9 @@ export const badgeStyles = css`
     justify-content: center;
     /* Direction from the value itself: a capped count stays "99+" in RTL (no strong characters
        → LTR), while a Hebrew / Arabic text label still reads right to left. */
+    unicode-bidi: plaintext;
+  }
+  .count {
     unicode-bidi: plaintext;
   }
 
@@ -152,7 +162,10 @@ export const badgeStyles = css`
   [part="badge"].is-hidden {
     opacity: 0;
     transform: translate(calc(var(--badge-translate-x) * var(--vu-dir)), var(--badge-translate-y))
-      scale(0.6);
+      scale(calc(0.6 - 0.3 * var(--vu-motion-amount, 0)));
+    transition:
+      opacity var(--vu-duration-exit) var(--vu-ease-in-out-cubic),
+      transform var(--vu-duration-exit) var(--vu-ease-in-out-cubic);
     pointer-events: none;
   }
 
@@ -210,7 +223,8 @@ export const badgeStyles = css`
   }
 
   @media (prefers-reduced-motion: reduce) {
-    [part="badge"] {
+    [part="badge"],
+    [part="badge"].is-hidden {
       transition-duration: var(--vu-duration-instant);
     }
     [part="badge"].is-hidden {

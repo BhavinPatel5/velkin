@@ -4,6 +4,8 @@ import { customElement, property, query } from "lit/decorators.js";
 import { VuIcon } from "../icon/icon.js";
 import { ICONS } from "../internals/icon.js";
 import { msg, str } from "../internals/utils/localize.js";
+import { MovingMark } from "../internals/utils/moving-mark.js";
+import { captureTabs } from "./internals/document-tabs-motion.js";
 import type { VuDocumentTab, VuDocumentTabsDetail } from "./document-tabs.types.js";
 import { documentTabsStyles } from "./document-tabs.style.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
@@ -45,9 +47,31 @@ export class VuDocumentTabs extends LitElement {
 
   @query('[part="list"]') private _list?: HTMLElement;
 
-  protected override updated(changed: PropertyValues): void {
+  private readonly _mark = new MovingMark(this, {
+    track: '[part="list"]',
+    marked: ".selected",
+    className: "mark",
+  });
+  /** Slides the tabs after a closed one into its place; set while a render removes tabs. */
+  private _closeGap: (() => void) | null = null;
+  /** Closed with the Delete key: its gap closes at once. */
+  private _deleted: string | null = null;
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    if (!changed.has("tabs") || !this.hasUpdated) return;
+    const now = new Set(this.tabs.map((tab) => tab.value));
+    const gone = (changed.get("tabs") ?? []).filter((tab) => !now.has(tab.value));
+    const byKey = gone.some((tab) => tab.value === this._deleted);
+    this._deleted = null;
+    if (gone.length && !byKey && this._list) this._closeGap = captureTabs(this._list);
+  }
+
+  protected override updated(changed: PropertyValues<this>): void {
     if (changed.has("value") || changed.has("tabs")) {
       this._tabEl(this.value)?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+      this._mark.settle();
+      this._closeGap?.();
+      this._closeGap = null;
     }
   }
 
@@ -69,16 +93,18 @@ export class VuDocumentTabs extends LitElement {
     );
   }
 
-  private _activate(value: string, focus = false) {
+  private _activate(value: string, focus = false, press?: MouseEvent) {
     if (value !== this.value) {
+      if (press) this._mark.capture(press);
       this.value = value;
       this._emit("vu-change", value);
     }
     if (focus) void this.updateComplete.then(() => this._tabEl(value)?.focus());
   }
 
-  private _close(tab: VuDocumentTab) {
+  private _close(tab: VuDocumentTab, byKey = false) {
     if (tab.closable === false) return;
+    this._deleted = byKey ? tab.value : null;
     this._emit("vu-close", tab.value);
   }
 
@@ -95,7 +121,7 @@ export class VuDocumentTabs extends LitElement {
     else if (e.key === "End") to = n - 1;
     else if (e.key === "Delete") {
       e.preventDefault();
-      this._close(this.tabs[index]!);
+      this._close(this.tabs[index]!, true);
       return;
     }
     if (to < 0) return;
@@ -156,7 +182,7 @@ export class VuDocumentTabs extends LitElement {
                 aria-selected=${selected ? "true" : "false"}
                 aria-keyshortcuts=${closable ? "Delete" : nothing}
                 title=${tab.detail ? `${tab.detail}/${tab.label}` : tab.label}
-                @click=${() => this._activate(tab.value)}
+                @click=${(e: MouseEvent) => this._activate(tab.value, false, e)}
                 @auxclick=${(e: MouseEvent) => {
                   if (e.button === 1) {
                     e.preventDefault();

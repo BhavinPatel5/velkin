@@ -122,8 +122,10 @@ export const dialogStyles = css`
   dialog[popover]::before {
     content: "";
     position: fixed;
-    inset: -100vmax;
+    /* Still covers the screen when the panel shrinks into its opener. */
+    inset: -600vmax;
     z-index: -1;
+    pointer-events: auto;
   }
 
   /* Scrim: faded by WAAPI (scrim.ts) on open / close; never a CSS transition. */

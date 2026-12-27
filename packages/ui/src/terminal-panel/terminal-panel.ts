@@ -9,6 +9,7 @@ import { VuDropdownItem } from "../dropdown-item/dropdown-item.js";
 import { ICONS } from "../internals/icon.js";
 import { msg, str } from "../internals/utils/localize.js";
 import { ansiStyles, renderAnsi } from "../internals/ai/ansi.js";
+import { MovingMark } from "../internals/utils/moving-mark.js";
 import { isComposingKey } from "../internals/utils/composition.js";
 import type {
   VuTerminalInputDetail,
@@ -90,6 +91,12 @@ export class VuTerminalPanel extends LitElement {
   /** Session ids of the panes as last rendered. */
   private _shown: string[] = [];
 
+  private readonly _mark = new MovingMark(this, {
+    track: '[part="tabs"]',
+    marked: '.selected [role="tab"]',
+    className: "mark",
+  });
+
   private get _active(): VuTerminalSession | undefined {
     return this.sessions.find((s) => s.id === this.value) ?? this.sessions[0];
   }
@@ -108,11 +115,13 @@ export class VuTerminalPanel extends LitElement {
         else if (this._shown[i] !== id) pre.scrollTop = this._scrollTop.get(id) ?? 0;
       });
       this._shown = panes.map((pre) => pre.dataset.id!);
+      this._mark.settle();
     }
   }
 
-  private _select(id: string) {
+  private _select(id: string, press?: MouseEvent) {
     if (id === this._active?.id) return;
+    if (press) this._mark.capture(press);
     this.value = id;
     this._emit<VuTerminalSessionDetail>("vu-select", { id });
   }
@@ -255,7 +264,7 @@ ${renderAnsi(s.output)}</pre>
                   role="tab"
                   aria-selected=${selected ? "true" : "false"}
                   tabindex=${selected ? 0 : -1}
-                  @click=${() => this._select(s.id)}
+                  @click=${(e: MouseEvent) => this._select(s.id, e)}
                 >
                   <vu-icon
                     icon=${s.kind === "agent" ? ICONS.sparkles : ICONS.terminal}

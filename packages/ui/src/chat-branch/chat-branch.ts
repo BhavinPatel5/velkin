@@ -6,6 +6,7 @@ import { VuIcon } from "../icon/icon.js";
 import { ICONS } from "../internals/icon.js";
 import { msg } from "../internals/utils/localize.js";
 import type { VuChatBranchChangeDetail, VuChatSize } from "../internals/ai/chat-types.js";
+import { RollingText } from "../internals/controllers/rolling-text.js";
 import { chatBranchStyles } from "./chat-branch.style.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
@@ -46,6 +47,8 @@ export class VuChatBranch extends LitElement {
   /** Next version accessible name. */
   @property({ type: String }) nextLabel = "";
 
+  private readonly _roll = new RollingText(this);
+
   private _emit(next: number) {
     const total = Math.max(1, this.total | 0);
     const index = Math.min(Math.max(0, next), total - 1);
@@ -65,6 +68,8 @@ export class VuChatBranch extends LitElement {
     const prev =
       this.prevLabel.trim() || msg("Previous Version", { desc: "Previous AI reply version." });
     const next = this.nextLabel.trim() || msg("Next Version", { desc: "Next AI reply version." });
+    const position = `${index + 1} / ${total}`;
+    const digits = this._roll.render(position, index);
     return html`
       <div part="base">
         <vu-button
@@ -77,7 +82,9 @@ export class VuChatBranch extends LitElement {
         >
           <vu-icon icon=${ICONS.chevronLeft}></vu-icon>
         </vu-button>
-        <span part="meta">${index + 1} / ${total}</span>
+        <span part="meta"
+          ><span ?data-rolling=${this._roll.active}>${digits}${position}</span></span
+        >
         <vu-button
           part="next"
           size=${this.size}

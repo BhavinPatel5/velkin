@@ -162,7 +162,8 @@ export const radioStyles = css`
     border-radius: var(--vu-radius-full);
     background-color: currentColor;
     opacity: 0;
-    scale: 0.5;
+    /* Expressive themes grow the dot from nothing. */
+    scale: calc(0.5 * (1 - var(--vu-motion-amount, 0)));
   }
 
   .radio-hint,
@@ -183,9 +184,25 @@ export const radioStyles = css`
 
   ${selectionCard(".rdx")}
 
+  /* Leaving: the dot keeps its colour while it fades. */
+  .rdx:not(.checked) .ring::after {
+    background-color: var(--vu-color-accent-foreground);
+  }
   .rdx.checked .ring::after {
     opacity: 1;
     scale: 1;
+  }
+
+  /* A pressed radio's dot springs in; one chosen with the arrow keys only appears. */
+  input:not(:focus-visible) + .rdx.checked .ring::after {
+    transition:
+      opacity var(--toggle-glyph-duration) var(--vu-ease-out-cubic),
+      scale
+        calc(
+          var(--toggle-glyph-duration) + var(--vu-motion-amount, 0) *
+            (var(--vu-duration-slow) - var(--toggle-glyph-duration))
+        )
+        var(--vu-ease-pop);
   }
 
   :host([validationactive][showerrors]:is(:invalid, [invalid])) .error-message {
@@ -194,7 +211,8 @@ export const radioStyles = css`
 
   @media (prefers-reduced-motion: reduce) {
     /* The module's reset covers child elements, not the ::after dot. */
-    .rdx .ring::after {
+    .rdx .ring::after,
+    input:not(:focus-visible) + .rdx.checked .ring::after {
       transition-duration: var(--vu-duration-instant);
     }
   }

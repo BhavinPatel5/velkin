@@ -1,9 +1,11 @@
 import { css } from "lit";
 import { forcedColorsFocusRing } from "../internals/styles/forced-colors.css.js";
+import { digitStyles } from "../internals/styles/rolling-digits.css.js";
 import { codeSyntaxStyles } from "../internals/ai/code-highlight.js";
 
 export const codeDiffStyles = [
   codeSyntaxStyles,
+  digitStyles,
   css`
     :host {
       display: block;
@@ -170,6 +172,53 @@ export const codeDiffStyles = [
       background: var(--vu-color-fill-secondary);
       color: var(--vu-color-foreground);
       font-weight: var(--vu-font-weight-medium);
+    }
+
+    .fold {
+      display: inline-grid;
+      flex: 0 0 auto;
+      place-items: center;
+      inline-size: 1.5rem;
+      block-size: 1.5rem;
+      padding: 0;
+      border: 0;
+      border-radius: var(--vu-radius-sm);
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+    }
+
+    .fold vu-icon {
+      font-size: 0.75rem;
+      transition: rotate var(--vu-duration-fast) var(--vu-ease-out-cubic);
+    }
+
+    .fold[aria-expanded="true"] vu-icon {
+      rotate: 90deg;
+    }
+
+    :host(:dir(rtl)) .fold[aria-expanded="false"] vu-icon {
+      rotate: 180deg;
+    }
+
+    @media (hover: hover) {
+      .fold:hover {
+        background: var(--vu-color-fill-secondary);
+        color: var(--vu-color-foreground);
+      }
+    }
+
+    .fold:focus-visible {
+      outline: none;
+      box-shadow: var(--vu-focus-ring);
+    }
+
+    ${forcedColorsFocusRing(".fold:focus-visible")}
+
+    @media (prefers-reduced-motion: reduce) {
+      .fold vu-icon {
+        transition: none;
+      }
     }
 
     .hunk-actions {

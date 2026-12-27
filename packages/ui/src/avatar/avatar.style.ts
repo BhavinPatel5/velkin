@@ -117,8 +117,13 @@ export const avatarStyles = css`
     object-fit: cover;
     object-position: center;
     color: transparent;
-    /* The photo fades in over the initials instead of popping. */
-    transition: opacity var(--vu-duration-normal) var(--vu-ease-out-cubic);
+  }
+  /* A photo that comes late fades in over the initials, which stay until it covers them. */
+  [part="avatar"][data-fade] > [part="image"] {
+    transition: opacity var(--vu-duration-slow) var(--vu-ease-out-cubic);
+  }
+  [part="avatar"][data-fade] > [part="fallback"] {
+    transition: display var(--vu-duration-slow) allow-discrete;
   }
   /* Keep a layout box while loading (opacity, not display:none) so the browser
      still fetches the lazy image; display:none would defer it forever. */
@@ -160,7 +165,8 @@ export const avatarStyles = css`
   /* User preferences */
   @media (prefers-reduced-motion: reduce) {
     [part="avatar"],
-    [part="image"] {
+    [part="avatar"][data-fade] > [part="image"],
+    [part="avatar"][data-fade] > [part="fallback"] {
       transition-duration: var(--vu-duration-instant);
     }
   }

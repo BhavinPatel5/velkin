@@ -14,6 +14,8 @@ import {
   panelRowStyles,
   splitPath,
 } from "../internals/ai/file-kind.js";
+import { captureKeyed, glideKeyed, type KeyedRects } from "../internals/utils/keyed-glide.js";
+import { readMotionDurationMs, readMotionEasing } from "../internals/utils/motion.js";
 import type { VuScmCommitDetail, VuScmFile, VuScmFileDetail } from "./source-control.types.js";
 import { sourceControlStyles } from "./source-control.style.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
@@ -26,6 +28,9 @@ export type {
 } from "./source-control.types.js";
 
 type Section = "staged" | "changes";
+
+/** How long the commit button shows its tick. */
+const COMMITTED_MS = 1600;
 
 /**
  * @element vu-source-control
@@ -87,7 +92,68 @@ export class VuSourceControl extends LitElement {
   /** The focused element before an update, with its section and its place there (-1: the header). */
   private _focused: { el: Element; section: string; index: number } | null = null;
 
+  /** Files in the commit the app is making, until they leave both lists. */
+  private _committing: string[] | null = null;
+  /** Size of the commit that has just succeeded: the button shows its tick. */
+  @state() private _committed = 0;
+  private _committedTimer = 0;
+
+  /** The pointer staged or unstaged something: the next lists glide. */
+  private _pressed = false;
+  private _before: { rects: KeyedRects; staged: Set<string> } | null = null;
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    clearTimeout(this._committedTimer);
+    this._committed = 0;
+  }
+
+  private _settleCommit(): void {
+    const files = this._committing;
+    if (!files) return;
+    const has = (list: VuScmFile[]) => list.some((f) => files.includes(f.path));
+    if (has(this.staged)) return;
+    this._committing = null;
+    /* Back among the changes: unstaged, not committed. */
+    if (has(this.changes)) return;
+    this._committed = files.length;
+    clearTimeout(this._committedTimer);
+    this._committedTimer = window.setTimeout(() => (this._committed = 0), COMMITTED_MS);
+  }
+
+  private _capture(staged: VuScmFile[]): void {
+    const rects = this._pressed ? captureKeyed(this.renderRoot) : null;
+    this._pressed = false;
+    this._before = rects && { rects, staged: new Set(staged.map((f) => f.path)) };
+  }
+
+  private _glide(): void {
+    const before = this._before;
+    this._before = null;
+    if (!before) return;
+    const timing = {
+      duration: readMotionDurationMs(this, "normal"),
+      easing: readMotionEasing(this, "interactive"),
+    };
+    const staged = new Set(this.staged.map((f) => f.path));
+    for (const el of glideKeyed(this.renderRoot, before.rects)) {
+      const path = el.dataset["key"]!;
+      if (staged.has(path) === before.staged.has(path)) continue;
+      /* Passes over the rows between its old and its new place. */
+      const over: Keyframe = { zIndex: 1, background: "var(--vu-color-surface)" };
+      el.animate([over, over], timing);
+    }
+    for (const head of this.renderRoot.querySelectorAll<HTMLElement>(".section-head")) {
+      if (!before.rects.has(head.dataset["key"]!)) head.animate?.([{ opacity: 0 }, {}], timing);
+    }
+  }
+
   protected override willUpdate(changed: PropertyValues<this>): void {
+    if (this._committed && this._canCommit) this._committed = 0;
+    if (this.hasUpdated && (changed.has("staged") || changed.has("changes"))) {
+      this._settleCommit();
+      this._capture(changed.get("staged") ?? this.staged);
+    }
     this._focused = null;
     const el = this.shadowRoot?.activeElement;
     this._action = el?.matches('[part="commit"], .generate') ? (el as HTMLButtonElement) : null;
@@ -106,7 +172,9 @@ export class VuSourceControl extends LitElement {
   private _action: HTMLButtonElement | null = null;
 
   protected override updated(): void {
-    if (this._action?.disabled) {
+    this._glide();
+    /* The commit button is not disabled yet while it shows its tick. */
+    if (this._action?.disabled || (this._committed && this._action?.matches('[part="commit"]'))) {
       this.renderRoot.querySelector<HTMLElement>('[part="message"]')?.focus();
     }
     const focused = this._focused;
@@ -134,7 +202,13 @@ export class VuSourceControl extends LitElement {
 
   private _commit() {
     if (!this._canCommit) return;
+    this._committing = this.staged.map((f) => f.path);
     this._emit<VuScmCommitDetail>("vu-commit", { message: this.message.trim() });
+  }
+
+  private _move(e: MouseEvent, stage: boolean, path: string) {
+    this._pressed = e.detail > 0;
+    this._emit<VuScmFileDetail>(stage ? "vu-stage" : "vu-unstage", { path });
   }
 
   private _file(f: VuScmFile, section: Section) {
@@ -144,7 +218,8 @@ export class VuSourceControl extends LitElement {
     const actionName = stage
       ? msg(str`Stage ${base}`, { desc: "Stage one file." })
       : msg(str`Unstage ${base}`, { desc: "Unstage one file." });
-    return html`<li part="file">
+    const both = [this.staged, this.changes].every((list) => list.some((o) => o.path === f.path));
+    return html`<li part="file" data-key=${both ? `${section}/${f.path}` : f.path}>
       <button
         type="button"
         class="row-btn"
@@ -168,7 +243,7 @@ export class VuSourceControl extends LitElement {
         class="icon-btn"
         aria-label=${actionName}
         title=${actionName}
-        @click=${() => this._emit<VuScmFileDetail>(stage ? "vu-stage" : "vu-unstage", { path: f.path })}
+        @click=${(e: MouseEvent) => this._move(e, stage, f.path)}
       >
         <vu-icon icon=${stage ? ICONS.increment : ICONS.decrement} aria-hidden="true"></vu-icon>
       </button>
@@ -183,7 +258,7 @@ export class VuSourceControl extends LitElement {
       ? msg("Stage All Changes", { desc: "Stage every file." })
       : msg("Unstage All", { desc: "Unstage every file." });
     return html`<section part="section" data-section=${section}>
-      <div class="section-head">
+      <div class="section-head" data-key=${`:${section}`}>
         <button
           type="button"
           class="row-btn"
@@ -208,7 +283,7 @@ export class VuSourceControl extends LitElement {
           class="icon-btn"
           aria-label=${allName}
           title=${allName}
-          @click=${() => this._emit<VuScmFileDetail>(stage ? "vu-stage" : "vu-unstage", { path: "" })}
+          @click=${(e: MouseEvent) => this._move(e, stage, "")}
         >
           <vu-icon icon=${stage ? ICONS.increment : ICONS.decrement} aria-hidden="true"></vu-icon>
         </button>
@@ -230,10 +305,11 @@ export class VuSourceControl extends LitElement {
             desc: "Sync button name.",
           })
         : msg("Sync", { desc: "Push and pull." });
+    const commitCount = this._committed || this.staged.length;
     const commitText =
-      this.staged.length === 1
+      commitCount === 1
         ? msg("Commit 1 file", { desc: "Commit button." })
-        : msg(str`Commit ${this.staged.length} files`, { desc: "Commit button." });
+        : msg(str`Commit ${commitCount} files`, { desc: "Commit button." });
     return html`
       <div part="base">
         <div class="branch-row">
@@ -297,7 +373,8 @@ export class VuSourceControl extends LitElement {
           size="sm"
           color="primary"
           block
-          ?disabled=${!this._canCommit}
+          status=${this._committed ? "success" : "idle"}
+          ?disabled=${!this._canCommit && !this._committed}
           @click=${this._commit}
         >
           <vu-icon slot="start" icon=${ICONS.check} aria-hidden="true"></vu-icon>${commitText}

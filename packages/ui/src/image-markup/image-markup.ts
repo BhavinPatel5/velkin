@@ -8,6 +8,7 @@ import { msg } from "../internals/utils/localize.js";
 import { safeCssValue } from "../internals/utils/css-value.js";
 import { resolveIsRtl } from "../internals/utils/dir.js";
 import { isComposingKey } from "../internals/utils/composition.js";
+import { drawShape } from "./internals/image-markup-motion.js";
 import type {
   VuMarkupCrop,
   VuMarkupDoneDetail,
@@ -70,6 +71,8 @@ export class VuImageMarkup extends LitElement {
   @state() private _textAt: { x: number; y: number } | null = null;
   private _undo: State[] = [];
   private _redo: State[] = [];
+  /** The last mark came back by Redo; one that was drawn by hand is there already. */
+  private _drawLast = false;
 
   @query("img") private _img!: HTMLImageElement;
   @query("svg") private _svg!: SVGSVGElement;
@@ -85,6 +88,13 @@ export class VuImageMarkup extends LitElement {
       this._draft = null;
       this._textAt = null;
     }
+  }
+
+  protected override updated(): void {
+    if (!this._drawLast) return;
+    this._drawLast = false;
+    const shape = this._svg?.children[this._shapes.length - 1];
+    if (shape) drawShape(this, shape);
   }
 
   /** Marks so far. */
@@ -112,6 +122,7 @@ export class VuImageMarkup extends LitElement {
   redo() {
     const next = this._redo.pop();
     if (!next) return;
+    this._drawLast = next.shapes.length > this._shapes.length;
     this._undo.push({ shapes: this._shapes, crop: this._crop });
     this._shapes = next.shapes;
     this._crop = next.crop;
@@ -206,9 +217,10 @@ export class VuImageMarkup extends LitElement {
   };
 
   /** The last step disables its own button: focus goes to the opposite one. */
-  private async _step(e: Event, run: () => void) {
+  private async _step(e: MouseEvent, run: () => void) {
     const button = e.currentTarget as HTMLButtonElement;
     run();
+    if (!e.detail) this._drawLast = false;
     await this.updateComplete;
     if (!button.disabled) return;
     this.renderRoot.querySelector<HTMLElement>(".step:not(:disabled)")?.focus();
@@ -226,6 +238,7 @@ export class VuImageMarkup extends LitElement {
       e.preventDefault();
       if (e.shiftKey) this.redo();
       else this.undo();
+      this._drawLast = false;
     }
   };
 
@@ -364,7 +377,7 @@ export class VuImageMarkup extends LitElement {
             aria-label=${msg("Undo", { desc: "Undo a change." })}
             title=${msg("Undo", { desc: "Undo a change." })}
             ?disabled=${!this._undo.length}
-            @click=${(e: Event) => this._step(e, () => this.undo())}
+            @click=${(e: MouseEvent) => this._step(e, () => this.undo())}
           >
             <vu-icon icon=${ICONS.undo} aria-hidden="true"></vu-icon>
           </button>
@@ -374,7 +387,7 @@ export class VuImageMarkup extends LitElement {
             aria-label=${msg("Redo", { desc: "Redo a change." })}
             title=${msg("Redo", { desc: "Redo a change." })}
             ?disabled=${!this._redo.length}
-            @click=${(e: Event) => this._step(e, () => this.redo())}
+            @click=${(e: MouseEvent) => this._step(e, () => this.redo())}
           >
             <vu-icon icon=${ICONS.redo} aria-hidden="true"></vu-icon>
           </button>

@@ -16,7 +16,9 @@ import {
   devWarnOnceForHost,
 } from "../internals/utils/dev-warn.js";
 import { vuAnimate } from "../internals/utils/lit-animate.js";
+import { drawIn } from "../internals/utils/draw-in.js";
 import { flipRemove } from "../internals/utils/flip-layout.js";
+import { readMotionDurationMs } from "../internals/utils/motion.js";
 import { handOffFocusBeforeRemoval } from "./internals/focus-handoff.js";
 import type {
   VuAlertCloseDetail,
@@ -257,6 +259,21 @@ export class VuAlert extends LitElement {
     if (changed.has("_isClosing")) {
       this._layoutAnim.setMotionDisabled(this._isClosing);
     }
+    this._drawIcon();
+  }
+
+  /** Status icon of the last update; `undefined` before the first one. */
+  private _shownIcon: string | null | undefined;
+
+  /** The status icon draws in with the alert and when it changes, but not while the page loads. */
+  private _drawIcon(): void {
+    const before = this._shownIcon;
+    const icon = (this._shownIcon = this._resolvedIcon);
+    if (!icon || icon === before) return;
+    if (before === undefined && document.readyState !== "complete") return;
+    const el = this.renderRoot.querySelector<HTMLElement>('[part="icon"]');
+    /* A new alert fades in first, or the start of the line would not be seen. */
+    if (el) drawIn(el, before === undefined ? readMotionDurationMs(this, "fast") : 0);
   }
 
   /**

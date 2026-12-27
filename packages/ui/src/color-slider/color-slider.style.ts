@@ -163,6 +163,13 @@ export const colorSliderStyles = css`
     hover: ':host(:not([disabled]):not([readonly])) [part="track"]:hover [part="thumb"]',
     active: ':host(:not([disabled]):not([readonly])) [part="track"]:active [part="thumb"]',
   })}
+  /* Held: the handle comes up from the surface, so the finger does not hide the colour. */
+  :host(:not([disabled]):not([readonly])) [part="track"]:active [part="thumb"] {
+    --value-thumb-press-scale: 1.25;
+    --value-thumb-shadow:
+      0 0 0 var(--vu-border-width) color-mix(in oklab, var(--vu-black) 40%, transparent),
+      var(--vu-shadow-overlay);
+  }
 
   [part="thumb"] {
     position: absolute;

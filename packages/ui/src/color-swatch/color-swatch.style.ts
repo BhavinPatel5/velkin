@@ -89,9 +89,16 @@ export const colorSwatchStyles = css`
     cursor: default;
     color: inherit;
     font: inherit;
+    /* The selected ring waits here: in expressive themes it starts under the edge and grows out. */
+    outline: var(--vu-border-width-emphasis) solid transparent;
+    outline-offset: calc(
+      var(--vu-space-half) - var(--vu-motion-amount, 0) *
+        (var(--vu-space-half) + 2 * var(--vu-border-width-emphasis))
+    );
     transition:
       box-shadow var(--vu-duration-fast) var(--vu-ease-out-cubic),
       outline-color var(--vu-duration-fast) var(--vu-ease-out-cubic),
+      outline-offset var(--vu-duration-exit) var(--vu-ease-out-cubic),
       var(--press-transition);
   }
 
@@ -160,18 +167,50 @@ export const colorSwatchStyles = css`
   }
 
   /* Selected: foreground ring in the gap, readable on white, dark and transparent swatches. */
-  :host([selected]:not(:focus-visible)) [part="base"]:not(:focus-visible) {
-    outline: var(--vu-border-width-emphasis) solid var(--color-swatch-selected-ring);
+  :host([selected]) [part="base"] {
     outline-offset: var(--vu-space-half);
+    transition:
+      box-shadow var(--vu-duration-fast) var(--vu-ease-out-cubic),
+      outline-color var(--vu-duration-fast) var(--vu-ease-out-cubic),
+      outline-offset var(--vu-duration-slow) var(--vu-ease-pop),
+      var(--press-transition);
   }
-  :host([selected]) [part="base"]::after {
+  :host([selected]:not(:focus-visible)) [part="base"]:not(:focus-visible) {
+    outline-color: var(--color-swatch-selected-ring);
+  }
+  /* A picker's own ring is travelling between two swatches. */
+  :host([data-ring-away][data-ring-away]) [part="base"][part][part] {
+    outline-color: transparent;
+    transition: var(--press-transition);
+  }
+  /* The tick fades; in expressive themes it is also uncovered along its stroke. */
+  [part="base"]::after {
     content: "";
     position: absolute;
     inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    clip-path: inset(0 calc(var(--vu-motion-amount, 0) * 100%) 0 0);
+    transition:
+      opacity var(--vu-duration-exit) var(--vu-ease-out-cubic),
+      clip-path var(--vu-duration-exit) var(--vu-ease-out-cubic);
+  }
+  :host([selected]) [part="base"]::after {
+    opacity: 1;
+    clip-path: inset(0);
+    transition:
+      opacity var(--vu-duration-fast) var(--vu-ease-out-cubic),
+      clip-path var(--vu-duration-slow) var(--vu-ease-in-out-cubic);
+  }
+  /* Arrow keys move the selection at once. */
+  :host([selected]:focus-visible) [part="base"],
+  :host([selected]:focus-visible) [part="base"]::after {
+    transition: none;
+  }
+  :host([selected]) [part="base"]::after {
     /* White check on dark / saturated swatches, black on light ones (white, yellow, pastel). */
     background-color: var(--vu-white);
     background-color: oklch(from var(--color-swatch-color) clamp(0, (0.78 - l) * 1000, 1) 0 0);
-    pointer-events: none;
     filter: drop-shadow(0 0 1px color-mix(in oklab, var(--vu-black) 55%, transparent))
       drop-shadow(0 1px 2px color-mix(in oklab, var(--vu-black) 35%, transparent));
     -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='5 12.5 10 17.5 19 7'/></svg>");
@@ -185,7 +224,10 @@ export const colorSwatchStyles = css`
   }
 
   @media (prefers-reduced-motion: reduce) {
-    [part="base"] {
+    :host [part="base"],
+    :host [part="base"]::after,
+    :host([selected]) [part="base"],
+    :host([selected]) [part="base"]::after {
       transition-duration: var(--vu-duration-instant);
     }
   }

@@ -3,9 +3,11 @@
  * - `exit`: overlay / dismiss exits (`var(--vu-duration-fast)` by default; always faster than enter).
  * - `pulse`: idle loader period (skeleton, indeterminate progress); never an overlay duration.
  * - `spin`: spinner rotation period.
+ * - `moment`: one signature moment (hop, pop, sparks).
+ * - `step`: delay between neighbours in a wave.
  */
 export type MotionDurationToken =
-  "instant" | "fast" | "normal" | "slow" | "exit" | "pulse" | "spin";
+  "instant" | "fast" | "normal" | "slow" | "exit" | "pulse" | "spin" | "moment" | "step";
 
 /** A duration token name, or its full custom property (`"--vu-duration-exit"`). */
 export type MotionDurationInput = MotionDurationToken | `--vu-duration-${MotionDurationToken}`;
@@ -19,8 +21,10 @@ export type MotionEnterDurationToken = "fast" | "normal" | "slow";
  * - `exit`: dismiss / close in place (`--vu-ease-in-out-cubic`).
  * - `leave`: exits that travel off-screen, e.g. sheets (`--vu-ease-in-cubic`).
  * - `interactive`: state changes and repositioning (`--vu-ease-out-cubic`).
+ * - `snap`: moments that answer a press (`--vu-ease-snap`).
+ * - `pop`: slight overshoot in expressive themes, `interactive` in calm ones (`--vu-ease-pop`).
  */
-export type MotionEasingRole = "enter" | "exit" | "leave" | "interactive";
+export type MotionEasingRole = "enter" | "exit" | "leave" | "interactive" | "snap" | "pop";
 
 /** Fallback ms values when theme vars are unavailable (match `vu-theme-core`). */
 export const MOTION_DURATION_MS: Record<MotionDurationToken, number> = {
@@ -31,6 +35,8 @@ export const MOTION_DURATION_MS: Record<MotionDurationToken, number> = {
   exit: 120,
   pulse: 1800,
   spin: 1000,
+  moment: 420,
+  step: 60,
 };
 
 /** Token read before the static fallback when a theme predates the token (exit → fast). */
@@ -43,6 +49,8 @@ const MOTION_EASING_FALLBACK: Record<MotionEasingRole, string> = {
   exit: "cubic-bezier(0.645, 0.045, 0.355, 1)",
   leave: "cubic-bezier(0.55, 0.055, 0.675, 0.19)",
   interactive: "cubic-bezier(0.215, 0.61, 0.355, 1)",
+  snap: "cubic-bezier(0.16, 1, 0.3, 1)",
+  pop: "cubic-bezier(0.215, 0.61, 0.355, 1)",
 };
 
 const MOTION_EASING_TOKEN: Record<MotionEasingRole, string> = {
@@ -50,6 +58,8 @@ const MOTION_EASING_TOKEN: Record<MotionEasingRole, string> = {
   exit: "in-out-cubic",
   leave: "in-cubic",
   interactive: "out-cubic",
+  snap: "snap",
+  pop: "pop",
 };
 
 /** Role read before the static fallback when a theme predates the token (in-cubic → in-out-cubic). */
@@ -75,6 +85,11 @@ export const MOTION_SPRING = {
 export function prefersReducedMotion(): boolean {
   if (typeof window === "undefined" || !window.matchMedia) return false;
   return window.matchMedia(REDUCED_MOTION_QUERY).matches;
+}
+
+/** True when `theme.motion` is `"expressive"` around `scope` and motion is not reduced. */
+export function isExpressiveMotion(scope?: Element | null): boolean {
+  return !prefersReducedMotion() && Number(readCssCustomProperty(scope, "--vu-motion-amount")) > 0;
 }
 
 /** Zeroes duration when reduced motion is preferred. */

@@ -35,6 +35,9 @@ export const citationStyles = [
       text-decoration: none;
       white-space: nowrap;
       cursor: pointer;
+      transition:
+        background-color var(--vu-duration-fast) var(--vu-ease-out-cubic),
+        color var(--vu-duration-fast) var(--vu-ease-out-cubic);
     }
 
     [part="chip"]:focus-visible {
@@ -44,10 +47,19 @@ export const citationStyles = [
 
     ${forcedColorsFocusRing('[part="chip"]:focus-visible')}
 
+    /* Also while the pointer is on the sources: the card is in the top layer, where hovering it
+       does not count as hovering the tooltip. */
     @media (hover: hover) {
-      [part="chip"]:hover {
+      [part="chip"]:hover,
+      vu-tooltip:has(> [part="card"]:hover) [part="chip"] {
         background: var(--vu-color-fill);
         color: var(--vu-color-foreground);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      [part="chip"] {
+        transition-duration: var(--vu-duration-instant);
       }
     }
 

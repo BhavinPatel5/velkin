@@ -164,6 +164,7 @@ export function renderCarouselDots(
           `;
         },
       )}
+      <span class="dot-mark" aria-hidden="true"></span>
     </div>
   `;
 }

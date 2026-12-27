@@ -6,6 +6,7 @@ import { avatarStyles } from "./avatar.style.js";
 import type { VuAvatarColor, VuAvatarRadius, VuAvatarSize } from "./avatar.types.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 import { devWarnInvalidPropValue } from "../internals/utils/dev-warn.js";
+import { MOTION_DURATION_MS } from "../internals/utils/motion.js";
 
 export type { VuAvatarColor, VuAvatarRadius, VuAvatarSize } from "./avatar.types.js";
 
@@ -142,6 +143,10 @@ export class VuAvatar extends LitElement {
   @state()
   private _imageLoaded = false;
 
+  /** When the photo was asked for, and whether it took long enough for the fallback to be seen. */
+  private _askedAt = 0;
+  private _imageFades = false;
+
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("radius") && !AVATAR_RADII.includes(this.radius)) {
       devWarnInvalidPropValue(this, "radius", this.radius, AVATAR_RADII, "full");
@@ -150,6 +155,8 @@ export class VuAvatar extends LitElement {
     if (changed.has("src")) {
       this._imageError = false;
       this._imageLoaded = false;
+      this._imageFades = false;
+      this._askedAt = performance.now();
     }
     if (changed.has("disabled")) {
       if (this.disabled) {
@@ -201,6 +208,9 @@ export class VuAvatar extends LitElement {
   };
 
   private _onImageLoad = (): void => {
+    if (!this._imageLoaded) {
+      this._imageFades = performance.now() - this._askedAt > MOTION_DURATION_MS.fast;
+    }
     this._imageError = false;
     this._imageLoaded = true;
   };
@@ -214,7 +224,7 @@ export class VuAvatar extends LitElement {
     const fallbackName = !imageReady && accessibleName ? accessibleName : "";
 
     return html`
-      <div part="avatar">
+      <div part="avatar" ?data-fade=${imageReady && this._imageFades}>
         ${
           showImage
             ? html`<img

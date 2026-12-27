@@ -109,6 +109,22 @@ export const waveformStyles = css`
     margin-inline-end: calc(var(--waveform-knob) / -2);
   }
 
+  /* From one reported position to the next, at the pace of the sound. */
+  .playing > [part="bars"] > span {
+    transition: background-color var(--fill-time) var(--vu-ease-linear);
+  }
+  .playing .fill,
+  .playing > .playhead {
+    transition: translate var(--fill-time) var(--vu-ease-linear);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .playing > [part="bars"] > span,
+    .playing .fill,
+    .playing > .playhead {
+      transition: none;
+    }
+  }
+
   .seekable {
     cursor: pointer;
     touch-action: pan-y;

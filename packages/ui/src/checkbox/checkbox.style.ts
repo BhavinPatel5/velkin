@@ -160,6 +160,12 @@ export const checkboxStyles = css`
     justify-content: center;
   }
 
+  /* Expressive themes draw the tick like a pen stroke and grow the dash from its middle; calm
+     ones fade and scale both. */
+  :host {
+    --_draw: var(--vu-motion-amount, 0);
+    --_glyph-off: calc(0.5 + 0.5 * var(--_draw));
+  }
   .box svg.checkmark {
     position: absolute;
     inset: 0;
@@ -172,7 +178,16 @@ export const checkboxStyles = css`
     stroke-linecap: round;
     stroke-linejoin: round;
     opacity: 0;
-    scale: 0.5;
+    scale: var(--_glyph-off);
+  }
+  .checkmark polyline {
+    stroke-dasharray: 1;
+    stroke-dashoffset: var(--_draw);
+    transition: stroke-dashoffset var(--vu-duration-exit) var(--vu-ease-in-out-cubic);
+  }
+  .cbx.checked .checkmark polyline {
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset var(--vu-duration-enter) var(--vu-ease-out-cubic);
   }
 
   .indeterminate-line {
@@ -182,7 +197,7 @@ export const checkboxStyles = css`
     background-color: currentColor;
     border-radius: var(--vu-border-width);
     opacity: 0;
-    scale: 0.5 1;
+    scale: calc(0.5 - 0.5 * var(--_draw)) 1;
   }
 
   .checkbox-hint,
@@ -209,12 +224,19 @@ export const checkboxStyles = css`
 
   :host([indeterminate]) .cbx .box svg.checkmark {
     opacity: 0;
-    scale: 0.5;
+    scale: var(--_glyph-off);
   }
 
   :host([indeterminate]) .indeterminate-line {
     opacity: 1;
     scale: 1;
+  }
+
+  /* A checkbox group sets the delay while it changes several boxes at once. */
+  .cbx .box,
+  .cbx .box svg.checkmark,
+  .cbx .box .checkmark polyline {
+    transition-delay: var(--checkbox-wave-delay, var(--vu-duration-instant));
   }
 
   :host([validationactive][showerrors]:is(:invalid, [invalid])) .error-message {

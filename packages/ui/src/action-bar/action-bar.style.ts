@@ -4,21 +4,23 @@ import {
   glassReducedTransparency,
 } from "../internals/styles/glass-surface.css.js";
 import { iconButton, iconButtonTokens } from "../internals/styles/icon-button.css.js";
-import {
-  overlaySurface,
-  overlaySurfaceTokens,
-} from "../internals/styles/overlay-surface.css.js";
+import { digitStyles } from "../internals/styles/rolling-digits.css.js";
+import { overlaySurface, overlaySurfaceTokens } from "../internals/styles/overlay-surface.css.js";
 
 export const actionBarStyles = css`
   ${glassOverlayHost}
   ${glassReducedTransparency}
   ${overlaySurfaceTokens}
   ${iconButtonTokens}
+  ${digitStyles}
 
   :host {
     display: block;
     /* The bar reacts to the room it has, not to the window. */
     container-type: inline-size;
+    /* A container has no width of its own: in a flex row the bar would be 0 wide. */
+    contain-intrinsic-inline-size: 24rem;
+    min-inline-size: 0;
     font-family: var(--vu-font-sans);
     --action-bar-offset: var(--vu-space-3);
     --action-bar-gap: var(--vu-space-2-5);

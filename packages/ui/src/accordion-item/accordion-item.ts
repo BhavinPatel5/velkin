@@ -239,6 +239,7 @@ export class VuAccordionItem extends LitElement {
           role="region"
           aria-labelledby=${this._headerId}
           aria-hidden=${this.open ? "false" : "true"}
+          ?data-visible=${this.open}
           ?inert=${!this.open}
         >
           <div class="body-clip">

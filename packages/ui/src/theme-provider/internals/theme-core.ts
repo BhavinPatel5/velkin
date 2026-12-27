@@ -1,12 +1,19 @@
 import { canUseDocument, isClient } from "../../internals/utils/env.js";
 import { devWarn } from "../../internals/utils/dev-warn.js";
 import { intentForegroundForRole } from "../../internals/utils/intent-foreground.js";
-import { expandThemeConfig, type VuThemeConfig } from "./theme-config.js";
+import { expandThemeConfig, THEME_MOTION, type VuThemeConfig } from "./theme-config.js";
 
-export type { VuThemeConfig, VuThemeDensity, VuThemeRadius, VuThemeTint } from "./theme-config.js";
+export type {
+  VuThemeConfig,
+  VuThemeDensity,
+  VuThemeMotion,
+  VuThemeRadius,
+  VuThemeTint,
+} from "./theme-config.js";
 export {
   DEFAULT_BRAND_HUE,
   THEME_DENSITY,
+  THEME_MOTION,
   THEME_RADIUS,
   expandThemeConfig,
   extractBrandHue,
@@ -288,6 +295,13 @@ const VU_DERIVED: Record<string, string> = {
   /** Under-damped spring (ζ≈0.78) as CSS linear(): only for motion that carried momentum (flicks, throws, drags). */
   "ease-spring":
     "linear(0, 0.0261, 0.0917, 0.1812, 0.2826, 0.3872, 0.4887, 0.5833, 0.6685, 0.743, 0.8065, 0.8595, 0.9027, 0.9369, 0.9635, 0.9834, 0.9979, 1.0079, 1.0143, 1.018, 1.0197, 1.0198, 1.019, 1.0175, 1.0156, 1.0135, 1.0114, 1.0094, 1.0076, 1.006, 1.0046, 1.0034, 1.0024, 1.0017, 1.001, 1.0006, 1.0002, 1, 0.9998, 0.9997, 1)",
+  /** Fast start, long settle: moments that answer a press. */
+  "ease-snap": "cubic-bezier(0.16, 1, 0.3, 1)",
+  /** `motion-amount` (0 or 1) and `ease-pop`, switched by `theme.motion`. */
+  ...THEME_MOTION.expressive,
+  /** Length of one signature moment, and the delay between neighbours in a wave. */
+  "duration-moment": "420ms",
+  "duration-step": "60ms",
   /** Interaction timing — see docs/design/interaction-rules.md. */
   "duration-press": "100ms",
   "duration-enter": "280ms",
@@ -766,7 +780,10 @@ function isSafeVarValue(value: string): boolean {
   return !UNSAFE_VAR_VALUE_RE.test(value.replace(HARMLESS_SEMICOLONS_RE, ""));
 }
 
-/** One CSS rule: `selector { --vu-…: …; }`. */
+/** `ease-spring` for browsers without `linear()`, which would drop the whole transition. */
+const SPRING_FALLBACK = "cubic-bezier(0.34, 1.28, 0.64, 1)";
+
+/** `selector { --vu-…: …; }`, plus a spring fallback rule when the map has the spring curve. */
 export function buildVarCSS(vars: Record<string, string>, selector: string): string {
   const p = VU_CSS_VAR_PREFIX;
   const body = Object.entries(vars)
@@ -777,7 +794,9 @@ export function buildVarCSS(vars: Record<string, string>, selector: string): str
     })
     .map(([k, v]) => `--${p}-${k}:${v};`)
     .join("");
-  return `${selector}{${body}}`;
+  const rule = `${selector}{${body}}`;
+  if (!vars["ease-spring"]?.startsWith("linear(")) return rule;
+  return `${rule}@supports not (transition-timing-function:linear(0,1)){${selector}{--${p}-ease-spring:${SPRING_FALLBACK};}}`;
 }
 
 /** Keyframes for `--vu-animate-*` tokens. */

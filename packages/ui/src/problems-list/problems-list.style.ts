@@ -1,7 +1,10 @@
 import { css } from "lit";
+import { drawnMarkStyles } from "../internals/styles/drawn-mark.css.js";
 import { forcedColorsFocusRing } from "../internals/styles/forced-colors.css.js";
 
 export const problemsListStyles = css`
+  ${drawnMarkStyles}
+
   :host {
     display: block;
     font-family: var(--vu-font-sans);
@@ -14,6 +17,7 @@ export const problemsListStyles = css`
   }
 
   [part="base"] {
+    position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--vu-space-1);
@@ -65,6 +69,11 @@ export const problemsListStyles = css`
   .filter[data-severity="info"] vu-icon,
   [data-severity="info"] .sev {
     color: var(--vu-color-accent-text);
+  }
+
+  .fixed-mark {
+    flex: 0 0 auto;
+    color: var(--vu-color-success-text);
   }
 
   .groups,

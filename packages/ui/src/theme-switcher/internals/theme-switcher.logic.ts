@@ -8,7 +8,8 @@ import {
   type VuThemeSwitcherChangeDetail,
 } from "../theme-switcher.types.js";
 
-const CYCLE: ThemePreference[] = ["light", "system", "dark"];
+/** Order of the cycling button. */
+export const THEME_CYCLE: ThemePreference[] = ["light", "system", "dark"];
 
 /** Host surface for preference updates and event emission. */
 export type ThemeSwitcherActionHost = {
@@ -22,8 +23,8 @@ export type ThemeSwitcherActionHost = {
 
 /** Next preference in light → system → dark order. */
 export function nextThemePreference(current: ThemePreference): ThemePreference {
-  const index = CYCLE.indexOf(current);
-  const next = CYCLE[(index + 1) % CYCLE.length];
+  const index = THEME_CYCLE.indexOf(current);
+  const next = THEME_CYCLE[(index + 1) % THEME_CYCLE.length];
   return next ?? "light";
 }
 

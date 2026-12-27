@@ -1,4 +1,5 @@
 import { css } from "lit";
+import { drawnMarkStyles } from "../internals/styles/drawn-mark.css.js";
 import { loaderTokens } from "../internals/styles/loader.css.js";
 
 /*
@@ -8,6 +9,7 @@ import { loaderTokens } from "../internals/styles/loader.css.js";
  */
 export const spinnerStyles = css`
   ${loaderTokens}
+  ${drawnMarkStyles}
 
   :host {
     display: inline-block;
@@ -133,6 +135,28 @@ export const spinnerStyles = css`
     animation-play-state: paused;
   }
 
+  /* Finished: the spokes stop and fade while the tick or cross draws in their place. */
+  :host([result="success"]) {
+    color: var(--vu-color-success-text);
+  }
+  :host([result="error"]) {
+    color: var(--vu-color-danger-text);
+  }
+  [part="ticks"] {
+    transition: opacity var(--vu-duration-exit) var(--vu-ease-in-out-cubic);
+  }
+  :host([result]:not([result=""])) [part="ticks"] {
+    animation-play-state: paused;
+    opacity: 0;
+  }
+  [part="result"] {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-size: var(--spinner-size);
+  }
+
   /* No infinite animation under reduced motion: the spokes show a static glyph. */
   @media (prefers-reduced-motion: reduce) {
     [part="ticks"] {
@@ -159,6 +183,10 @@ export const spinnerStyles = css`
     :host([fullscreen]) [part="spinner"] {
       background: Canvas;
       box-shadow: inset 0 0 0 1px CanvasText;
+    }
+
+    [part="result"] {
+      color: CanvasText;
     }
 
     [part="tick"] {

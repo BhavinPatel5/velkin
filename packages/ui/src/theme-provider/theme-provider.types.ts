@@ -3,6 +3,7 @@ import type {
   ThemePreference,
   VuThemeConfig,
   VuThemeDensity,
+  VuThemeMotion,
   VuThemeRadius,
   VuThemeTint,
 } from "./internals/theme-core.js";
@@ -29,6 +30,7 @@ export type {
   ThemePreference,
   VuThemeConfig,
   VuThemeDensity,
+  VuThemeMotion,
   VuThemeRadius,
   VuThemeTint,
 };

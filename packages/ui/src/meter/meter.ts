@@ -5,12 +5,14 @@ import { classMap } from "lit/directives/class-map.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { when } from "lit/directives/when.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
+import { RollingText } from "../internals/controllers/rolling-text.js";
 import { ICONS } from "../internals/icon.js";
 import { devWarnMissingAccessibleName } from "../internals/utils/dev-warn.js";
 import { safeCssValue } from "../internals/utils/css-value.js";
 import { hostLocale } from "../internals/utils/host-locale.js";
 import { msg } from "../internals/utils/localize.js";
 import { VuIcon } from "../icon/icon.js";
+import { MeterEntrance } from "./internals/meter-entrance.js";
 import { meterRange, meterStatus, roundShares } from "./internals/meter-value.js";
 import { meterStyles } from "./meter.style.js";
 import type {
@@ -122,6 +124,9 @@ export class VuMeter extends LitElement {
   /** Hide the legend of a stacked meter. */
   @property({ type: Boolean, reflect: true }) withoutLegend = false;
 
+  private readonly _roll = new RollingText(this);
+  private readonly _entrance = new MeterEntrance(this);
+
   private _numberFormat(): Intl.NumberFormat {
     try {
       return new Intl.NumberFormat(hostLocale(this), this.valueFormat ?? {});
@@ -175,8 +180,10 @@ export class VuMeter extends LitElement {
     devWarnMissingAccessibleName(this, !this.label.trim(), "Set `label` (what it measures).");
   }
 
-  private _renderHeader(text: string, status: VuMeterStatus) {
+  private _renderHeader(text: string, status: VuMeterStatus, value: number) {
     const alert = status === "warning" || status === "critical";
+    /* An own text may change while the value stays. */
+    const digits = this._roll.render(text, this.valueText.trim() ? undefined : value);
     return html`<div part="header">
       <span part="label">${this.label}</span>
       <span part="value"
@@ -188,7 +195,7 @@ export class VuMeter extends LitElement {
               icon=${status === "critical" ? ICONS.intentDanger : ICONS.intentWarning}
               aria-hidden="true"
             ></vu-icon>`,
-        )}<span class="figure">${text}</span></span
+        )}<span class="figure" ?data-rolling=${this._roll.active}>${digits}${text}</span></span
       >
     </div>`;
   }
@@ -235,7 +242,7 @@ export class VuMeter extends LitElement {
         aria-valuenow=${has ? now : nothing}
         aria-valuetext=${spoken}
       >
-        ${when(!this.withoutHeader, () => this._renderHeader(text, shown))}
+        ${when(!this.withoutHeader, () => this._renderHeader(text, shown, value))}
         <div part="track" class=${classMap({ stacked })}>
           ${
             stacked

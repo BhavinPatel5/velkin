@@ -7,7 +7,9 @@ import { VuAgentProgressTask } from "../agent-progress-task/agent-progress-task.
 import { ICONS } from "../internals/icon.js";
 import { msg, str } from "../internals/utils/localize.js";
 import { defaultTruePresenceConverter } from "../internals/utils/boolean-attribute.js";
-import { renderStepMark, stepStatusText, type VuStepMark } from "../internals/ai/step-mark.js";
+import { stepStatusText, type VuStepMark } from "../internals/ai/step-mark.js";
+import { WorkMark } from "../internals/ai/work-mark.js";
+import { RollingText } from "../internals/controllers/rolling-text.js";
 import type { VuChatOpenChangeDetail } from "../internals/ai/chat-types.js";
 import type {
   VuAgentProgressSize,
@@ -98,6 +100,8 @@ export class VuAgentProgress extends LitElement {
   /** Heading level wrapping the header button. */
   @property({ type: Number }) headingLevel = 3;
 
+  private readonly _mark = new WorkMark(this);
+  private readonly _roll = new RollingText(this);
   @state() private _hasAction = false;
   @state() private _hasFooter = false;
   @state() private _announcement = "";
@@ -219,6 +223,8 @@ export class VuAgentProgress extends LitElement {
     const title = this.heading.trim() || msg("Plan", { desc: "Agent plan heading." });
     const level = Math.min(Math.max(Math.round(this.headingLevel) || 3, 1), 6);
     const live = this.status === "planning";
+    const summary = this._summary();
+    const digits = this._roll.render(summary);
     return html`
       <div part="base">
         <div part="heading">
@@ -233,14 +239,10 @@ export class VuAgentProgress extends LitElement {
                 this._setOpen(!this.open);
               }}
             >
-              <span part="lane" class="run-mark">${renderStepMark(RUN_MARK[this.status])}</span>
+              <span part="lane" class="run-mark">${this._mark.render(RUN_MARK[this.status])}</span>
               <span part="title">${title}</span>
-              <span part="summary"
-                >${
-                  live
-                    ? html`<vu-text-shimmer>${this._summary()}</vu-text-shimmer>`
-                    : this._summary()
-                }</span
+              <span part="summary" ?data-rolling=${this._roll.active}
+                >${digits}${live ? html`<vu-text-shimmer>${summary}</vu-text-shimmer>` : summary}</span
               >
               <vu-icon part="chevron" icon=${ICONS.chevronRight} aria-hidden="true"></vu-icon>
             </button>

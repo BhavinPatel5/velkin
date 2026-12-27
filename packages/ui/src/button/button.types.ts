@@ -12,6 +12,9 @@ export type VuButtonSize = "sm" | "md" | "lg";
 /** Corner shape: `full` is the capsule, `md` a rounded rectangle. */
 export type VuButtonRadius = "full" | "md";
 
+/** Outcome of the action, shown as a drawn tick or cross. */
+export type VuButtonStatus = "idle" | "success" | "error";
+
 /** Native `<button>` type values. */
 export type VuButtonType = "button" | "submit" | "reset";
 

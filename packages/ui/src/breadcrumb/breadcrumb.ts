@@ -34,6 +34,7 @@ import {
   BREADCRUMB_TRAILING_SLOT,
   breadcrumbForwardAttributes,
 } from "./internals/breadcrumb-coordinator.js";
+import { captureReveal } from "./internals/breadcrumb-motion.js";
 import { renderBreadcrumbOverflow } from "./internals/breadcrumb-overflow.render.js";
 import {
   breadcrumbCaptureWidths,
@@ -425,12 +426,21 @@ export class VuBreadcrumb extends LitElement {
     if (this.responsive) this._requestMeasure();
   };
 
-  private _expandAll(): void {
+  private _expandAll(press?: MouseEvent): void {
     const revealed = this._hiddenCount;
     const firstRevealed = this._hiddenItems[0] ?? null;
+    /* A key press shows the trail at once. */
+    const play = press?.detail
+      ? captureReveal(
+          this._ellipsisButton,
+          this._hiddenItems,
+          this._items.slice(this._items.length - this._trailingVisible),
+        )
+      : null;
     /* The ellipsis (or the menu) holds focus and is about to be removed. */
     const ownsFocus = this.shadowRoot?.activeElement != null;
     this.expanded = true;
+    if (play) void this.updateComplete.then(play);
     if (firstRevealed && ownsFocus) {
       void this.updateComplete.then(() => this._focusRevealedItem(firstRevealed));
     }
@@ -456,9 +466,9 @@ export class VuBreadcrumb extends LitElement {
     }
   }
 
-  private _onEllipsisClick = (): void => {
+  private _onEllipsisClick = (event: MouseEvent): void => {
     if (this.overflow === "inline") {
-      this._expandAll();
+      this._expandAll(event);
       return;
     }
     this._overflowPop.toggle();
@@ -484,9 +494,9 @@ export class VuBreadcrumb extends LitElement {
     this._activateSlottedItem(item);
   };
 
-  private _onShowFullTrailFromMenu = (): void => {
+  private _onShowFullTrailFromMenu = (event: MouseEvent): void => {
     this._overflowPop.closePopover("api");
-    this._expandAll();
+    this._expandAll(event);
   };
 
   /** Moves focus to the menuitem at `index`, wrapping around the ends. */

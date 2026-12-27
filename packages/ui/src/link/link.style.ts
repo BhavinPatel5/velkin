@@ -69,13 +69,37 @@ export const linkStyles = css`
     -webkit-tap-highlight-color: transparent;
   }
 
+  /* The line at full strength, drawn from the reading edge. The fill is cut to the shape of the
+     underline, so it follows the text over several lines and leaves the same gaps for descenders. */
+  @supports (background-clip: text) or (-webkit-background-clip: text) {
+    [part="label"] {
+      /* Room for a line below the text box, without changing the layout. */
+      padding-block-end: 0.15em;
+      margin-block-end: -0.15em;
+      background: linear-gradient(currentColor, currentColor) no-repeat 0 100% / 0 0.45em;
+      -webkit-background-clip: text;
+      background-clip: text;
+      transition: background-size var(--vu-duration-fast) var(--vu-ease-out-cubic);
+    }
+    :host(:dir(rtl)) [part="label"] {
+      background-position: 100% 100%;
+    }
+  }
+
   @media (hover: hover) {
     :host(:not([underline="none"])) [part="base"][href]:hover {
       text-decoration-color: currentColor;
+      /* Takes over when the line is drawn; browsers that do not cut it out get it from here. */
+      transition-delay: var(--vu-duration-normal);
+    }
+    :host(:not([underline="none"])) [part="base"][href]:hover [part="label"] {
+      background-size: 100% 0.45em;
+      transition-duration: var(--vu-duration-slow);
     }
   }
   :host(:not([underline="none"])) [part="base"][href]:focus-visible {
     text-decoration-color: currentColor;
+    transition: none;
   }
 
   [part="base"][href]:active {
@@ -127,12 +151,16 @@ export const linkStyles = css`
   }
 
   @media (prefers-reduced-motion: reduce) {
-    [part="base"] {
+    [part="base"],
+    [part="label"] {
       transition: none;
     }
   }
 
   @media (forced-colors: active) {
+    [part="label"] {
+      background: none;
+    }
     [part="base"][href] {
       color: LinkText;
     }

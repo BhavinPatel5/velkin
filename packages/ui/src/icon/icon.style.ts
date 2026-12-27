@@ -44,6 +44,7 @@ export const iconStyles = css`
   }
 
   .iconify {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;

@@ -15,6 +15,8 @@ export const chatHistoryStyles = css`
   }
 
   [part="base"] {
+    position: relative;
+    isolation: isolate;
     display: grid;
     gap: var(--vu-space-1);
     padding: var(--vu-space-2);
@@ -89,8 +91,19 @@ export const chatHistoryStyles = css`
     background: var(--vu-color-fill-secondary);
   }
 
+  /* The highlight on its way to the pressed chat; the row leaves its own out meanwhile. */
+  .mark {
+    z-index: -1;
+    border-radius: calc(var(--vu-radius) * 0.8);
+    background: var(--vu-color-fill-secondary);
+  }
+
+  [data-gliding] [part="item"].current {
+    background: transparent;
+  }
+
   @media (hover: hover) {
-    [part="item"]:not(.confirm):hover {
+    [part="item"]:not(.confirm, .current):hover {
       background: var(--vu-color-fill-secondary);
     }
   }

@@ -1,4 +1,4 @@
-import { html, LitElement, nothing } from "lit";
+import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { localized } from "@lit/localize";
 import { customElement, property } from "lit/decorators.js";
 import { VuIcon } from "../icon/icon.js";
@@ -14,6 +14,7 @@ import { renderSourceBadge, sourceDomain } from "../internals/ai/source.js";
 import { chatSourcesStyles } from "./chat-sources.style.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 import { ignoreNestedOpenEvents } from "../internals/utils/nested-open-events.js";
+import { staggerEnter } from "../internals/utils/stagger.js";
 
 export type { VuChatOpenChangeDetail, VuChatSize, VuChatSource } from "./chat-sources.types.js";
 /**
@@ -51,6 +52,11 @@ export class VuChatSources extends LitElement {
   constructor() {
     super();
     ignoreNestedOpenEvents(this);
+  }
+
+  protected override updated(changed: PropertyValues<this>): void {
+    if (!this.open || changed.get("open") !== false) return;
+    staggerEnter(this.renderRoot.querySelectorAll('[part="source"]'), { scope: this, scale: 1 });
   }
 
   private _toggle() {
@@ -91,40 +97,44 @@ export class VuChatSources extends LitElement {
           <span>${title}</span>
           <vu-icon class="chevron" icon=${ICONS.chevronRight} aria-hidden="true"></vu-icon>
         </button>
-        <div id="list" part="list" ?hidden=${!this.open}>
-          ${
-            count
-              ? html`<ol class="sources">
-                  ${this.sources.map((s, i) => {
-                    const url = safeUrl(s.url);
-                    return html`<li part="source">
-                      <span class="num" aria-hidden="true">${i + 1}</span>
-                      <div class="body">
-                        ${
-                          url
-                            ? html`<a
-                                class="title"
-                                href=${url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                >${s.title}</a
-                              >`
-                            : html`<span class="title">${s.title}</span>`
-                        }
-                        ${
-                          url
-                            ? html`<span class="site"
-                                >${renderSourceBadge(s)}${sourceDomain(s.url)}</span
-                              >`
-                            : nothing
-                        }
-                        ${s.snippet ? html`<p class="snippet">${s.snippet}</p>` : nothing}
-                      </div>
-                    </li>`;
-                  })}
-                </ol>`
-              : html`<slot></slot>`
-          }
+        <div class="fold" ?data-visible=${this.open}>
+          <div>
+            <div id="list" part="list">
+              ${
+                count
+                  ? html`<ol class="sources">
+                      ${this.sources.map((s, i) => {
+                        const url = safeUrl(s.url);
+                        return html`<li part="source">
+                          <span class="num" aria-hidden="true">${i + 1}</span>
+                          <div class="body">
+                            ${
+                              url
+                                ? html`<a
+                                    class="title"
+                                    href=${url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    >${s.title}</a
+                                  >`
+                                : html`<span class="title">${s.title}</span>`
+                            }
+                            ${
+                              url
+                                ? html`<span class="site"
+                                    >${renderSourceBadge(s)}${sourceDomain(s.url)}</span
+                                  >`
+                                : nothing
+                            }
+                            ${s.snippet ? html`<p class="snippet">${s.snippet}</p>` : nothing}
+                          </div>
+                        </li>`;
+                      })}
+                    </ol>`
+                  : html`<slot></slot>`
+              }
+            </div>
+          </div>
         </div>
       </div>
     `;

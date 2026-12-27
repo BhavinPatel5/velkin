@@ -8,6 +8,13 @@ import { FormControlBase, type FormState } from "../internals/form/form-control-
 import { FieldValidationController } from "../internals/form/field-validation-controller.js";
 import { requiredFieldValidator } from "../internals/form/field-validation.js";
 import { renderFieldErrors } from "../internals/form/field-validation-render.js";
+import { captureSwap } from "../internals/utils/content-swap.js";
+import {
+  prefersReducedMotion,
+  readMotionDurationMs,
+  readMotionEasing,
+} from "../internals/utils/motion.js";
+import { popIn } from "../internals/utils/pop-in.js";
 import { isClient } from "../internals/utils/env.js";
 import { defaultTruePresenceConverter } from "../internals/utils/boolean-attribute.js";
 import type { VuColorAreaChannel, VuColorAreaColorSpace } from "../color-area/color-area.types.js";
@@ -344,6 +351,10 @@ export class VuColorPicker
     /* Pick up chunks registered elsewhere before render reads the flags. */
     syncChunkFlagsFromRegistry(this);
     super.willUpdate(changed);
+    if (this.hasUpdated && changed.has("format")) {
+      const box = this.renderRoot.querySelector<HTMLElement>(".format-box");
+      if (box) this._playFormat = captureSwap(box);
+    }
   }
 
   override firstUpdated(): void {
@@ -354,7 +365,29 @@ export class VuColorPicker
     }
   }
 
+  private _playFormat: (() => void) | null = null;
+
+  /** Another format shows the same colour in other words; a new preset pops into the row. */
+  private _playChanges(changed: PropertyValues): void {
+    this._playFormat?.();
+    if (this._playFormat && !prefersReducedMotion()) {
+      this._inputEl?.animate?.([{ color: "transparent" }, {}], {
+        duration: readMotionDurationMs(this._inputEl, "normal"),
+        easing: readMotionEasing(this._inputEl, "enter"),
+      });
+    }
+    this._playFormat = null;
+    const before = changed.get("swatches") as string[] | undefined;
+    if (!before) return;
+    for (const swatch of this.renderRoot.querySelectorAll<HTMLElement & { color: string }>(
+      '[part="swatches"] vu-color-swatch',
+    )) {
+      if (!before.includes(swatch.color)) popIn(swatch);
+    }
+  }
+
   override updated(changed: PropertyValues): void {
+    this._playChanges(changed);
     if (this.trigger === "swatch") {
       if ((changed.has("placement") || changed.has("align")) && this._popover.open) {
         this._popover.position();

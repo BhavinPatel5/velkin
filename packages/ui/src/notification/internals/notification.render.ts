@@ -83,13 +83,15 @@ function renderPresetBody(host: NotificationRenderHost, item: VuNotificationItem
     )}
     <div part="row">
       ${when(
-        item.state === "loading",
-        () => html`<vu-spinner part="spinner" .size=${"sm"} aria-hidden="true"></vu-spinner>`,
+        item.state === "loading" || icon,
         () =>
-          when(
-            icon,
-            () => html` <vu-icon part="icon" .icon=${icon!} aria-hidden="true"></vu-icon> `,
-          ),
+          html`<span class="status"
+            >${
+              item.state === "loading"
+                ? html`<vu-spinner part="spinner" .size=${"sm"} aria-hidden="true"></vu-spinner>`
+                : html`<vu-icon part="icon" .icon=${icon!} aria-hidden="true"></vu-icon>`
+            }</span
+          >`,
       )}
       <div part="copy">
         ${when(

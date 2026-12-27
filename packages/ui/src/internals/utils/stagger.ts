@@ -60,6 +60,27 @@ export function staggerDelays(
   return Array.from({ length: count }, (_, i) => Math.round(i * effectiveStep));
 }
 
+/** Where a wave starts: an end, the middle, or an item index. */
+export type WaveOrigin = "start" | "end" | "center" | number;
+
+/**
+ * Delays (ms) by item index for a wave that spreads from `origin` to its neighbours. Steps and
+ * the total cap work as in {@link staggerDelays}.
+ */
+export function waveDelays(
+  count: number,
+  origin: WaveOrigin = "start",
+  options: { stepMs?: number; maxTotalMs?: number; durationMs?: number } = {},
+): number[] {
+  if (count <= 0) return [];
+  const last = count - 1;
+  const from =
+    origin === "start" ? 0 : origin === "end" ? last : origin === "center" ? last / 2 : origin;
+  const distances = Array.from({ length: count }, (_, i) => Math.floor(Math.abs(i - from)));
+  const steps = staggerDelays(Math.max(...distances) + 1, options);
+  return distances.map((d) => steps[d] ?? 0);
+}
+
 const STAGGER_ANIMATION_ID = "vu-stagger";
 
 /** Cancels stagger animations on one element (including a held exit). */

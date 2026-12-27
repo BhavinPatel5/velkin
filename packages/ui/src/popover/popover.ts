@@ -4,6 +4,7 @@ import {
   PopoverController,
   type PopoverPreset,
 } from "../internals/controllers/popover-controller.js";
+import { growFrames } from "../internals/utils/grow-from.js";
 import { readMotionDurationMs } from "../internals/utils/motion.js";
 import { devWarnInvalidPropValue } from "../internals/utils/dev-warn.js";
 import {
@@ -103,6 +104,7 @@ const POSITION_PROPS: (keyof VuPopover)[] = [
  * @property {boolean} flip - Enables placement flipping.
  * @property {VuPopoverFlipSide[]} flipOrder - Preferred flip order.
  * @property {VuPopoverPreset} preset - Motion role: `menu` (menu motion), `sheet` (sheet motion) or `none` (no animation). Timing follows the theme `--vu-duration-*` tokens. Default: `"menu"`.
+ * @property {boolean} growFromTrigger - Grows out of the anchor and shrinks back into it, in place of the `preset` motion (`none` still turns motion off). Default: `false`.
  * @property {boolean} closeOnEscape - Closes on Escape.
  * @property {boolean} closeOnOutside - Closes on outside pointer down.
  * @property {boolean} restoreFocusOnClose - Restores focus to the prior active element.
@@ -173,6 +175,10 @@ export class VuPopover extends LitElement {
   @property({ type: String })
   preset: VuPopoverPreset = DEFAULT_POPOVER_PRESET;
 
+  /** Grows out of the anchor and shrinks back into it. */
+  @property({ type: Boolean })
+  growFromTrigger = false;
+
   /** Closes on Escape. */
   @property({ type: Boolean, converter: defaultTruePresenceConverter })
   closeOnEscape = true;
@@ -220,6 +226,8 @@ export class VuPopover extends LitElement {
     getFlip: () => this.flip,
     getFlipOrder: () => this.flipOrder,
     getPreset: () => POPOVER_PRESET_MOTION[this.preset] ?? POPOVER_PRESET_MOTION.menu,
+    getMotionFrames: (phase) =>
+      this.growFromTrigger ? growFrames(this, this.#resolveAnchorEl(), phase) : null,
     getDuration: () => POPOVER_OPEN_REFERENCE_MS,
     getCloseDuration: () => POPOVER_CLOSE_REFERENCE_MS,
     getAnimateReposition: () => true,

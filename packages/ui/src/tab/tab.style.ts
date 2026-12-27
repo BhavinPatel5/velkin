@@ -11,9 +11,9 @@ export const tabStyles = css`
     display: inline-block;
     font-family: var(--vu-font-sans);
     --tab-gap: 0;
-    /* Segmented control: the thumb slides on the enter curve. */
-    --tab-anim-ms: var(--vu-duration-enter);
-    --tab-anim-ease: var(--vu-ease-out-fluid);
+    /* Labels change colour on the clock of the thumb (tab-thumb.ts): half way as it passes. */
+    --tab-anim-ms: var(--vu-duration-normal);
+    --tab-anim-ease: var(--vu-ease-out-cubic);
     /* Raised light capsule thumb (theme segment token) on a neutral gray track, heavier label. */
     --tab-thumb-bg: var(--vu-color-segment);
     --tab-active-fg: var(--vu-color-segment-foreground);

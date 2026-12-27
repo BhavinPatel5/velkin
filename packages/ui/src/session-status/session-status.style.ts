@@ -36,10 +36,16 @@ export const sessionStatusStyles = css`
   }
 
   [part="label"] {
+    position: relative;
     min-inline-size: 0;
     overflow: hidden;
-    text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .words {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   :host([status="waiting"]) [part="label"] {

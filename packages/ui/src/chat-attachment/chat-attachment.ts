@@ -10,7 +10,10 @@ import type { VuChatAttachmentRemoveDetail, VuChatSize } from "../internals/ai/c
 import type { VuChatAttachmentStatus } from "./chat-attachment.types.js";
 import { chatAttachmentStyles } from "./chat-attachment.style.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
+import { RemovalGap } from "../internals/controllers/removal-gap.js";
 import { SlotPresenceController } from "../internals/controllers/slot-presence.js";
+import { drawMark, renderDrawnMark } from "../internals/styles/drawn-mark.css.js";
+import { isExpressiveMotion } from "../internals/utils/motion.js";
 
 export type {
   VuChatAttachmentRemoveDetail,
@@ -81,10 +84,19 @@ export class VuChatAttachment extends LitElement {
   @property({ type: String }) retryLabel = "";
 
   @state() private _announcement = "";
+  /** Where the ring stood when the upload finished, while it closes into a tick. */
+  @state() private _doneFrom: number | null = null;
+
+  private readonly _gap = new RemovalGap(this);
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     const prev = changed.get("status") as VuChatAttachmentStatus | undefined;
     if (prev === undefined || prev === this.status) return;
+    const uploaded = this.status === "" && prev === "uploading";
+    this._doneFrom =
+      uploaded && isExpressiveMotion(this)
+        ? this._pct(changed.get("progress") as number | undefined)
+        : null;
     /* One announcement per state change, never per percent. */
     if (this.status === "failed") {
       this._announcement = msg(str`Upload failed: ${this.name}`, {
@@ -100,9 +112,20 @@ export class VuChatAttachment extends LitElement {
     }
   }
 
+  protected override updated(changed: PropertyValues): void {
+    if (this._doneFrom === null || !changed.has("_doneFrom")) return;
+    drawMark(this.renderRoot.querySelector(".done")!);
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._doneFrom = null;
+  }
+
   private _emit(type: "vu-close" | "vu-retry", e: Event) {
     e.preventDefault();
     e.stopPropagation();
+    if (type === "vu-close") this._gap.expect();
     this.dispatchEvent(
       new CustomEvent<VuChatAttachmentRemoveDetail>(type, {
         detail: { name: this.name },
@@ -127,8 +150,26 @@ export class VuChatAttachment extends LitElement {
     }
   }
 
-  private _pct(): number {
-    return Math.min(Math.max(Number(this.progress) || 0, 0), 100);
+  private _pct(progress = this.progress): number {
+    return Math.min(Math.max(Number(progress) || 0, 0), 100);
+  }
+
+  private _ring(pct: number) {
+    return html`<svg class="ring" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+      ${svg`<circle class="track" cx="10" cy="10" r="8.25"></circle>
+      <circle class="value" cx="10" cy="10" r="8.25" pathLength="100"
+        style="stroke-dashoffset: ${100 - pct}"></circle>`}
+    </svg>`;
+  }
+
+  /** Lies over the finished tile, which is there from the start, and then uncovers it. */
+  private _done(from: number) {
+    const end = (e: AnimationEvent) => {
+      if (e.animationName === "done-leave") this._doneFrom = null;
+    };
+    return html`<span class="done" aria-hidden="true" @animationend=${end} @animationcancel=${end}
+      >${this._ring(from)}${renderDrawnMark("check", true)}</span
+    >`;
   }
 
   private _lead() {
@@ -141,11 +182,7 @@ export class VuChatAttachment extends LitElement {
         aria-valuemin="0"
         aria-valuemax="100"
         aria-valuenow=${Math.round(pct)}
-        ><svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-          ${svg`<circle class="track" cx="10" cy="10" r="8.25"></circle>
-          <circle class="value" cx="10" cy="10" r="8.25" pathLength="100"
-            style="stroke-dashoffset: ${100 - pct}"></circle>`}
-        </svg></span
+        >${this._ring(pct)}</span
       >`;
     }
     return html`<span part="preview"><slot name="preview"></slot></span>
@@ -153,7 +190,8 @@ export class VuChatAttachment extends LitElement {
         class="file-fallback"
         icon=${this.status === "failed" ? ICONS.intentDanger : ICONS.document}
         aria-hidden="true"
-      ></vu-icon>`;
+      ></vu-icon
+      >${this._doneFrom === null ? nothing : this._done(this._doneFrom)}`;
   }
 
   override render() {

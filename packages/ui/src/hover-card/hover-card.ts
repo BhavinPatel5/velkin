@@ -1,6 +1,7 @@
 import { html, LitElement, type PropertyValues } from "lit";
 import { localized } from "@lit/localize";
 import { customElement, property, query } from "lit/decorators.js";
+import { HoverHandoff } from "../internals/controllers/hover-handoff.js";
 import { HoverIntentController } from "../internals/controllers/hover-intent.js";
 import { PopoverController } from "../internals/controllers/popover-controller.js";
 import { OVERLAY_PRESET_DEFAULTS } from "../internals/controllers/popover-presets.js";
@@ -100,22 +101,32 @@ export class VuHoverCard extends LitElement {
   private _ready = false;
   private _syncing = false;
 
+  /** From one trigger to the next, the card moves over instead of closing and opening. */
+  private readonly _handoff = new HoverHandoff(this, {
+    getTrigger: () => this._anchor,
+    getSurface: () => this._surface,
+    close: () => this.hide(),
+  });
+  private _byPointer = false;
+
   private readonly _intent = new HoverIntentController(this, {
     isOpen: () => this.open,
     open: () => this.show(),
     close: () => this.hide(),
-    openDelay: () => this._delay(this.openDelay, "tooltip-delay", 600),
-    closeDelay: () => this._delay(this.closeDelay, "tooltip-close-delay", 500),
+    openDelay: () =>
+      this._handoff.take(this._byPointer) ? 0 : this._delay(this.openDelay, "tooltip-delay", 600),
+    closeDelay: () => {
+      /* Asked for once pointer and focus have both left the open card. */
+      this._handoff.leave();
+      return this._delay(this.closeDelay, "tooltip-close-delay", 500);
+    },
     getSurface: () => this._surface ?? null,
     enabled: () => this._canOpen,
   });
 
   private readonly _popover = new PopoverController(this, {
     /* The trigger element itself: an inline wrapper is only as tall as its line of text. */
-    getAnchor: () =>
-      (this._triggerSlot?.assignedElements({ flatten: true })[0] as HTMLElement | undefined) ??
-      this._base ??
-      null,
+    getAnchor: () => this._anchor,
     getPopover: () => this._surface ?? null,
     cssVarLeft: "--hover-card-left",
     cssVarTop: "--hover-card-top",
@@ -126,7 +137,7 @@ export class VuHoverCard extends LitElement {
     padding: VIEWPORT_PADDING_PX,
     matchAnchorWidth: false,
     animateReposition: false,
-    preset: OVERLAY_PRESET_DEFAULTS.menu,
+    getPreset: () => (this._handoff.active ? "none" : OVERLAY_PRESET_DEFAULTS.menu),
     /* Escape goes through our own stack entry, which also hands focus back to the trigger. */
     closeOnEscape: false,
     closeOnOutside: true,
@@ -136,6 +147,7 @@ export class VuHoverCard extends LitElement {
       this.open = next;
       this._syncing = false;
       this._intent.cancel();
+      this._handoff.sync(next);
       if (next) {
         registerDismissible({ host: this, onDismiss: () => this.hide() });
       } else {
@@ -144,6 +156,11 @@ export class VuHoverCard extends LitElement {
       this._emit(next);
     },
   });
+
+  private get _anchor(): HTMLElement | null {
+    const trigger = this._triggerSlot?.assignedElements({ flatten: true })[0];
+    return (trigger as HTMLElement | undefined) ?? this._base ?? null;
+  }
 
   private get _canOpen(): boolean {
     return !this.disabled && hasLightChildrenInSlot(this, "card");
@@ -224,9 +241,23 @@ export class VuHoverCard extends LitElement {
 
   private _syncPopover(): void {
     if (this._syncing || this.open === this._popover.open) return;
-    if (this.open) this._popover.openPopover();
-    else void this._popover.closePopover("api");
+    if (this.open) {
+      this._popover.openPopover();
+      this._handoff.play();
+    } else void this._popover.closePopover("api");
   }
+
+  private _onPointerEnter = (event: PointerEvent): void => {
+    this._byPointer = true;
+    this._handoff.stay();
+    this._intent.onPointerEnter(event);
+  };
+
+  private _onFocusIn = (event: FocusEvent): void => {
+    this._byPointer = false;
+    this._handoff.stay();
+    this._intent.onFocusIn(event);
+  };
 
   private _releaseFocus(): void {
     if (!this._surface || !isComposedWithin(this._surface, getDeepActiveElement())) return;
@@ -250,10 +281,10 @@ export class VuHoverCard extends LitElement {
   override render() {
     return html`<span
       part="base"
-      @pointerenter=${this._intent.onPointerEnter}
+      @pointerenter=${this._onPointerEnter}
       @pointerleave=${this._intent.onPointerLeave}
       @pointerdown=${this._intent.onPointerDown}
-      @focusin=${this._intent.onFocusIn}
+      @focusin=${this._onFocusIn}
       @focusout=${this._intent.onFocusOut}
       ><slot></slot>
       <div part="surface" popover="manual" @toggle=${this._popover.onToggle}>

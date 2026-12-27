@@ -15,6 +15,7 @@ import type {
   VuModelSelectorSize,
 } from "./model-selector.types.js";
 import { modelSelectorStyles } from "./model-selector.style.js";
+import { LabelSwap } from "../internals/controllers/label-swap.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
 export type {
@@ -74,6 +75,8 @@ export class VuModelSelector extends LitElement {
   /** Blocks both pickers. */
   @property({ type: Boolean, reflect: true }) disabled = false;
 
+  private readonly _swap = new LabelSwap(this);
+
   /** The selected model, falling back to the first enabled one. */
   get current(): VuModelOption | undefined {
     return (
@@ -120,6 +123,7 @@ export class VuModelSelector extends LitElement {
     e.stopPropagation();
     const model = this.models.find((m) => m.value === value);
     if (!model || model.disabled || value === this.current?.value) return;
+    this._swap.capture();
     this.value = value;
     this._emit("vu-change", value);
     const list = this._efforts(model);
@@ -133,6 +137,7 @@ export class VuModelSelector extends LitElement {
     const value = (e as CustomEvent<{ value: string }>).detail.value;
     e.stopPropagation();
     if (value === this.effort) return;
+    this._swap.capture();
     this.effort = value;
     this._emit("vu-effort-change", value);
   };
@@ -194,7 +199,9 @@ export class VuModelSelector extends LitElement {
           label=${current ? `${modelName}: ${current.label}` : modelName}
           ?disabled=${this.disabled || !this.models.length}
         >
-          <span class="trigger-label">${current?.label ?? modelName}</span>
+          <span class="label-swap"
+            ><span class="trigger-label">${current?.label ?? modelName}</span></span
+          >
           <vu-icon
             slot="end"
             class="chevron"
@@ -222,7 +229,9 @@ export class VuModelSelector extends LitElement {
                 label=${`${effortName}: ${effort.label}`}
                 ?disabled=${this.disabled}
               >
-                <span class="trigger-label effort-label">${effort.label}</span>
+                <span class="label-swap"
+                  ><span class="trigger-label effort-label">${effort.label}</span></span
+                >
                 <vu-icon
                   slot="end"
                   class="chevron"

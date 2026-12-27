@@ -1,8 +1,5 @@
 import { css } from "lit";
-import {
-  pressFeedback,
-  pressFeedbackTokens,
-} from "../../internals/styles/press-feedback.css.js";
+import { pressFeedback, pressFeedbackTokens } from "../../internals/styles/press-feedback.css.js";
 import { forcedColorsSelected } from "../../internals/styles/forced-colors.css.js";
 
 /**

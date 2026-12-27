@@ -11,6 +11,9 @@ import type {
   VuQueueItemDetail,
   VuQueuedMessage,
 } from "./message-queue.types.js";
+import { isExpressiveMotion } from "../internals/utils/motion.js";
+import { captureRows } from "../internals/utils/row-glide.js";
+import { captureSent } from "./internals/queue-send.js";
 import { messageQueueStyles } from "./message-queue.style.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
@@ -48,6 +51,10 @@ export class VuMessageQueue extends LitElement {
   /** Sending is paused. */
   @property({ type: Boolean, reflect: true }) paused = false;
 
+  /** Pressed "send now" with the pointer; it flies once the app takes it from the queue. */
+  private _sending: string | null = null;
+  private _play: (() => void)[] = [];
+
   private _togglePause() {
     this.paused = !this.paused;
     this._emit<{ paused: boolean }>("vu-pause-change", { paused: this.paused });
@@ -58,7 +65,28 @@ export class VuMessageQueue extends LitElement {
   /** The focused element before an update, and the place of its message in the list. */
   private _focused: { el: Element; index: number } | null = null;
 
+  private _rows(): Map<string, HTMLElement> {
+    const rows = this.renderRoot.querySelectorAll<HTMLElement>('[part="item"]');
+    return new Map([...rows].map((row) => [row.dataset["id"]!, row]));
+  }
+
+  private _captureMotion(): void {
+    this._play = [captureRows(() => this._rows(), this)];
+    const id = this._sending;
+    if (id === null || this.items.some((m) => m.id === id)) return;
+    this._sending = null;
+    const row = this._rows().get(id);
+    if (row) this._play.push(captureSent(row, this.shadowRoot!));
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._sending = null;
+    for (const copy of this.renderRoot?.querySelectorAll(".sent") ?? []) copy.remove();
+  }
+
   protected override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("items") && this.hasUpdated) this._captureMotion();
     this._focused = null;
     const el = changed.has("items") ? this.shadowRoot?.activeElement : null;
     const item = el?.closest('[part="item"]');
@@ -68,6 +96,7 @@ export class VuMessageQueue extends LitElement {
   }
 
   protected override updated(): void {
+    for (const play of this._play.splice(0)) play();
     const focused = this._focused;
     this._focused = null;
     if (!focused || focused.el.isConnected) return;
@@ -115,7 +144,17 @@ export class VuMessageQueue extends LitElement {
       ?.focus();
   }
 
-  private _button(cls: string, icon: string, name: string, onClick: () => void) {
+  private _sendNow(id: string, e: MouseEvent) {
+    this._sending = e.detail && isExpressiveMotion(this) ? id : null;
+    this._emit<VuQueueItemDetail>("vu-send-now", { id });
+  }
+
+  private _remove(id: string) {
+    this._sending = null;
+    this._emit<VuQueueItemDetail>("vu-remove", { id });
+  }
+
+  private _button(cls: string, icon: string, name: string, onClick: (e: MouseEvent) => void) {
     return html`<button
       type="button"
       class="btn ${cls}"
@@ -195,8 +234,8 @@ export class VuMessageQueue extends LitElement {
                     : html`<span class="text">${m.text}</span>
                         <span class="tools">
                           ${this._button("edit-btn", ICONS.edit, msg(str`Edit queued message ${n}`, { desc: "Queued message field." }), () => this._edit(m.id))}
-                          ${this._button("send", ICONS.arrowUp, msg(str`Send Message ${n} Now`, { desc: "Send a queued message now." }), () => this._emit<VuQueueItemDetail>("vu-send-now", { id: m.id }))}
-                          ${this._button("remove", ICONS.close, msg(str`Remove Queued Message ${n}`, { desc: "Remove a queued message." }), () => this._emit<VuQueueItemDetail>("vu-remove", { id: m.id }))}
+                          ${this._button("send", ICONS.arrowUp, msg(str`Send Message ${n} Now`, { desc: "Send a queued message now." }), (e) => this._sendNow(m.id, e))}
+                          ${this._button("remove", ICONS.close, msg(str`Remove Queued Message ${n}`, { desc: "Remove a queued message." }), () => this._remove(m.id))}
                         </span>`
                 }
               </li>`;

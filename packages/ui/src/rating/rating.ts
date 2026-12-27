@@ -7,12 +7,10 @@ import { when } from "lit/directives/when.js";
 import { FormControlBase, type FormState } from "../internals/form/form-control-base.js";
 import { FieldValidationController } from "../internals/form/field-validation-controller.js";
 import { requiredFieldValidator } from "../internals/form/field-validation.js";
-import {
-  renderFieldErrors,
-  renderFieldHint,
-} from "../internals/form/field-validation-render.js";
+import { renderFieldErrors, renderFieldHint } from "../internals/form/field-validation-render.js";
 import { unshadowFormControlFields } from "../internals/form/unshadow-fields.js";
 import { ICONS } from "../internals/icon.js";
+import { centreFillDelays, playRatingMoment } from "./internals/rating-motion.js";
 import { resolveIsRtl } from "../internals/utils/dir.js";
 import { getLocale, msg, str } from "../internals/utils/localize.js";
 import { slotOrPropVisible } from "../internals/utils/slot.js";
@@ -124,6 +122,10 @@ export class VuRating extends FormControlBase {
   @state() validationErrors: string[] = [];
   /** Icon under the mouse; previews the rating a click would give. */
   @state() private _hover = 0;
+  /** Fill delays of the last pick; dropped once another value or a hover preview shows. */
+  private _wave: { value: number; delays: number[] } | null = null;
+  /** Last filled width (%) per icon, so a part-filled icon drains from its own shape. */
+  private readonly _widths: number[] = [];
 
   private readonly _id = `vu-rating-${VuRating._idCounter++}`;
   private readonly _validation = new FieldValidationController(this, "vu-rating");
@@ -244,9 +246,14 @@ export class VuRating extends FormControlBase {
     return this.renderRoot?.querySelector<HTMLInputElement>(`input[value="${n}"]`) ?? null;
   }
 
-  private _pick(next: number): void {
+  private _pick(next: number, options: { moment?: boolean } = {}): void {
     if (this.disabled || this.readonly || next === this.value) return;
+    const previous = this._current;
+    this._wave = options.moment
+      ? { value: next, delays: centreFillDelays(this, this._count, previous, next) }
+      : null;
     this.value = next;
+    if (options.moment) this._play(previous, next);
     this.syncFormValue();
     this.dispatchEvent(
       new CustomEvent<VuRatingChangeDetail>("vu-change", {
@@ -256,6 +263,17 @@ export class VuRating extends FormControlBase {
       }),
     );
     this._validation.validateNow(this._validators(), { syncValidity: () => this.syncValidity() });
+  }
+
+  /** The signature moment after a click or tap; arrow keys and code only change the fill. */
+  private _play(previous: number, next: number): void {
+    const glyphs = [...this.renderRoot.querySelectorAll<HTMLElement>(".glyph")];
+    playRatingMoment(glyphs, previous, next, resolveIsRtl(this));
+  }
+
+  /* A radio that is already on fires no `change`; answer the press anyway. */
+  private _onClick(n: number): void {
+    if (!this.disabled && n === this.value) this._play(n, n);
   }
 
   /* Native radios wrap from the last to the first and ignore RTL; a rating should do neither. */
@@ -276,7 +294,9 @@ export class VuRating extends FormControlBase {
   };
 
   private _onPointerOver(e: PointerEvent, n: number): void {
-    if (e.pointerType !== "touch" && !this.disabled) this._hover = n;
+    if (e.pointerType === "touch" || this.disabled) return;
+    this._wave = null;
+    this._hover = n;
   }
 
   private _valueText(value: number): string {
@@ -286,17 +306,30 @@ export class VuRating extends FormControlBase {
     });
   }
 
-  private _renderGlyph(n: number, shown: number) {
+  /** `keep` leaves both layers mounted, so a rating that can change fills and drains smoothly. */
+  private _renderGlyph(n: number, shown: number, keep = false) {
     const own = this.icon.trim();
     const icon = own || ICONS.rating;
     const empty = this.emptyIcon.trim() || own || ICONS.ratingEmpty;
     const fill = Math.min(1, Math.max(0, shown - (n - 1)));
-    return html`<span class="glyph" aria-hidden="true">
-      ${when(fill < 1, () => html`<vu-icon class="empty" icon=${empty}></vu-icon>`)}
+    if (fill > 0) this._widths[n - 1] = fill * 100;
+    const delay = this._wave?.value === this._current ? this._wave.delays[n - 1] : 0;
+    return html`<span
+      class="glyph"
+      aria-hidden="true"
+      style=${styleMap({ "--centre-fill-delay": delay ? `${delay}ms` : null })}
+    >
       ${when(
-        fill > 0,
+        keep || fill < 1,
+        () => html`<vu-icon class="empty" ?data-covered=${fill === 1} icon=${empty}></vu-icon>`,
+      )}
+      ${when(
+        keep || fill > 0,
         () =>
-          html`<span class="fill" style=${styleMap({ "inline-size": `${fill * 100}%` })}
+          html`<span
+            class="fill"
+            ?data-on=${fill > 0}
+            style=${styleMap({ "inline-size": `${this._widths[n - 1] ?? 100}%` })}
             ><vu-icon icon=${icon}></vu-icon
           ></span>`,
       )}
@@ -330,6 +363,7 @@ export class VuRating extends FormControlBase {
       aria-invalid=${this._validation.showError ? "true" : "false"}
       @keydown=${this._onKeydown}
       @pointerleave=${() => (this._hover = 0)}
+      ?data-preview=${this._hover > 0}
     >
       ${items.map(
         (n) =>
@@ -341,12 +375,13 @@ export class VuRating extends FormControlBase {
               aria-label=${this._valueText(n)}
               .checked=${live(n === this._current)}
               ?disabled=${this.disabled}
+              @click=${() => this._onClick(n)}
               @change=${(e: Event) => {
                 e.stopPropagation();
-                this._pick(n);
+                this._pick(n, { moment: true });
               }}
             />
-            ${this._renderGlyph(n, shown)}
+            ${this._renderGlyph(n, shown, true)}
           </label>`,
       )}
     </span>`;

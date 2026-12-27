@@ -49,12 +49,24 @@ export const statusItemStyles = css`
     }
   }
 
-  vu-icon {
+  .icon,
+  .label {
+    position: relative;
+  }
+
+  .icon {
+    display: inline-flex;
     flex: 0 0 auto;
     font-size: 0.875rem;
   }
 
   .label {
+    min-inline-size: 0;
+    overflow: hidden;
+  }
+
+  .label > span {
+    display: block;
     overflow: hidden;
     text-overflow: ellipsis;
     unicode-bidi: plaintext;

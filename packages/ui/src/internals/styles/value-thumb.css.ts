@@ -120,6 +120,55 @@ export function valueThumb(selectors: ValueThumbSelectors): CSSResult {
   `;
 }
 
+/**
+ * Value label over a dragged thumb, for expressive motion only. It lies inside the visual thumb and
+ * slides along it with `--value-p`, so it never reaches past the ends of the track.
+ */
+export function valueBubble(selectors: { bubble: string; active: string }): CSSResult {
+  const bubble = unsafeCSS(`:is(${selectors.bubble})`);
+  return css`
+    ${bubble} {
+      position: absolute;
+      inset-block-end: calc(100% + var(--vu-space-1));
+      inset-inline-start: calc(var(--value-p, 0) * 100%);
+      padding: var(--vu-space-half) var(--vu-space-1-5);
+      border-radius: var(--vu-radius-sm);
+      background: var(--vu-color-foreground);
+      color: var(--vu-color-background);
+      font-size: var(--vu-font-size-xs);
+      font-weight: var(--vu-font-weight-medium);
+      font-variant-numeric: tabular-nums;
+      line-height: var(--vu-line-height-snug);
+      white-space: nowrap;
+      unicode-bidi: plaintext;
+      pointer-events: none;
+      opacity: 0;
+      /* Scaled to nothing, it also adds nothing to the scrollable area. */
+      scale: 0;
+      translate: calc(var(--vu-dir, 1) * var(--value-p, 0) * -100%) 50%;
+      transform-origin: center bottom;
+      transition:
+        opacity var(--vu-duration-exit) var(--vu-ease-out-cubic),
+        scale var(--vu-duration-exit) var(--vu-ease-out-cubic),
+        translate var(--vu-duration-exit) var(--vu-ease-out-cubic);
+    }
+    ${unsafeCSS(selectors.active)} {
+      opacity: var(--vu-motion-amount, 0);
+      scale: var(--vu-motion-amount, 0);
+      translate: calc(var(--vu-dir, 1) * var(--value-p, 0) * -100%) 0;
+      transition:
+        opacity var(--vu-duration-fast) var(--vu-ease-out-cubic),
+        scale var(--vu-duration-normal) var(--vu-ease-pop);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      ${bubble},
+      ${unsafeCSS(selectors.active)} {
+        transition-duration: var(--vu-duration-instant);
+      }
+    }
+  `;
+}
+
 export interface ValueGeometrySelectors {
   /**
    * Full-track layer (`position: absolute; inset: 0`) that carries one thumb. It translates by

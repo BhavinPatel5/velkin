@@ -1,7 +1,10 @@
 import { css } from "lit";
 import { forcedColorsFocusRing } from "../internals/styles/forced-colors.css.js";
+import { drawnMarkStyles } from "../internals/styles/drawn-mark.css.js";
 
 export const checkpointStyles = css`
+  ${drawnMarkStyles}
+
   :host {
     display: block;
     font-family: var(--vu-font-sans);
@@ -97,6 +100,10 @@ export const checkpointStyles = css`
     align-items: center;
     gap: var(--vu-space-1);
     color: var(--vu-color-success-text);
+  }
+
+  .done .drawn-mark[data-drawn] path {
+    transition-delay: var(--tick-delay, var(--vu-duration-instant));
   }
 
   /* Undone: the notice takes its own centred row under the line, like the confirmation. */

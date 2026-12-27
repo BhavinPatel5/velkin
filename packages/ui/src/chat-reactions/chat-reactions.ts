@@ -3,6 +3,7 @@ import { customElement, property } from "lit/decorators.js";
 import { resolveChatOptionValue } from "../internals/ai/chat-option-value.js";
 import type { VuChatReactionChangeDetail, VuChatSize } from "../internals/ai/chat-types.js";
 import { isUserSetProp } from "../internals/utils/component-presets.js";
+import { ReactionRowMotion } from "./internals/reaction-row-motion.js";
 import { chatReactionsStyles } from "./chat-reactions.style.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
@@ -26,6 +27,39 @@ export class VuChatReactions extends LitElement {
   @property({ type: String, reflect: true }) size: VuChatSize = "sm";
   /* Reactions that take their size from this row. */
   private _sized = new WeakSet<Element>();
+  private readonly _motion = new ReactionRowMotion();
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    if (this.hasUpdated) this._followRow();
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._motion.disconnect();
+  }
+
+  protected override firstUpdated(): void {
+    this._followRow();
+  }
+
+  private get _items(): HTMLElement[] {
+    return this.renderRoot
+      .querySelector("slot")!
+      .assignedElements({ flatten: true }) as HTMLElement[];
+  }
+
+  private _followRow(): void {
+    this._motion.connect(
+      this.renderRoot.querySelector<HTMLElement>('[part="base"]')!,
+      () => this._items,
+    );
+  }
+
+  private _onSlotChange(): void {
+    this._syncSize();
+    void this._motion.play(this._items);
+  }
 
   protected override updated(changed: PropertyValues<this>): void {
     if (changed.has("size")) this._syncSize();
@@ -33,8 +67,7 @@ export class VuChatReactions extends LitElement {
 
   /** A reaction with its own size keeps it, and a row without one leaves them all as they are. */
   private _syncSize() {
-    const slot = this.renderRoot.querySelector("slot")!;
-    for (const el of slot.assignedElements({ flatten: true })) {
+    for (const el of this._items) {
       if (el.localName !== "vu-chat-reaction") continue;
       const reaction = el as HTMLElement & { size: VuChatSize };
       if (!this._sized.has(reaction)) {
@@ -62,7 +95,7 @@ export class VuChatReactions extends LitElement {
   override render() {
     // eslint-disable-next-line lit-a11y/click-events-have-key-events -- delegated click from slotted interactive children, which provide native keyboard activation
     return html`<div part="base" @click=${this._onClick}>
-      <slot @slotchange=${this._syncSize}></slot>
+      <slot @slotchange=${this._onSlotChange}></slot>
     </div>`;
   }
 }

@@ -6,6 +6,7 @@ import { canUseDocument } from "../internals/utils/env.js";
 import { getDeepActiveElement } from "../internals/utils/focus.js";
 import { VuIcon } from "../icon/icon.js";
 import { renderVideoControls } from "./internals/video-controls.render.js";
+import { playSkipRipple } from "./internals/video-skip-ripple.js";
 import {
   detectVideoFullscreenMode,
   exitDocumentFullscreen,
@@ -532,6 +533,7 @@ export class VuVideo extends LitElement {
         >
           <slot @slotchange=${this._onMediaSlotChange}></slot>
         </video>
+        <div class="skips" aria-hidden="true"></div>
         ${renderVideoControls({
           controls: this.controls,
           controlsHidden: this._controlsHidden,
@@ -854,6 +856,9 @@ export class VuVideo extends LitElement {
     const next = Math.max(bounds[0], Math.min(bounds[1], previousTime + delta));
     this._videoEl.currentTime = next;
     this._currentTime = next;
+    if (next !== previousTime) {
+      playSkipRipple(this.renderRoot.querySelector(".skips"), next > previousTime);
+    }
     this.dispatchEvent(
       new CustomEvent<VuVideoSeekDetail>("vu-seek", {
         detail: { currentTime: next, previousTime },

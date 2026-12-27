@@ -16,6 +16,7 @@ export const activityBarStyles = css`
   }
 
   [part="base"] {
+    position: relative;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -55,6 +56,21 @@ export const activityBarStyles = css`
   [part="item"].pressed {
     background: var(--vu-color-accent-soft);
     color: var(--vu-color-accent-soft-foreground);
+    transition-property: color;
+  }
+
+  /* The tile on its way to the pressed view; the views leave theirs out meanwhile. */
+  .mark {
+    border-radius: var(--vu-radius-md);
+    background: var(--vu-color-accent-soft);
+  }
+  [data-gliding] [part="item"] {
+    transition-property: color;
+  }
+  @media not (forced-colors: active) {
+    [data-gliding] [part="item"].pressed {
+      background: transparent;
+    }
   }
 
   ${forcedColorsSelected('[part="item"].pressed')}
@@ -88,5 +104,11 @@ export const activityBarStyles = css`
     line-height: 0.875rem;
     text-align: center;
     box-shadow: 0 0 0 1.5px var(--vu-color-surface-secondary);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [part="item"] {
+      transition-duration: var(--vu-duration-instant);
+    }
   }
 `;

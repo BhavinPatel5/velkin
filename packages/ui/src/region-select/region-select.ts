@@ -1,9 +1,11 @@
-import { html, LitElement, nothing } from "lit";
+import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { localized } from "@lit/localize";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { VuIcon } from "../icon/icon.js";
 import { ICONS } from "../internals/icon.js";
 import { msg } from "../internals/utils/localize.js";
+import { playMoment } from "../internals/utils/moment.js";
+import { readMotionDurationMs, readMotionEasing } from "../internals/utils/motion.js";
 import { isComposingKey } from "../internals/utils/composition.js";
 import type { VuRegion, VuRegionAskDetail } from "./region-select.types.js";
 import { regionSelectStyles } from "./region-select.style.js";
@@ -13,6 +15,8 @@ export type { VuRegion, VuRegionAskDetail } from "./region-select.types.js";
 
 /** Smaller drags count as a click. */
 const MIN_REGION_PX = 6;
+/** How far outside its edges a released region starts. */
+const SETTLE_PX = 4;
 
 /**
  * @element vu-region-select
@@ -49,6 +53,26 @@ export class VuRegionSelect extends LitElement {
   private _origin: [number, number] = [0, 0];
 
   @query('[part="overlay"]') private _overlay!: HTMLElement;
+
+  /** A region just released from a drag settles onto its edges. */
+  protected override updated(changed: PropertyValues): void {
+    if (!changed.get("_drawing") || !this._region) return;
+    const region = this.renderRoot.querySelector<HTMLElement>('[part="region"]');
+    if (!region) return;
+    const { width, height } = region.getBoundingClientRect();
+    const grown = (size: number) => 1 + (2 * SETTLE_PX) / size;
+    playMoment(
+      region,
+      [
+        {
+          transform: `scale(${grown(width)}, ${grown(height)})`,
+          easing: readMotionEasing(region, "pop"),
+        },
+        { transform: "none" },
+      ],
+      { durationMs: readMotionDurationMs(region, "normal") },
+    );
+  }
 
   /** Opens the prompt for a region (fractions of the content). */
   async ask(region: VuRegion) {

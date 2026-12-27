@@ -10,10 +10,8 @@ import {
   menuPanelRadiusTokens,
 } from "../internals/styles/menu-panel-radius.css.js";
 import { menuStackDividerHost } from "../internals/styles/menu-stack-dividers.css.js";
-import {
-  overlaySurface,
-  overlaySurfaceTokens,
-} from "../internals/styles/overlay-surface.css.js";
+import { menuGlide } from "../internals/styles/menu-glide.css.js";
+import { overlaySurface, overlaySurfaceTokens } from "../internals/styles/overlay-surface.css.js";
 
 export const dropdownStyles = css`
   ${overlaySurfaceGuard}
@@ -109,6 +107,7 @@ export const dropdownStyles = css`
   }
 
   [part="body-scroll"] {
+    position: relative;
     display: flex;
     flex-direction: column;
     --menu-stack-gap: var(--vu-space-half);
@@ -125,6 +124,19 @@ export const dropdownStyles = css`
 
   [part="body-scroll"] ::slotted(vu-dropdown-item) {
     --di-radius: var(--menu-item-radius);
+  }
+
+  /* Under the mouse one highlight moves from row to row; the rows only change their text. */
+  ${menuGlide}
+  [part="body-scroll"][data-gliding] ::slotted(vu-dropdown-item) {
+    --di-hover-fill: transparent;
+    --row-transition:
+      background-color var(--vu-duration-fast) var(--vu-ease-out-cubic),
+      color var(--vu-duration-instant) var(--vu-ease-linear) var(--di-flip),
+      box-shadow var(--vu-duration-fast) var(--vu-ease-out-cubic);
+  }
+  [part="body-scroll"][data-gliding] ::slotted(vu-dropdown-item:hover) {
+    --di-flip: var(--glide-flip-in);
   }
 
   @media (prefers-reduced-motion: reduce) {

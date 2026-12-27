@@ -20,8 +20,10 @@ import { fileListLabel, formatInputFileSize, sumFileSizes } from "./internals/in
 import { renderInput, type InputRenderHost } from "./internals/input-render.js";
 import { emittedInputValue, stepInputNumber } from "./internals/input-value.js";
 import { submitOnEnter } from "./internals/input-implicit-submit.js";
+import { justAccepted, settleFieldStatus } from "../internals/form/success-line.js";
+import { drawMark } from "../internals/styles/drawn-mark.css.js";
 import { inputStyles } from "./input.style.js";
-import type { VuInputSize, VuInputType, VuInputValue } from "./input.types.js";
+import type { VuInputSize, VuInputStatus, VuInputType, VuInputValue } from "./input.types.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
 import type {
@@ -38,6 +40,7 @@ export type {
   VuInputFileDetail,
   VuInputInvalidDetail,
   VuInputSize,
+  VuInputStatus,
   VuInputType,
   VuInputValidation,
   VuInputValue,
@@ -107,6 +110,8 @@ export type { VuFormValidation } from "../internals/form/form-control-base.js";
  * @property {number | null} nativeSize - Native `size` attribute (character width).
  * @property {boolean} autofocus - Focuses the control on connect. Default: `false`.
  * @property {boolean} capture - Enables capture on file inputs. Default: `false`.
+ * @property {VuInputStatus} status - Set `success` once the app accepted the value, such as a free user name: a tick is drawn under the field, in place of the hint. Any edit sets it back to `idle`. Default: `"idle"`.
+ * @property {string} successMessage - Text beside the tick; empty uses a default. Set it before `status`, so that screen readers announce it.
  * @property {string} ariaLabel - Accessible name when no visible label is present.
  * @property {string | null} ariaLabelledby - IDs of light-DOM elements that label the control (resolved in the host's tree; HTML attribute is `arialabelledby`).
  * @property {string} id - Native host `id` (reflects); also prefixes internal control ids when set.
@@ -129,6 +134,7 @@ export type { VuFormValidation } from "../internals/form/form-control-base.js";
  * @csspart button--decrease - Decrease button.
  * @csspart button--increase - Increase button.
  * @csspart hint - Helper text region.
+ * @csspart result - Tick and message shown while `status` is `success`.
  * @csspart error-message - Validation error region.
  * @csspart error-line - One default validation string.
  * @csspart file-info - Selected file count and size readout.
@@ -232,6 +238,10 @@ export class VuInput extends FormControlBase {
   @property({ type: Boolean }) override autofocus = false;
   /** Enables capture on file inputs. */
   @property({ type: Boolean }) capture = false;
+  /** Set `success` once the app accepted the value; any edit sets it back to `idle`. */
+  @property({ type: String, reflect: true }) status: VuInputStatus = "idle";
+  /** Text beside the tick; empty uses a default. */
+  @property({ type: String }) successMessage = "";
   /** Accessible name when no visible label is present. */
   @property({ type: String }) override ariaLabel = "";
   /** IDs of light-DOM elements that label the control. */
@@ -298,6 +308,7 @@ export class VuInput extends FormControlBase {
 
   override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
+    settleFieldStatus(this, changed);
     if (changed.has("disabled")) {
       if (this.disabled) {
         this.setAttribute("aria-disabled", "true");
@@ -316,6 +327,7 @@ export class VuInput extends FormControlBase {
 
   override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
+    if (justAccepted(this, changed)) drawMark(this.renderRoot);
     this._observeList(this._resolveDatalist());
     this._applyLabelledByElements();
     const flags = changed as Map<PropertyKey, unknown>;
@@ -819,6 +831,8 @@ export class VuInput extends FormControlBase {
       label: this.label,
       hint: this.hint,
       loading: this.loading,
+      status: this.status,
+      successMessage: this.successMessage,
       disabled: this.disabled,
       readonly: this.readonly,
       required: this.required,

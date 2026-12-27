@@ -4,6 +4,7 @@ import { when } from "lit/directives/when.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { safeUrl } from "../../internals/utils/safe-url.js";
 import { ICONS } from "../../internals/icon.js";
+import { renderDrawnMark } from "../../internals/styles/drawn-mark.css.js";
 import type { VuDropdownItemKind } from "../dropdown-item.types.js";
 
 /** Host surface for row shadow markup and submenu chevron affordances. */
@@ -54,7 +55,7 @@ export function renderDropdownItemStart(
 ): TemplateResult | typeof nothing {
   if (host.kind === "checkbox" || host.kind === "radio") {
     return html`<span part="check" aria-hidden="true">
-      ${host.checked ? html`<vu-icon .icon=${ICONS.check}></vu-icon>` : nothing}
+      ${host.checked ? renderDrawnMark("check", true) : nothing}
     </span>`;
   }
   /** Always-on start slot so light-DOM icons override startIcon. */

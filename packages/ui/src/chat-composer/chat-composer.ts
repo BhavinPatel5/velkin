@@ -1,6 +1,7 @@
 import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { localized } from "@lit/localize";
 import { customElement, property, query, state } from "lit/decorators.js";
+import { repeat } from "lit/directives/repeat.js";
 import { VuButton } from "../button/button.js";
 import { VuIcon } from "../icon/icon.js";
 import { VuContextChip } from "../context-chip/context-chip.js";
@@ -19,6 +20,8 @@ import type {
 } from "./chat-composer.types.js";
 import type { VuChatContextItem } from "../internals/ai/chat-types.js";
 import { CONTEXT_KIND_ICON } from "../internals/ai/context-kind.js";
+import { isExpressiveMotion } from "../internals/utils/motion.js";
+import { clearFlight, flySend, growGlyph } from "./internals/send-flight.js";
 import { chatComposerStyles } from "./chat-composer.style.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 import { ElementWidthController } from "../internals/controllers/element-width.js";
@@ -173,6 +176,9 @@ export class VuChatComposer extends LitElement {
   @query('[part="textarea"]')
   private _textarea!: HTMLTextAreaElement;
 
+  @query(".send-box")
+  private _sendBox!: HTMLElement | null;
+
   private get _draft(): string {
     return this.value ?? this._uncontrolled;
   }
@@ -183,6 +189,11 @@ export class VuChatComposer extends LitElement {
     if (!this.hasUpdated && this.value == null && this.defaultValue) {
       this._uncontrolled = this.defaultValue;
     }
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    clearFlight(this._sendBox);
   }
 
   /** Focuses the textarea. */
@@ -349,6 +360,24 @@ export class VuChatComposer extends LitElement {
     });
   }
 
+  /** By value, with a count: an app may attach the same value twice. */
+  private _contextKey(item: VuChatContextItem, index: number): string {
+    const same = this.context.slice(0, index).filter((c) => c.value === item.value);
+    return `${same.length} ${item.value}`;
+  }
+
+  /** Focus on the removed chip moves on to the one that takes its place. */
+  private async _detach(item: VuChatContextItem, e: Event): Promise<void> {
+    const index = this.context.indexOf(item);
+    const focused = this.shadowRoot?.activeElement === e.currentTarget;
+    this._setContext(this.context.filter((c) => c !== item));
+    if (!focused) return;
+    await this.updateComplete;
+    const chips = this.renderRoot.querySelectorAll('[part="context"] > vu-context-chip');
+    const next = chips[Math.min(index, chips.length - 1)];
+    next?.shadowRoot?.querySelector<HTMLElement>('[part="remove"]')?.focus();
+  }
+
   private _setContext(items: VuChatContextItem[]): void {
     this.context = items;
     this.dispatchEvent(
@@ -377,6 +406,12 @@ export class VuChatComposer extends LitElement {
       this._setDraft("");
       if (this.context.length) this._setContext([]);
     }
+  }
+
+  /** Pressed with the pointer: the arrow flies off while the button becomes Stop underneath. */
+  private _onSendClick(e: MouseEvent): void {
+    if (e.detail && this._sendBox && isExpressiveMotion(this)) flySend(this._sendBox);
+    this._submit();
   }
 
   private _stop(): void {
@@ -471,6 +506,8 @@ export class VuChatComposer extends LitElement {
 
   override updated(changed: PropertyValues): void {
     if (changed.has("value") || changed.has("_uncontrolled")) this._syncField();
+    const from = changed.get("status");
+    if (from && (from === "streaming") !== (this.status === "streaming")) growGlyph(this._sendBox);
   }
 
   override render() {
@@ -497,7 +534,9 @@ export class VuChatComposer extends LitElement {
                 role="list"
                 aria-label=${msg("Attached context", { desc: "Context chips above the composer." })}
               >
-                ${this.context.map(
+                ${repeat(
+                  this.context,
+                  (c, i) => this._contextKey(c, i),
                   (c) =>
                     html`<vu-context-chip
                       role="listitem"
@@ -505,7 +544,7 @@ export class VuChatComposer extends LitElement {
                       label=${c.label}
                       detail=${c.detail ?? ""}
                       closable
-                      @vu-close=${() => this._setContext(this.context.filter((x) => x !== c))}
+                      @vu-close=${(e: Event) => this._detach(c, e)}
                     ></vu-context-chip>`,
                 )}
               </div>`
@@ -538,37 +577,39 @@ export class VuChatComposer extends LitElement {
             <span part="actions">
               <slot name="actions"></slot>
             </span>
-            ${
-              this.status === "streaming"
-                ? html`<vu-button
-                    part="send"
-                    size=${this.size}
-                    variant="solid"
-                    radius="full"
-                    iconOnly
-                    label=${stopName}
-                    title=${stopName}
-                    ?disabled=${this.disabled}
-                    @click=${this._stop}
-                  >
-                    <vu-icon class="stop-glyph" icon=${ICONS.stop}></vu-icon>
-                  </vu-button>`
-                : html`<vu-button
-                    part="send"
-                    size=${this.size}
-                    variant="solid"
-                    color="primary"
-                    radius="full"
-                    iconOnly
-                    label=${sendName}
-                    title=${sendName}
-                    ?loading=${this.status === "submitted"}
-                    ?disabled=${this.disabled || !this._draft.trim()}
-                    @click=${this._submit}
-                  >
-                    <vu-icon class="send-glyph" icon=${ICONS.send}></vu-icon>
-                  </vu-button>`
-            }
+            <span class="send-box"
+              >${
+                this.status === "streaming"
+                  ? html`<vu-button
+                      part="send"
+                      size=${this.size}
+                      variant="solid"
+                      radius="full"
+                      iconOnly
+                      label=${stopName}
+                      title=${stopName}
+                      ?disabled=${this.disabled}
+                      @click=${this._stop}
+                    >
+                      <vu-icon class="stop-glyph" icon=${ICONS.stop}></vu-icon>
+                    </vu-button>`
+                  : html`<vu-button
+                      part="send"
+                      size=${this.size}
+                      variant="solid"
+                      color="primary"
+                      radius="full"
+                      iconOnly
+                      label=${sendName}
+                      title=${sendName}
+                      ?loading=${this.status === "submitted"}
+                      ?disabled=${this.disabled || !this._draft.trim()}
+                      @click=${this._onSendClick}
+                    >
+                      <vu-icon class="send-glyph" icon=${ICONS.send}></vu-icon>
+                    </vu-button>`
+              }</span
+            >
           </div>
         </div>
       </div>

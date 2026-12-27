@@ -23,6 +23,8 @@ export const voiceInputStyles = css`
   }
 
   .wrap {
+    position: relative;
+    isolation: isolate;
     display: inline-flex;
     align-items: center;
     gap: var(--vu-space-2);
@@ -68,6 +70,14 @@ export const voiceInputStyles = css`
     padding-inline: var(--vu-space-1);
     border-radius: var(--vu-radius-full);
     background: var(--vu-color-fill-secondary);
+  }
+
+  /* The bar on its way back into the button. */
+  .ghost {
+    position: absolute;
+    z-index: -1;
+    background: var(--vu-color-fill-secondary);
+    pointer-events: none;
   }
 
   .processing {

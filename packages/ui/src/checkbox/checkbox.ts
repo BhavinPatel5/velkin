@@ -5,10 +5,7 @@ import { classMap } from "lit/directives/class-map.js";
 import { FormControlBase, type FormState } from "../internals/form/form-control-base.js";
 import { FieldValidationController } from "../internals/form/field-validation-controller.js";
 import { requiredFieldValidator } from "../internals/form/field-validation.js";
-import {
-  renderFieldErrors,
-  renderFieldHint,
-} from "../internals/form/field-validation-render.js";
+import { renderFieldErrors, renderFieldHint } from "../internals/form/field-validation-render.js";
 import { slotOrPropVisible } from "../internals/utils/slot.js";
 import { VuIcon } from "../icon/icon.js";
 import {
@@ -34,6 +31,12 @@ export type {
   VuCheckboxValueClearedDetail,
   VuCheckboxVariant,
 };
+import { playMoment } from "../internals/utils/moment.js";
+import {
+  isExpressiveMotion,
+  readMotionDurationMs,
+  readMotionEasing,
+} from "../internals/utils/motion.js";
 import { reflectString } from "../internals/utils/reflect-string.js";
 
 /** Validator signature for `validations` (inherited from the form control base). */
@@ -325,8 +328,24 @@ export class VuCheckbox extends FormControlBase {
     }
   }
 
+  /** The box dips and springs back when a person ticks it; clearing it stays quiet. */
+  private _playPop(): void {
+    const box = this.shadowRoot?.querySelector<HTMLElement>(".box");
+    if (!box || !this.checked || !isExpressiveMotion(box)) return;
+    playMoment(
+      box,
+      [
+        { transform: "none", easing: readMotionEasing(box, "interactive") },
+        { transform: "scale(0.82)", offset: 0.25, easing: readMotionEasing(box, "pop") },
+        { transform: "none" },
+      ],
+      { durationMs: readMotionDurationMs(box, "slow") },
+    );
+  }
+
   private handleChange = (event: Event): void => {
     handleCheckboxChange(this._changeHost, event);
+    this._playPop();
   };
 
   /** Runs `required` validation; `vu-form` calls this when aggregating field errors. */
@@ -508,7 +527,7 @@ export class VuCheckbox extends FormControlBase {
           <label class=${labelClasses} part="label" for="${this._inputId}">
             <span part=${boxPart} class=${boxClasses}>
               <svg viewBox="0 0 12 10" class="checkmark" part="checkmark">
-                <polyline points="1.5 6 4.5 9 10.5 1"></polyline>
+                <polyline points="1.5 6 4.5 9 10.5 1" pathLength="1"></polyline>
               </svg>
               <div class="indeterminate-line" part="indeterminate-line"></div>
             </span>

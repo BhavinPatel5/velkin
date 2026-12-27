@@ -97,6 +97,7 @@ export const adaptiveBarStyles = css`
   }
 
   .main-container {
+    position: relative;
     display: flex;
     align-items: center;
     gap: var(--adaptive-bar-gap);
@@ -122,6 +123,20 @@ export const adaptiveBarStyles = css`
 
   :host([justify="end"]) .main-items {
     justify-content: flex-end;
+  }
+
+  /* Items on their way into the menu: over the row, out of its layout, cut off at the bar. */
+  .leaving {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    align-items: center;
+    justify-items: start;
+    overflow: clip;
+    pointer-events: none;
+  }
+  .leaving ::slotted(*) {
+    grid-area: 1 / 1;
   }
 
   /* .main-items already takes the free space (flex: 1) and the overflow trigger sits at the end

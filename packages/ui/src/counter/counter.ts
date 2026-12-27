@@ -2,6 +2,7 @@ import { localized } from "@lit/localize";
 import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { msg, str } from "../internals/utils/localize.js";
+import { styleMap } from "lit/directives/style-map.js";
 import { when } from "lit/directives/when.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { live } from "lit/directives/live.js";
@@ -11,10 +12,7 @@ import {
   customFieldValidator,
   requiredFieldValidator,
 } from "../internals/form/field-validation.js";
-import {
-  renderFieldErrors,
-  renderFieldHint,
-} from "../internals/form/field-validation-render.js";
+import { renderFieldErrors, renderFieldHint } from "../internals/form/field-validation-render.js";
 import { ICONS } from "../internals/icon.js";
 import { slotOrPropVisible } from "../internals/utils/slot.js";
 import { devWarnOnceForHost, devTag } from "../internals/utils/dev-warn.js";
@@ -45,6 +43,7 @@ import {
   onCounterKeyDown,
   type CounterValueHost,
 } from "./internals/counter-value.js";
+import { RollingText } from "../internals/controllers/rolling-text.js";
 import { counterStyles } from "./counter.style.js";
 import type { VuCounterClearDetail, VuCounterSize } from "./counter.types.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
@@ -475,7 +474,29 @@ export class VuCounter extends FormControlBase {
     if (event.detail === 0) this._stepBy(direction);
   }
 
+  private readonly _roll = new RollingText(this);
+  /** The next render shows a step of the buttons; typing, keys and app values change at once. */
+  private _stepped = false;
+
+  /** The rolling number, placed on the input's own box. */
+  private _renderRoll(text: string) {
+    const digits = this._roll.render(text, this.value, this._stepped);
+    this._stepped = false;
+    if (!this._roll.active) return nothing;
+    const input = this.renderRoot.querySelector("input");
+    const box = input && {
+      left: `${input.offsetLeft}px`,
+      top: `${input.offsetTop}px`,
+      width: `${input.offsetWidth}px`,
+      height: `${input.offsetHeight}px`,
+    };
+    return html`<span class="roll" aria-hidden="true" style=${styleMap(box ?? {})}
+      ><span data-rolling>${digits}${text}</span></span
+    >`;
+  }
+
   private _stepBy(direction: 1 | -1): void {
+    this._stepped = true;
     if (direction > 0) this.increment();
     else this.decrement();
   }
@@ -582,6 +603,7 @@ export class VuCounter extends FormControlBase {
     const formatted = Number.isFinite(this.value) ? String(this.value) : "";
     // Keep the user's in-progress text (e.g. "1." or "") while it still parses to `value`.
     const displayValue = this._isTypedValue ? this._rawInput! : formatted;
+    const roll = this._renderRoll(displayValue);
 
     return html`
       <div class="counter-field" part="field">
@@ -620,8 +642,10 @@ export class VuCounter extends FormControlBase {
               <vu-icon part="icon icon--decrease" icon=${this.iconDecrease}></vu-icon>
             </button>
 
+            ${roll}
             <input
               part="input"
+              ?data-rolling=${this._roll.active}
               id=${this._inputElementId}
               type="number"
               .value=${live(displayValue)}

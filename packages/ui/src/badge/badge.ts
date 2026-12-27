@@ -6,11 +6,19 @@ import { badgeStyles } from "./badge.style.js";
 import type { VuBadgeColor, VuBadgeOverlap, VuBadgePosition, VuBadgeSize } from "./badge.types.js";
 import { defaultTruePresenceConverter } from "../internals/utils/boolean-attribute.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
+import { RollingText } from "../internals/controllers/rolling-text.js";
 import { devWarnInvalidPropValue } from "../internals/utils/dev-warn.js";
+import {
+  prefersReducedMotion,
+  readMotionDurationMs,
+  readMotionEasing,
+} from "../internals/utils/motion.js";
 
 export type { VuBadgeColor, VuBadgeOverlap, VuBadgePosition, VuBadgeSize } from "./badge.types.js";
 
 const BADGE_POSITIONS: readonly VuBadgePosition[] = ["top-end", "bottom-end"];
+
+const DOT_POP_ID = "vu-badge-dot";
 
 /** Pre-RTL physical names still map to their logical equivalent. */
 const LEGACY_POSITIONS: Readonly<Record<string, VuBadgePosition>> = {
@@ -131,6 +139,30 @@ export class VuBadge extends LitElement {
     }
   }
 
+  private readonly _roll = new RollingText(this);
+  /** The badge showed after the last update: only then does its count roll or its dot pop. */
+  private _wasVisible = false;
+
+  override updated(changed: PropertyValues<this>): void {
+    const visible = this._isVisible;
+    if (visible && this._wasVisible && changed.has("color") && this._isDotMode) this._popDot();
+    this._wasVisible = visible;
+  }
+
+  /** A status dot answers a new status; the badge's own `transform` keeps it in its corner. */
+  private _popDot(): void {
+    const dot = this.renderRoot.querySelector<HTMLElement>('[part="badge"]');
+    if (typeof dot?.animate !== "function" || prefersReducedMotion()) return;
+    const running = (dot.getAnimations?.() ?? []).filter((a) => a.id === DOT_POP_ID);
+    const from = running.length ? getComputedStyle(dot).scale : "0.4";
+    for (const a of running) a.cancel();
+    dot.animate([{ scale: from }, { scale: "1" }], {
+      id: DOT_POP_ID,
+      duration: readMotionDurationMs(dot, "slow"),
+      easing: readMotionEasing(dot, "pop"),
+    });
+  }
+
   private get _hasMarkSlot(): boolean {
     return hasLightChildrenInSlot(this, "mark");
   }
@@ -213,6 +245,7 @@ export class VuBadge extends LitElement {
     const isVisible = this._isVisible;
     const accessibleLabel = this._accessibleLabel;
     const live = this.live;
+    const digits = this._roll.render(display, undefined, isVisible && this._wasVisible);
     /* Without a live region an explicit `label` is read as visually hidden text (aria-label on a
        role-less span is prohibited) and the visible glyph is hidden from AT. */
     const hiddenLabel = !live && this.label ? this.label : "";
@@ -245,7 +278,11 @@ export class VuBadge extends LitElement {
             >${
               isDot
                 ? html`<slot name="mark" hidden @slotchange=${this._onMarkSlotChange}></slot>`
-                : html`<slot name="mark" @slotchange=${this._onMarkSlotChange}>${display}</slot>`
+                : html`<slot name="mark" @slotchange=${this._onMarkSlotChange}
+                    ><span class="count" ?data-rolling=${this._roll.active}
+                      >${digits}${display}</span
+                    ></slot
+                  >`
             }</span
           ></span
         >

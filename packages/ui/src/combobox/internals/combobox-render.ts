@@ -31,6 +31,7 @@ import type {
   VuComboboxRendererContext,
   VuComboboxRendererFn,
 } from "../combobox.types.js";
+import { onListPointerOver, resetListHighlight } from "./combobox-motion.js";
 import type { ComboboxKeyboardHost } from "./combobox-keyboard.js";
 
 /** md listbox row height (`--vu-row-height-md`, rowStates); padding is inside border-box. */
@@ -408,7 +409,10 @@ function renderDropdown(host: ComboboxRenderHost): TemplateResult {
         aria-multiselectable=${host.multiple ? "true" : nothing}
         aria-busy=${host.loading ? "true" : "false"}
         aria-label=${host.placeholderText}
+        @pointerover=${onListPointerOver}
+        @pointerleave=${(e: Event) => resetListHighlight(e.currentTarget as HTMLElement)}
       >
+        <div class="row-glide" role="presentation"></div>
         ${when(host.multiple && !host.loading && host.filteredOptions.length, () => {
           const selectAllClasses = classMap({
             "dropdown-item": true,

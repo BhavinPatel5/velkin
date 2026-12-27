@@ -174,6 +174,11 @@ export const tableStyles = css`
   :host([striped]) tbody > .row:nth-child(even):not(.selected) {
     --row-bg: var(--table-stripe-bg);
   }
+  tbody[data-gliding] > .row {
+    background-image:
+      linear-gradient(var(--row-bg), var(--row-bg)),
+      linear-gradient(var(--table-bg), var(--table-bg));
+  }
   :host([interactive]) tbody > .row {
     cursor: pointer;
   }

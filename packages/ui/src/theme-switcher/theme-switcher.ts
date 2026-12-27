@@ -6,6 +6,8 @@ import { ICONS } from "../internals/icon.js";
 import { devTag, devWarnOnceForHost } from "../internals/utils/dev-warn.js";
 import { themeContext } from "../theme-provider/theme-provider.js";
 import type { ThemeContextValue } from "../theme-provider/theme-provider.types.js";
+import { resolveActualTheme } from "../theme-provider/internals/theme-core.js";
+import { revealTheme } from "./internals/theme-reveal.js";
 import {
   applyThemePreference,
   defaultTrueBooleanConverter,
@@ -110,10 +112,61 @@ export class VuThemeSwitcher extends LitElement {
   @consume({ context: themeContext, subscribe: true })
   private themeCtx?: ThemeContextValue;
 
+  /** Control under the pointer click that is being handled. */
+  private _press: Element | null = null;
+  /** Asked for, but not applied yet: the browser still takes its picture of the old page. */
+  private _wanted: ThemePreference | null = null;
+  private _turn = false;
+  private _shown?: ThemePreference;
+  private _turnedFrom: ThemePreference | null = null;
+
+  constructor() {
+    super();
+    this.addEventListener("click", this._onPressStart, true);
+  }
+
   /** Cycles preference light → system → dark and emits `vu-theme`. */
   toggleTheme(): void {
     if (!this.themeCtx || this.disabled) return;
-    applyThemePreference(this._actionHost(), nextThemePreference(this.themeCtx.preference));
+    this._choose(nextThemePreference(this._wanted ?? this.themeCtx.preference));
+  }
+
+  /** Sees a click before the control inside handles it. */
+  private _onPressStart = (event: MouseEvent): void => {
+    /* The keyboard and `click()` give no click count. */
+    if (event.detail < 1) return;
+    this._press =
+      event
+        .composedPath()
+        .find((node): node is Element => node instanceof Element && node.matches("button")) ?? this;
+    /* Runs once the whole click is over, also when a listener stopped it. */
+    setTimeout(() => (this._press = null));
+  };
+
+  private _choose(next: ThemePreference): void {
+    if (!this.themeCtx) return;
+    const press = this._press;
+    this._press = null;
+    const recolours = resolveActualTheme(next) !== this.themeCtx.mode;
+    this._wanted = next;
+    revealTheme(
+      this,
+      recolours ? press : null,
+      () => {
+        this._wanted = null;
+        this._turn = press !== null;
+        applyThemePreference(this._actionHost(), next);
+      },
+      () => this.updateComplete,
+    );
+  }
+
+  protected override willUpdate(): void {
+    const preference = this.themeCtx?.preference;
+    if (preference === this._shown) return;
+    this._turnedFrom = this._turn ? (this._shown ?? null) : null;
+    this._turn = false;
+    this._shown = preference;
   }
 
   override firstUpdated(): void {
@@ -144,6 +197,9 @@ export class VuThemeSwitcher extends LitElement {
       lightIcon: this.lightIcon,
       darkIcon: this.darkIcon,
       systemIcon: this.systemIcon,
+      turnedFrom: this._turnedFrom,
+      choose: (next: ThemePreference) => this._choose(next),
+      chooseNext: () => this.toggleTheme(),
     };
   }
 

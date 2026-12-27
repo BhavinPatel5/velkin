@@ -108,6 +108,7 @@ export const timelineItemStyles = css`
     margin-block-end: var(--vu-space-1);
     border-radius: var(--vu-radius-full);
     background: var(--tl-connector);
+    transform-origin: top;
   }
   :host(:last-of-type) [part="connector"] {
     display: none;

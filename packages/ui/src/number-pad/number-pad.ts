@@ -9,10 +9,7 @@ import {
   customFieldValidator,
   requiredFieldValidator,
 } from "../internals/form/field-validation.js";
-import {
-  renderFieldErrors,
-  renderFieldHint,
-} from "../internals/form/field-validation-render.js";
+import { renderFieldErrors, renderFieldHint } from "../internals/form/field-validation-render.js";
 import { unshadowFormControlFields } from "../internals/form/unshadow-fields.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 import { ICONS } from "../internals/icon.js";
@@ -29,6 +26,9 @@ import {
   padNumber,
   type PadRules,
 } from "./internals/number-pad-value.js";
+import { isExpressiveMotion, readMotionDurationMs } from "../internals/utils/motion.js";
+import { playShake } from "../internals/utils/shake.js";
+import { playEntry } from "./internals/number-pad-motion.js";
 import { numberPadStyles } from "./number-pad.style.js";
 import type {
   VuNumberPadChangeDetail,
@@ -117,6 +117,7 @@ const CELL_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0"];
  * @fires {CustomEvent<VuNumberPadInvalidDetail>} vu-invalid - Fired when validation messages are recomputed.
  *
  * @method clear Empties the value without an event.
+ * @method reject Empties the value after a wrong PIN without an event; the dots turn red and shake. Say why in text of your own.
  * @method validateInput Runs the validators; true when the entry is valid.
  */
 @customElement("vu-number-pad")
@@ -157,6 +158,9 @@ export class VuNumberPad extends FormControlBase {
   @state() validationErrors: string[] = [];
   /** Cell holding the pad's one tab stop. */
   @state() private _cell = 0;
+  /** How many dots of a refused PIN still show. */
+  @state() private _refused = 0;
+  private _refusalTimer: ReturnType<typeof setTimeout> | undefined;
 
   private readonly _id = `vu-number-pad-${VuNumberPad._idCounter++}`;
   private readonly _validation = new FieldValidationController(this, "vu-number-pad");
@@ -224,6 +228,7 @@ export class VuNumberPad extends FormControlBase {
     super.disconnectedCallback();
     this.removeEventListener("invalid", this._onInvalid);
     this._stopClearHold();
+    this._endRefusal();
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
@@ -253,6 +258,25 @@ export class VuNumberPad extends FormControlBase {
   clear(): void {
     this.value = "";
   }
+
+  /** For a wrong PIN: the dots turn red and shake, and the value is empty at once; fires no event. */
+  reject(): void {
+    const { length } = this._entry;
+    this._endRefusal();
+    this.clear();
+    if (!length) return;
+    this._refused = length;
+    this._refusalTimer = setTimeout(this._endRefusal, readMotionDurationMs(this, "moment"));
+    void this.updateComplete.then(() => {
+      const shown = this.renderRoot.querySelector<HTMLElement>(".dots, .amount-value");
+      if (shown && isExpressiveMotion(shown)) playShake(shown);
+    });
+  }
+
+  private _endRefusal = (): void => {
+    clearTimeout(this._refusalTimer);
+    this._refused = 0;
+  };
 
   override focus(options?: FocusOptions): void {
     this._key(this._cell)?.focus(options);
@@ -323,6 +347,7 @@ export class VuNumberPad extends FormControlBase {
   private _set(next: string): void {
     const before = this._entry;
     if (this.disabled || this.readonly || next === before) return;
+    this._endRefusal();
     this.value = next;
     this.syncFormValue();
     this.syncValidity();
@@ -357,7 +382,11 @@ export class VuNumberPad extends FormControlBase {
 
   private _onKeyClick(key: string): void {
     this._typing = false;
+    const before = this._entry.length;
     this._enter(key);
+    if (this._entry.length > before) {
+      void this.updateComplete.then(() => playEntry(this.renderRoot));
+    }
   }
 
   private _onDeleteClick = (): void => {
@@ -462,24 +491,30 @@ export class VuNumberPad extends FormControlBase {
   private _renderDisplay(): TemplateResult {
     const entry = this._entry;
     if (this.mode === "amount") {
+      const shown = [...formatAmount(entry, getLocale())];
       return html`<div
         class=${classMap({ display: true, amount: true, empty: !entry })}
         part="display"
         aria-hidden="true"
       >
         <slot name="start"></slot
-        ><span class="amount-value" part="amount">${formatAmount(entry, getLocale())}</span
+        ><span class="amount-value" part="amount"
+          >${shown.slice(0, -1).join("")}<span class="last">${shown.at(-1)}</span></span
         ><slot name="end"></slot>
       </div>`;
     }
-    const dots = Math.max(this._rules.maxLength, entry.length);
+    const dots = Math.max(this._rules.maxLength, entry.length, this._refused);
     return html`<div class="display" part="display" aria-hidden="true">
       <div class="dots">
         ${Array.from(
           { length: dots },
           (_, i) =>
             html`<span
-              class=${classMap({ dot: true, filled: i < entry.length })}
+              class=${classMap({
+                dot: true,
+                filled: i < entry.length,
+                refused: i < this._refused,
+              })}
               part="dot"
             ></span>`,
         )}

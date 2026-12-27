@@ -1,4 +1,4 @@
-import { html, LitElement, nothing } from "lit";
+import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { localized } from "@lit/localize";
 import { customElement, property, state } from "lit/decorators.js";
 import { VuIcon } from "../icon/icon.js";
@@ -9,6 +9,13 @@ import { defaultTruePresenceConverter } from "../internals/utils/boolean-attribu
 import type { VuCheckpointRestoreDetail } from "./checkpoint.types.js";
 import { checkpointStyles } from "./checkpoint.style.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
+import { drawMark, renderDrawnMark } from "../internals/styles/drawn-mark.css.js";
+import { playMoment } from "../internals/utils/moment.js";
+import {
+  isExpressiveMotion,
+  readMotionDurationMs,
+  readMotionEasing,
+} from "../internals/utils/motion.js";
 
 export type { VuCheckpointRestoreDetail } from "./checkpoint.types.js";
 
@@ -60,6 +67,24 @@ export class VuCheckpoint extends LitElement {
   @property({ type: Boolean, converter: defaultTruePresenceConverter }) confirm = true;
 
   @state() private _asking = false;
+
+  protected override updated(changed: PropertyValues<this>): void {
+    if (this.restored && changed.get("restored") === false && !this.undone) this._playRestored();
+  }
+
+  /** The mark on the line turns back once, then the tick confirms. */
+  private _playRestored() {
+    const icon = this.renderRoot.querySelector<HTMLElement>('[part="marker"] vu-icon');
+    const done = this.renderRoot.querySelector<HTMLElement>(".done");
+    if (!icon || !done || !isExpressiveMotion(this)) return;
+    const back = this.matches(":dir(rtl)") ? 360 : -360;
+    playMoment(icon, [
+      { transform: "none", easing: readMotionEasing(this, "snap") },
+      { transform: `rotate(${back}deg)` },
+    ]);
+    done.style.setProperty("--tick-delay", `${readMotionDurationMs(this, "normal")}ms`);
+    drawMark(done);
+  }
 
   private _restore() {
     this._asking = false;
@@ -114,7 +139,7 @@ export class VuCheckpoint extends LitElement {
       </span>`;
     } else if (this.restored) {
       action = html`<span class="done"
-        ><vu-icon icon=${ICONS.check} aria-hidden="true"></vu-icon>${msg("Restored", {
+        >${renderDrawnMark("check", true)}${msg("Restored", {
           desc: "The workspace was restored to this checkpoint.",
         })}</span
       >`;

@@ -16,7 +16,9 @@ import {
 } from "../internals/utils/dev-warn.js";
 import { vuAnimate } from "../internals/utils/lit-animate.js";
 import { flipRemove } from "../internals/utils/flip-layout.js";
+import { renderDrawnMark } from "../internals/styles/drawn-mark.css.js";
 import { chipStyles } from "./chip.style.js";
+import { captureChipCheck } from "./internals/chip-check-motion.js";
 import type {
   VuChipChangeDetail,
   VuChipColor,
@@ -412,7 +414,9 @@ export class VuChip extends LitElement {
     /* Like a native radio, pressing the chosen chip keeps it chosen. */
     if (this._radio && this.selected) return;
     const next = !this.selected;
+    const play = captureChipCheck(this.renderRoot);
     this.selected = next;
+    void this.updateComplete.then(play);
     this.dispatchEvent(
       new CustomEvent<VuChipChangeDetail>("vu-change", {
         detail: {
@@ -436,7 +440,7 @@ export class VuChip extends LitElement {
       ${when(
         showCheck,
         () => html`
-          <vu-icon class="icon check" part="check" icon=${ICONS.check} aria-hidden="true"></vu-icon>
+          <span class="icon check" part="check">${renderDrawnMark("check", true)}</span>
         `,
       )}
       <span part="start">

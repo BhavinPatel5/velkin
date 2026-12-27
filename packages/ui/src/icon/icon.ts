@@ -15,6 +15,7 @@ import {
   setIconRemoteBaseUrl,
   setIconRemoteFetch,
 } from "./internals/icon-data.js";
+import { captureSwap } from "../internals/utils/content-swap.js";
 import type { IconifyIcon, IconifySetData, VuIconFlip, VuIconRotateValue } from "./icon.types.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
@@ -37,6 +38,7 @@ export type { IconifyIcon, IconifySetData, VuIconFlip, VuIconRotateValue } from 
  * @property {VuIconFlip} flip - Flip transform descriptor.
  * @property {VuIconRotateValue} rotate - Rotation descriptor (quarter turns or `deg`).
  * @property {boolean} lazy - Defers loading until visible. Default: `false`.
+ * @property {boolean} animated - Shrinks the old icon out and grows the new one in when `icon` changes. Default: `false`.
  * @property {string} label - Accessible name; when set the icon is exposed as `role="img"`. Default: `""` (decorative).
  *
  * @method registerLocalSet - Registers a local Iconify set for offline/custom usage.
@@ -113,6 +115,10 @@ export class VuIcon extends LitElement {
   /** Defers icon fetch until the host is visible. */
   @property({ type: Boolean })
   lazy = false;
+
+  /** Shrinks the old icon out and grows the new one in when `icon` changes. */
+  @property({ type: Boolean })
+  animated = false;
 
   /** Accessible name; when set the icon is exposed as `role="img"`, otherwise it is decorative. */
   @property({ type: String })
@@ -222,10 +228,13 @@ export class VuIcon extends LitElement {
     const svg = this._hasSlottedSvg ? null : (resolved ?? peekLocalIconSvg(name));
     const next = svg ?? "";
     if (this._paintedSvg === next) return;
+    /* The name can paint empty first while a remote icon loads: only icon-to-icon animates. */
+    const play = this.animated && this._paintedSvg && next ? captureSwap(span) : null;
     this._paintedSvg = next;
     const clean = next ? sanitizedIconFor(next) : null;
     if (clean) span.replaceChildren(span.ownerDocument.importNode(clean, true));
     else span.replaceChildren();
+    play?.();
   }
 
   private _setSvgContent(svg: string | null, forName = this.icon.trim()): void {

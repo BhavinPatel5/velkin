@@ -7,7 +7,8 @@ import { VuTextShimmer } from "../text-shimmer/text-shimmer.js";
 import { ICONS } from "../internals/icon.js";
 import { msg } from "../internals/utils/localize.js";
 import { isComposingKey } from "../internals/utils/composition.js";
-import { renderStepMark, type VuStepMark } from "../internals/ai/step-mark.js";
+import type { VuStepMark } from "../internals/ai/step-mark.js";
+import { WorkMark } from "../internals/ai/work-mark.js";
 import { formatElapsed } from "../internals/ai/elapsed.js";
 import { describeShortcut } from "../internals/ai/shortcut.js";
 import type {
@@ -125,6 +126,7 @@ export class VuChatTool extends LitElement {
   /** End time for the elapsed time of a finished call. */
   @property({ attribute: false }) endedAt: number | null = null;
 
+  private readonly _mark = new WorkMark(this);
   @state() private _now = Date.now();
   /** When this element saw the call finish. */
   @state() private _seenEnd: number | null = null;
@@ -306,27 +308,31 @@ export class VuChatTool extends LitElement {
           aria-controls="panel"
           @click=${this._toggle}
         >
-          <span part="status" class="run-mark">${renderStepMark(STATUS_MARK[this.status])}</span>
+          <span part="status" class="run-mark">${this._mark.render(STATUS_MARK[this.status])}</span>
           ${label}
           ${this.description ? html`<span part="description">${this.description}</span>` : nothing}
           ${this._elapsed() ? html`<span part="elapsed">${this._elapsed()}</span>` : nothing}
           <vu-icon part="chevron" icon=${ICONS.chevronRight} aria-hidden="true"></vu-icon>
         </button>
-        <div id="panel" part="panel" ?hidden=${!this.open || !hasDetails}>
-          ${this._section("input", msg("Input", { desc: "Tool call arguments heading." }), this.input)}
-          ${this._section("output", msg("Output", { desc: "Tool call result heading." }), this.output)}
-          ${
-            this.status === "error" && this.errorText
-              ? html`<section part="section" class="error" role="alert">
-                  <span class="section-title"
-                    >${msg("Error", { desc: "Tool call error heading." })}</span
-                  >
-                  <pre part="code">${this.errorText}</pre>
-                </section>`
-              : nothing
-          }
-          <div class="extra" ?hidden=${!this._slotted.body}>
-            <slot @slotchange=${this._onSlot("body")}></slot>
+        <div class="fold" ?data-visible=${this.open && hasDetails}>
+          <div>
+            <div id="panel" part="panel">
+              ${this._section("input", msg("Input", { desc: "Tool call arguments heading." }), this.input)}
+              ${this._section("output", msg("Output", { desc: "Tool call result heading." }), this.output)}
+              ${
+                this.status === "error" && this.errorText
+                  ? html`<section part="section" class="error" role="alert">
+                      <span class="section-title"
+                        >${msg("Error", { desc: "Tool call error heading." })}</span
+                      >
+                      <pre part="code">${this.errorText}</pre>
+                    </section>`
+                  : nothing
+              }
+              <div class="extra" ?hidden=${!this._slotted.body}>
+                <slot @slotchange=${this._onSlot("body")}></slot>
+              </div>
+            </div>
           </div>
         </div>
         ${

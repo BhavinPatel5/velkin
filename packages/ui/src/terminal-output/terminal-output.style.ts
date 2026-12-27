@@ -78,6 +78,11 @@ export const terminalOutputStyles = [
       flex: 0 0 auto;
     }
 
+    /* Drawn from code when the result arrives: not on page load, nor when the page shows again. */
+    .run-mark .mark-glyph.draw path {
+      animation: none;
+    }
+
     [part="command"] {
       flex: 1 1 auto;
       min-inline-size: 0;

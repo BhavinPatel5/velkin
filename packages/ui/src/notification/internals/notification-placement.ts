@@ -1,7 +1,4 @@
-import type {
-  PopoverAlign,
-  PopoverSide,
-} from "../../internals/controllers/popover-controller.js";
+import type { PopoverAlign, PopoverSide } from "../../internals/controllers/popover-controller.js";
 
 /** Screen corner/center where the toast region anchors. */
 export type VuNotificationPosition =

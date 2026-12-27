@@ -5,6 +5,7 @@ import { controlSizeMetricsTokens } from "../internals/styles/control-size-metri
 import { directionHost } from "../internals/styles/direction.css.js";
 import { forcedColorsIndicator } from "../internals/styles/forced-colors.css.js";
 import {
+  valueBubble,
   valueThumb,
   valueThumbGeometry,
   valueThumbTokens,
@@ -116,22 +117,10 @@ export const sliderStyles = css`
     gap: var(--vu-space-2);
     inline-size: 100%;
   }
-  /* Hidden only when it holds nothing: no label (string or slotted) and no value summary,
-  so a
+  /* Hidden only when it holds nothing: no label (string or slotted) and no value summary, so a
      string label stays visible with showvalue="false". */
-  :host:not(:has([slot="label"])) .slider-header:not(:has([part="text"], [part="value"])) {
-    display: none;
-  }
-  so
-    a
-    string
-    label
-    stays
-    visible
-    with
-    showvalue="false".
-    */
-    :host([data-vu-slots]:not([data-vu-slots~="label"]))
+  :host(:not(:has([slot="label"]))) .slider-header:not(:has([part="text"], [part="value"])),
+  :host([data-vu-slots]:not([data-vu-slots~="label"]))
     .slider-header:not(:has([part="text"], [part="value"])) {
     display: none;
   }
@@ -179,10 +168,21 @@ export const sliderStyles = css`
     translate: 0 -50%;
     border-radius: var(--slider-rail-radius);
     background-color: var(--slider-track-bg);
+    transition: scale var(--vu-duration-normal) var(--vu-ease-pop);
     /* Outline edge drawn as an inset ring so the fill keeps the full track width. */
     box-shadow: inset 0 0 0 var(--vu-border-width) var(--slider-rail-edge);
     overflow: hidden;
     pointer-events: none;
+  }
+
+  /* Expressive motion only: the rail swells to twice its size while it is held. */
+  :host([dragging]) .slider-rail {
+    scale: 1 calc(1 + var(--vu-motion-amount, 0));
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .slider-rail {
+      transition-duration: var(--vu-duration-instant);
+    }
   }
 
   .slider-highlight {
@@ -317,6 +317,11 @@ export const sliderStyles = css`
   .slider-thumb-visual {
     pointer-events: none;
   }
+
+  ${valueBubble({
+    bubble: ".slider-bubble",
+    active: ":host([dragging]) .slider-bubble",
+  })}
 
   :host([validationactive][showerrors]:is(:invalid, [invalid])) .slider-highlight {
     background-color: var(--fc-interaction-color);

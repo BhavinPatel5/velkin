@@ -19,6 +19,8 @@ import {
   moveNavPanelHeadingKey,
 } from "./internals/nav-panel-groups.js";
 import { isBrowserLinkEvent } from "../internals/utils/link-event.js";
+import { MovingMark } from "../internals/utils/moving-mark.js";
+import { captureNavPanelRail, clearNavPanelLabels } from "./internals/nav-panel-motion.js";
 import { stepRovingIndex } from "./internals/nav-panel-keyboard.js";
 import { renderNavPanel, type NavPanelRenderHost } from "./internals/nav-panel.render.js";
 import { navPanelStyles } from "./nav-panel.style.js";
@@ -147,6 +149,16 @@ export class VuNavPanel extends LitElement {
 
   private _ready = false;
 
+  private readonly _mark = new MovingMark(this, {
+    track: '[part="body"]',
+    /* Checked rows are no single choice. */
+    marked: '[part="row"][data-active]:not([aria-checked])',
+    className: "mark",
+  });
+
+  /** Plays the change to or from the icon rail; set while that render runs. */
+  private _playRail: (() => Promise<void>) | null = null;
+
   private get _renderHost(): NavPanelRenderHost {
     return this as unknown as NavPanelRenderHost;
   }
@@ -211,6 +223,7 @@ export class VuNavPanel extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("collapsed") && this._ready) this._playRail = captureNavPanelRail(this);
     let headingKey = "";
     if (changed.has("items")) {
       headingKey = moveNavPanelHeadingKey(this._rovingKey, changed.get("items"), this.items);
@@ -287,7 +300,22 @@ export class VuNavPanel extends LitElement {
     requestAnimationFrame(markReady);
   }
 
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    clearNavPanelLabels(this.renderRoot);
+  }
+
   override updated(changed: PropertyValues<this>): void {
+    if (
+      changed.has("value") ||
+      changed.has("items") ||
+      changed.has("collapsed") ||
+      changed.has("collapsedGroups")
+    ) {
+      this._mark.settle();
+    }
+    void this._playRail?.();
+    this._playRail = null;
     if (this._ready && changed.has("collapsed")) {
       this._emitCollapseChange({ collapsed: this.collapsed });
     }
@@ -365,6 +393,7 @@ export class VuNavPanel extends LitElement {
       return;
     }
     if (!item.href || checkable) event.preventDefault();
+    if (!checkable && this.value !== next) this._mark.capture(event as MouseEvent);
     this.value = next;
     this._emitChange({ value: next, item });
   }

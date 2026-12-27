@@ -16,6 +16,8 @@ import {
   syncChatLogVirtualizer,
   teardownChatLogVirtualizer,
 } from "./internals/chat-log-virtualize.js";
+import { ChatArrivals } from "./internals/chat-arrivals.js";
+import { clearTyping } from "../internals/ai/typing-leave.js";
 import { chatStyles } from "./chat.style.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 import { SlotPresenceController } from "../internals/controllers/slot-presence.js";
@@ -150,6 +152,7 @@ export class VuChat extends LitElement {
   /** Observed elements; false until the first report, which every observation starts with. */
   private _observed = new Map<Element, boolean>();
   private _logVirtual = createChatLogVirtualState();
+  private readonly _arrivals = new ChatArrivals(this);
 
   /** Scrolls the log to the latest message. */
   scrollToBottom(): void {
@@ -238,10 +241,13 @@ export class VuChat extends LitElement {
   private _onMessagesSlotChange = (): void => {
     this.requestUpdate();
     this._observeSizes();
+    this._arrivals.changed(assignedChatMessages(this._messagesSlot), this._messages);
     if (this.autoscroll && this._nearBottom && canUseRaf()) {
       requestAnimationFrame(() => this.scrollToBottom());
     }
   };
+
+  private _onSubmit = (): void => this._arrivals.sent();
 
   private _syncLogVirtualizer(): void {
     syncChatLogVirtualizer({
@@ -266,14 +272,17 @@ export class VuChat extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     // Re-attach after a DOM move: neither firstUpdated nor slotchange runs again.
+    this.addEventListener("vu-submit", this._onSubmit);
     if (this.hasUpdated) {
       this._startTracking();
+      this._arrivals.reset(assignedChatMessages(this._messagesSlot));
       this._onMessagesSlotChange();
     }
   }
 
   override firstUpdated(): void {
     this._startTracking();
+    this._arrivals.reset(assignedChatMessages(this._messagesSlot));
     this._syncLogVirtualizer();
   }
 
@@ -284,6 +293,8 @@ export class VuChat extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.removeEventListener("vu-submit", this._onSubmit);
+    clearTyping(this._messages);
     this._messages?.removeEventListener("scroll", this._onScroll);
     this._sizeObserver?.disconnect();
     this._sizeObserver = null;
@@ -343,22 +354,24 @@ export class VuChat extends LitElement {
             <slot @slotchange=${this._onMessagesSlotChange}></slot>
           </div>
         </div>
-        ${when(
-          this._showJump,
-          () => html`
-            <vu-button
-              part="jump"
-              size="sm"
-              variant="solid"
-              color="default"
-              radius="full"
-              label=${jump}
-              @click=${this._jump}
-            >
-              <vu-icon icon=${ICONS.arrowDown}></vu-icon>
-            </vu-button>
-          `,
-        )}
+        <div class="jump-spot">
+          ${when(
+            this._showJump,
+            () => html`
+              <vu-button
+                part="jump"
+                size="sm"
+                variant="solid"
+                color="default"
+                radius="full"
+                label=${jump}
+                @click=${this._jump}
+              >
+                <vu-icon icon=${ICONS.arrowDown}></vu-icon>
+              </vu-button>
+            `,
+          )}
+        </div>
         <div part="composer">
           <slot name="composer"></slot>
         </div>

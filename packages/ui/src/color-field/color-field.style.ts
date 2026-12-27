@@ -57,9 +57,15 @@ export const colorFieldStyles = css`
     inset: 0;
     border-radius: inherit;
     background: var(--_swatch, transparent);
+    transition: background-color var(--vu-duration-normal) var(--vu-ease-out-cubic);
     /* White on white still shows an edge. */
     box-shadow: inset 0 0 0 var(--vu-border-width)
       color-mix(in oklab, var(--vu-color-foreground) 24%, transparent);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .swatch::after {
+      transition-duration: var(--vu-duration-instant);
+    }
   }
   /* No color yet: an empty box with the usual strike-through. */
   .swatch.empty {

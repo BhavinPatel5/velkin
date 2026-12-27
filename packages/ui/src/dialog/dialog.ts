@@ -12,14 +12,16 @@ import {
 import { activateFocusTrap, type FocusTrapHandle } from "../internals/utils/focus-trap.js";
 import { lockDialogScroll, unlockDialogScroll } from "../internals/utils/dialog-scroll-lock.js";
 import { getDeepActiveElement, returnFocusFrom } from "../internals/utils/focus.js";
-import {
-  enterModalLayer,
-  leaveModalLayer,
-  topModalLayer,
-} from "../internals/utils/modal-layer.js";
+import { enterModalLayer, leaveModalLayer, topModalLayer } from "../internals/utils/modal-layer.js";
 import { devWarnMissingAccessibleName } from "../internals/utils/dev-warn.js";
 import { AnimationController } from "../internals/controllers/animation-controller.js";
 import { ScrollFocusController } from "../internals/controllers/scroll-focus-controller.js";
+import { growFrames } from "../internals/utils/grow-from.js";
+import {
+  readExitDurationMs,
+  readMotionDurationMs,
+  readMotionEasing,
+} from "../internals/utils/motion.js";
 import { fadeScrimIn, fadeScrimOut, resetScrim } from "../internals/utils/scrim.js";
 import { hasLightChildrenInSlot } from "../internals/utils/slot.js";
 import { defaultTruePresenceConverter } from "../internals/utils/boolean-attribute.js";
@@ -33,6 +35,10 @@ import { SlotPresenceController } from "../internals/controllers/slot-presence.j
 import { ignoreNestedOpenEvents } from "../internals/utils/nested-open-events.js";
 
 export type { VuDialogCloseDetail, VuDialogCloseReason, VuDialogSize } from "./dialog.types.js";
+
+/** Safari does not focus a clicked button: a press this recent (ms) counts as the opener. */
+const PRESS_MEMORY_MS = 1000;
+const PRESSABLE = 'button, a[href], [role="button"], summary';
 
 /** Where focus goes after a dialog closes when a lower one, closed before it, had to return it. */
 const focusAfterLayer = new WeakMap<HTMLDialogElement, HTMLElement>();
@@ -61,6 +67,7 @@ const focusAfterLayer = new WeakMap<HTMLDialogElement, HTMLElement>();
  * @property {VuDialogSize} size - Padding scale for header, body, and footer (`sm`/`md`/`lg`). Default: `"md"`.
  * @property {boolean} divider - Hairlines between shown regions. Default: `false`.
  * @property {boolean} alert - alert layout: narrow panel, centred copy, `role="alertdialog"`, and footer actions laid out as equal-width cells (side by side for one or two, stacked from three). Default: `false`.
+ * @property {boolean} growFromTrigger - Grows out of the control that opened it (the one with focus, or just pressed) and shrinks back into it; plays the usual motion when that control is not on screen. Default: `false`.
  * @property {boolean} persistent - Blocks backdrop and Escape close. Default: `false`.
  * @property {boolean} closeOnEscape - Escape emits `vu-close` when topmost. Default: `true`.
  *
@@ -151,6 +158,10 @@ export class VuDialog extends LitElement {
   @property({ type: Boolean, reflect: true })
   alert = false;
 
+  /** Grows out of the control that opened it and shrinks back into it. */
+  @property({ type: Boolean })
+  growFromTrigger = false;
+
   /** Blocks backdrop and Escape close. */
   @property({ type: Boolean, reflect: true })
   persistent = false;
@@ -166,6 +177,9 @@ export class VuDialog extends LitElement {
   private _bodyElement?: HTMLElement;
 
   private _returnFocus: HTMLElement | null = null;
+  /** With `growFromTrigger`: the control the dialog grew out of. */
+  private _opener: HTMLElement | null = null;
+  private _pressed: { el: HTMLElement; time: number } | null = null;
   private _focusTrap: FocusTrapHandle | null = null;
   private _isClosing = false;
   private _openAnimation: Animation | null = null;
@@ -217,6 +231,7 @@ export class VuDialog extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    if (this.growFromTrigger) this._watchPresses(true);
     // Re-attach after a DOM move (keep-alive, portal, reorder): firstUpdated does not run again,
     // and disconnect removed the native listeners and closed a showing dialog.
     if (!this.hasUpdated) return;
@@ -225,6 +240,7 @@ export class VuDialog extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this._watchPresses(false);
     const d = this.dialogElement;
     if (d) {
       d.removeEventListener("pointerdown", this._onBackdropPointerDown);
@@ -271,6 +287,9 @@ export class VuDialog extends LitElement {
   }
 
   override updated(changed: PropertyValues<this>): void {
+    if (changed.has("growFromTrigger") && this.isConnected) {
+      this._watchPresses(this.growFromTrigger);
+    }
     if (changed.has("open")) {
       const previous = changed.get("open") as boolean;
       queueMicrotask(() => this._syncOpenState(previous));
@@ -297,6 +316,26 @@ export class VuDialog extends LitElement {
     this.dialogElement?.focus(options);
   }
 
+  private _watchPresses(on: boolean): void {
+    this._pressed = null;
+    window[on ? "addEventListener" : "removeEventListener"]("pointerdown", this._onPress, true);
+  }
+
+  private _onPress = (event: Event): void => {
+    const el = event
+      .composedPath()
+      .find((node): node is HTMLElement => node instanceof HTMLElement && node.matches(PRESSABLE));
+    this._pressed = el ? { el, time: performance.now() } : null;
+  };
+
+  private _findOpener(): HTMLElement | null {
+    if (!this.growFromTrigger) return null;
+    const focused = this._returnFocus;
+    if (focused && focused !== document.body) return focused;
+    const press = this._pressed;
+    return press && performance.now() - press.time < PRESS_MEMORY_MS ? press.el : null;
+  }
+
   private _onNativeClose = (): void => {
     if (!this.open) return;
     requestAnimationFrame(() => {
@@ -319,6 +358,7 @@ export class VuDialog extends LitElement {
         "Set `ariaLabel` or provide a `header` slot with visible title text.",
       );
       this._returnFocus = getDeepActiveElement() as HTMLElement | null;
+      this._opener = this._findOpener();
       lockDialogScroll(this);
       if (typeof dialog.showModal === "function") {
         dialog.showModal();
@@ -335,6 +375,7 @@ export class VuDialog extends LitElement {
        lock and the element focus returns to; drop the pending close and play the enter motion. */
     if (this.open && (this._isClosing || !dialog.open)) {
       const wasClosing = this._isClosing;
+      const frames = growFrames(dialog, this._opener, "open");
       this._closeToken++;
       this._isClosing = false;
       this._closeAnimation?.cancel();
@@ -349,7 +390,7 @@ export class VuDialog extends LitElement {
       /* Reverse the scrim from its current opacity. */
       fadeScrimIn(dialog, { backdrop: true, scope: this });
       this._emitLifecycle("vu-open");
-      requestAnimationFrame(() => this._animateOpen());
+      requestAnimationFrame(() => this._animateOpen(frames));
       return;
     }
 
@@ -408,7 +449,7 @@ export class VuDialog extends LitElement {
     dialog?.removeAttribute("popover");
   }
 
-  private _animateOpen(): void {
+  private _animateOpen(frames?: Keyframe[] | null): void {
     const dialog = this.dialogElement;
     /* Closed again before this frame: do not cancel the running exit motion. */
     if (!dialog || !this.open) return;
@@ -416,19 +457,27 @@ export class VuDialog extends LitElement {
     this._openAnimation?.cancel();
     this._closeAnimation?.cancel();
     const token = ++this._openToken;
+    const onFinish = (): void => {
+      if (token !== this._openToken || !this.open) return;
+      this._emitLifecycle("vu-afteropen");
+    };
+    const grow = frames ?? growFrames(dialog, this._opener, "open");
     /* Soft-spring enter on --vu-duration-slow (AnimationController default). */
-    this._openAnimation = this._motion.enterFadeScaleSpring(dialog, {
-      onFinish: () => {
-        if (token !== this._openToken || !this.open) return;
-        this._emitLifecycle("vu-afteropen");
-      },
-    });
+    this._openAnimation = grow
+      ? this._motion.animate(dialog, grow, {
+          duration: readMotionDurationMs(this, "slow"),
+          easing: readMotionEasing(this, "enter"),
+          fill: "none",
+          onFinish,
+        })
+      : this._motion.enterFadeScaleSpring(dialog, { onFinish });
   }
 
   private _animateClose(): void {
     const dialog = this.dialogElement;
     if (!dialog) return;
 
+    const shrink = growFrames(dialog, this._opener, "close");
     this._openAnimation?.cancel();
     this._closeAnimation?.cancel();
     this._openToken++;
@@ -452,9 +501,13 @@ export class VuDialog extends LitElement {
 
     /* Panel + scrim exit together on --vu-duration-exit (faster than enter). */
     fadeScrimOut(dialog, { backdrop: true, scope: this });
-    this._closeAnimation = this._motion.exitFadeScale(dialog, {
-      onFinish: finish,
-    });
+    this._closeAnimation = shrink
+      ? this._motion.animate(dialog, shrink, {
+          duration: readExitDurationMs(this),
+          easing: readMotionEasing(this, "exit"),
+          onFinish: finish,
+        })
+      : this._motion.exitFadeScale(dialog, { onFinish: finish });
   }
 
   private _emitLifecycle(name: string): void {

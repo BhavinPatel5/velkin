@@ -1,7 +1,9 @@
 import { localized } from "@lit/localize";
 import { html, LitElement, nothing, type PropertyValues } from "lit";
-import { customElement, property, queryAssignedElements } from "lit/decorators.js";
+import { customElement, property, query, queryAssignedElements } from "lit/decorators.js";
 import { VuListitem } from "../list-item/list-item.js";
+import { glideRowHighlight, hideRowHighlight } from "../internals/styles/menu-glide.css.js";
+import { ListRoom } from "./internals/list-room.js";
 import { handleListRowKeydown, type ListRowKeyboardHost } from "./internals/list-keyboard.js";
 import {
   applyListSelectedValues,
@@ -88,6 +90,10 @@ export class VuList extends LitElement implements ListRowKeyboardHost {
   @queryAssignedElements({ selector: "vu-listitem" })
   private _items!: VuListitem[];
 
+  @query('[part="base"]')
+  private _surface!: HTMLElement | null;
+
+  private readonly _room = new ListRoom(this, () => this._items);
   private _focusedIndex = 0;
   private _internalSelectedValues: string[] = [];
   private _typeaheadBuffer = "";
@@ -186,8 +192,21 @@ export class VuList extends LitElement implements ListRowKeyboardHost {
     return handleListRowKeydown(this, row, event);
   }
 
+  /** Under the mouse one highlight moves from row to row; keyboard focus has its own ring. */
+  private _onRowPointerOver = (event: PointerEvent): void => {
+    if (event.pointerType === "touch" || !this._surface) return;
+    const path = event.composedPath();
+    const row = this.focusableItems().find((item) => path.includes(item));
+    /* A selected row paints its own hover on its tint, so the highlight fades out under it. */
+    if (row) glideRowHighlight(this._surface, row, row.selected ? "--row-bg" : "--li-hover-bg");
+    else hideRowHighlight(this._surface);
+  };
+
+  private _onRowsPointerLeave = (): void => hideRowHighlight(this._surface);
+
   override connectedCallback(): void {
     super.connectedCallback();
+    if (this.hasUpdated) this._room.observe(this._surface);
     this.addEventListener("vu-activate", this._onItemActivate);
     this.addEventListener("focusin", this._onFocusIn);
   }
@@ -197,6 +216,8 @@ export class VuList extends LitElement implements ListRowKeyboardHost {
     this.removeEventListener("vu-activate", this._onItemActivate);
     this.removeEventListener("focusin", this._onFocusIn);
     if (this._typeaheadTimer) clearTimeout(this._typeaheadTimer);
+    this._room.disconnect();
+    hideRowHighlight(this._surface, true);
   }
 
   /* The standard `aria-label` attribute is not the `ariaLabel` prop's attribute
@@ -233,6 +254,7 @@ export class VuList extends LitElement implements ListRowKeyboardHost {
     this._applyDefaultSelectionIfNeeded();
     this._syncTabIndices();
     if (this.autofocus) this.focusItemAt(0);
+    this._room.observe(this._surface);
   }
 
   /** Focuses a focusable item by index (skips subheaders and disabled rows). */
@@ -254,7 +276,10 @@ export class VuList extends LitElement implements ListRowKeyboardHost {
         role=${this._listRole}
         aria-label=${this._ariaLabel}
         aria-multiselectable=${multiselectable}
+        @pointerover=${this._onRowPointerOver}
+        @pointerleave=${this._onRowsPointerLeave}
       >
+        <div class="row-glide" aria-hidden="true"></div>
         <slot @slotchange=${this._onSlotChange}></slot>
       </div>
     `;
@@ -263,6 +288,7 @@ export class VuList extends LitElement implements ListRowKeyboardHost {
   private _commitSelection(selectedValues: string[]): void {
     const selectedItems = this._items.filter((i) => i.selected && !isListSubheader(i));
     this._internalSelectedValues = [...selectedValues];
+    hideRowHighlight(this._surface);
     this._emitChange(selectedItems, selectedValues);
   }
 
@@ -290,6 +316,7 @@ export class VuList extends LitElement implements ListRowKeyboardHost {
   private _applySelectionFromHost(): void {
     this._relayListContext();
     applyListSelectedValues(this._items, this.selection, this._effectiveSelectedValues);
+    hideRowHighlight(this._surface);
   }
 
   private _relayListContext(): void {
@@ -310,6 +337,8 @@ export class VuList extends LitElement implements ListRowKeyboardHost {
   }
 
   private _onSlotChange(): void {
+    hideRowHighlight(this._surface, true);
+    this._room.rowsChanged();
     this._applyDefaultSelectionIfNeeded();
     this._applySelectionFromHost();
     const focusable = this.focusableItems();

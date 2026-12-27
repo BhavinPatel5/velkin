@@ -15,6 +15,9 @@ export type VuThemeRadius = "sharp" | "default" | "round";
 /** Spacing density: every space, control height and row height scales from one unit. */
 export type VuThemeDensity = "compact" | "default" | "comfortable";
 
+/** Motion level: `expressive` plays short signature moments, `calm` is quiet feedback only. */
+export type VuThemeMotion = "calm" | "expressive";
+
 /**
  * Theme config. Every input is bounded, so any combination keeps the library's look, sizing and
  * WCAG AA contrast; everything else (surfaces, lines, focus, text and label colours, elevation,
@@ -34,6 +37,8 @@ export interface VuThemeConfig {
   radius?: VuThemeRadius;
   /** Spacing density. Default `"default"`. */
   density?: VuThemeDensity;
+  /** Motion level. Default `"expressive"`; reduced-motion users never see the extra movement. */
+  motion?: VuThemeMotion;
   /** Body font stack (`--vu-font-sans`). */
   fontSans?: string;
   /** Monospace font stack (`--vu-font-mono`). */
@@ -52,6 +57,13 @@ export const THEME_DENSITY: Record<VuThemeDensity, string> = {
   compact: "0.225rem",
   default: "0.25rem",
   comfortable: "0.275rem",
+};
+
+/** Tokens per motion level: the amount CSS multiplies movement by, and the pop curve. */
+export const THEME_MOTION: Record<VuThemeMotion, Record<"motion-amount" | "ease-pop", string>> = {
+  calm: { "motion-amount": "0", "ease-pop": "var(--vu-ease-out-cubic)" },
+  /** About 7% overshoot, as a cubic-bezier so every supported browser accepts it. */
+  expressive: { "motion-amount": "1", "ease-pop": "cubic-bezier(0.34, 1.45, 0.64, 1)" },
 };
 
 type ModePatch = Partial<ThemeModeConfig>;
@@ -209,7 +221,7 @@ function neutralPatch(mode: "light" | "dark", hue: number, tint: VuThemeTint): M
   return patch;
 }
 
-/** Expand a `VuThemeConfig` into per-mode token patches plus the font vars applied last. */
+/** Expand a `VuThemeConfig` into per-mode token patches plus the motion and font vars applied last. */
 export function expandThemeConfig(
   config: VuThemeConfig = {},
   host?: HTMLElement,
@@ -252,6 +264,8 @@ export function expandThemeConfig(
   }
 
   const vars: Record<string, string> = {};
+  const motion = pick("motion", config.motion, THEME_MOTION);
+  if (motion) Object.assign(vars, THEME_MOTION[motion]);
   if (config.fontSans?.trim()) vars["font-sans"] = config.fontSans;
   if (config.fontMono?.trim()) vars["font-mono"] = config.fontMono;
 

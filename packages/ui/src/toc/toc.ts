@@ -13,6 +13,7 @@ import { getDeepActiveElement, isComposedWithin } from "../internals/utils/focus
 import { msg } from "../internals/utils/localize.js";
 import { MENU_HOVER_CLOSE_MS, MENU_HOVER_OPEN_MS } from "../internals/utils/menu.js";
 import { prefersReducedMotion } from "../internals/utils/motion.js";
+import { MovingMark } from "../internals/utils/moving-mark.js";
 import { getNearestScrollParent } from "../internals/utils/scroll-parent.js";
 import {
   entriesFromHeadings,
@@ -109,6 +110,12 @@ export class VuToc extends LitElement {
   /** Set while a click scrolls the page, so the sections it passes are not reported. */
   private _settleTimer: ReturnType<typeof setTimeout> | null = null;
 
+  private readonly _mark = new MovingMark(this, {
+    track: '[part="list"]',
+    marked: "[aria-current]",
+    className: "mark",
+  });
+
   private readonly _intent = new HoverIntentController(this, {
     isOpen: () => this._open,
     open: () => this._popover.openPopover(),
@@ -170,11 +177,12 @@ export class VuToc extends LitElement {
     if (changed.has("variant") && this._popover.open) void this._popover.closePopover("api");
   }
 
-  override updated(changed: PropertyValues<this>): void {
+  override updated(changed: PropertyValues): void {
     if (changed.has("items") || changed.has("target") || changed.has("selector")) {
       this._scheduleRefresh();
     }
     if (changed.has("value") || changed.has("variant")) this._revealCurrent();
+    if (changed.has("value") || changed.has("_entries")) this._mark.settle();
   }
 
   /** Reads the headings and the scroll container again. */
@@ -281,6 +289,13 @@ export class VuToc extends LitElement {
     return element.getBoundingClientRect().top - start - lead;
   }
 
+  /** Scrolling to the next or previous section glides; a longer jump shows at once. */
+  private _isNextTo(id: string): boolean {
+    const at = (value: string) => this._entries.findIndex((entry) => entry.id === value);
+    const [from, to] = [at(this.value), at(id)];
+    return from >= 0 && Math.abs(from - to) === 1;
+  }
+
   /** The current section is the last one whose heading has reached the top. */
   private _track(): void {
     /* A heading without a box (hidden tab, closed `<details>`) measures 0, as if it were at the top. */
@@ -301,6 +316,7 @@ export class VuToc extends LitElement {
         current = entry;
       }
     }
+    if (this._isNextTo(current.id)) this._mark.capture();
     this._setValue(current.id);
   }
 
@@ -347,7 +363,10 @@ export class VuToc extends LitElement {
     );
     const element = this._elementOf(entry);
     if (!proceed || element) event.preventDefault();
-    if (proceed && element) this._goTo(entry, element);
+    if (proceed && element) {
+      if (entry.id !== this.value) this._mark.capture(event);
+      this._goTo(entry, element);
+    }
     if (this._open && !this._intent.hovered) void this._popover.closePopover("api");
   }
 

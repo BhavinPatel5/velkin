@@ -152,6 +152,7 @@ export const sourceControlStyles = css`
   }
 
   [part="file"] {
+    position: relative;
     padding-inline-start: calc(var(--vu-space-1) + 0.75rem);
   }
 

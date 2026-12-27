@@ -13,6 +13,7 @@ import { withComponentPresets } from "../internals/controllers/preset-controller
 import { fractionFromPointer } from "../internals/styles/value-thumb.css.js";
 import { resolveIsRtl } from "../internals/utils/dir.js";
 import { msg, str } from "../internals/utils/localize.js";
+import { staggerEnter } from "../internals/utils/stagger.js";
 import { formatVideoTime } from "../video/internals/video-format.js";
 import { waveformStyles } from "./waveform.style.js";
 import type { VuWaveformSeekDetail, VuWaveformSize } from "./waveform.types.js";
@@ -23,6 +24,12 @@ export type { VuWaveformSeekDetail, VuWaveformSize } from "./waveform.types.js";
 /** Bars drawn before the width is known (server render, first paint). */
 const UNMEASURED_BARS = 48;
 const MAX_BARS = 400;
+
+/** Position reports this far apart (ms) are steps of a playing sound; the paint fills them in.
+    Closer ones move smoothly by themselves, and after a longer pause it is a new position. */
+const PLAY_STEP_MS = [100, 1500] as const;
+/** Fastest playback that still counts as playing rather than as a jump. */
+const MAX_RATE = 4;
 
 /**
  * @element vu-waveform
@@ -94,6 +101,13 @@ export class VuWaveform extends LitElement {
   @state() private _levels: number[] = [];
 
   private _bars: number[] = [];
+  /** Peaks arrived after the first paint: their bars rise, once. */
+  private _rise: "waiting" | "play" | "done" = "waiting";
+  /** Time the played part takes to its new place (ms); 0 for a seek, a drag or a jump. */
+  private _fillMs = 0;
+  private _movedAt = 0;
+  private _shownAt = 0;
+  private _seeked = false;
   private _pointer: number | null = null;
   private readonly _meter = new StreamLevelMeter((level) => this._push(level));
   private readonly _width = new ElementWidthController(this, (width) => {
@@ -136,10 +150,40 @@ export class VuWaveform extends LitElement {
     if (changed.has("peaks") || changed.has("_count") || (!this.peaks && changed.has("_levels"))) {
       this._bars = this.peaks ? resamplePeaks(this.peaks, this._count) : this._liveBars();
     }
+    if (this._rise === "waiting" && this.peaks?.length) {
+      this._rise = this.hasUpdated ? "play" : "done";
+    }
+    this._timeFill();
   }
 
   protected override updated(changed: PropertyValues): void {
     if (changed.has("stream") || changed.has("peaks")) this._measure();
+    if (this._rise !== "play") return;
+    this._rise = "done";
+    staggerEnter(this.renderRoot.querySelectorAll('[part="bars"] > span'), {
+      scope: this,
+      hiddenFrame: { transform: "scaleY(0)" },
+    });
+  }
+
+  /** Playback that is reported a few times a second fills smoothly from report to report. */
+  private _timeFill(): void {
+    const at = this._at;
+    const moved = at - this._shownAt;
+    const seeked = this._seeked || this._pointer !== null;
+    this._seeked = false;
+    if (!moved) {
+      if (seeked) this._fillMs = 0;
+      return;
+    }
+    const now = performance.now();
+    const gap = now - this._movedAt;
+    const [min, max] = PLAY_STEP_MS;
+    const most = this._length ? ((gap / 1000) * MAX_RATE) / this._length : 0.05;
+    const plays = !seeked && moved > 0 && gap >= min && gap <= max && moved <= most;
+    this._fillMs = plays ? Math.round(gap) : 0;
+    this._movedAt = now;
+    this._shownAt = at;
   }
 
   /** Removes the live bars. */
@@ -163,6 +207,7 @@ export class VuWaveform extends LitElement {
 
   private _emit(type: "vu-input" | "vu-seek", progress: number): void {
     const currentTime = this._length ? progress * this._length : null;
+    this._seeked = true;
     if (type === "vu-seek") {
       this.progress = progress;
       if (currentTime !== null) this.currentTime = currentTime;
@@ -279,8 +324,16 @@ export class VuWaveform extends LitElement {
       msg("Audio waveform", { desc: "Accessible name of a picture of sound levels." });
     return html`<div
       part="base"
-      class=${classMap({ live: !recorded, recorded, plain, seekable })}
-      style=${styleMap(recorded ? { "--p": at.toFixed(4), "--n": String(this._bars.length) } : {})}
+      class=${classMap({ live: !recorded, recorded, plain, seekable, playing: this._fillMs > 0 })}
+      style=${styleMap(
+        recorded
+          ? {
+              "--p": at.toFixed(4),
+              "--n": String(this._bars.length),
+              "--fill-time": this._fillMs ? `${this._fillMs}ms` : undefined,
+            }
+          : {},
+      )}
       role=${seekable ? nothing : "img"}
       aria-label=${seekable ? nothing : name}
       @pointerdown=${seekable ? this._onPointerDown : nothing}

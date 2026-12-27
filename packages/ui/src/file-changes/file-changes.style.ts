@@ -1,7 +1,12 @@
 import { css } from "lit";
+import { drawnMarkStyles } from "../internals/styles/drawn-mark.css.js";
+import { digitStyles } from "../internals/styles/rolling-digits.css.js";
 import { forcedColorsFocusRing } from "../internals/styles/forced-colors.css.js";
 
 export const fileChangesStyles = css`
+  ${drawnMarkStyles}
+  ${digitStyles}
+
   :host {
     display: block;
     box-sizing: border-box;
@@ -230,7 +235,10 @@ export const fileChangesStyles = css`
   }
 
   .decision {
+    display: inline-flex;
     flex: 0 0 auto;
+    align-items: center;
+    gap: var(--vu-space-1);
     margin-inline-end: var(--vu-space-2);
     padding: 0 var(--vu-space-1-5);
     border-radius: var(--vu-radius-full);

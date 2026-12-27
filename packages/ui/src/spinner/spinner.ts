@@ -1,17 +1,22 @@
 import { html, LitElement, type PropertyValues } from "lit";
 import { localized } from "@lit/localize";
 import { customElement, property } from "lit/decorators.js";
+import { keyed } from "lit/directives/keyed.js";
+import { when } from "lit/directives/when.js";
 import { devWarnInvalidPropValue } from "../internals/utils/dev-warn.js";
 import { msg } from "../internals/utils/localize.js";
 import { isSpinnerSize, SPINNER_SIZES } from "./internals/spinner-size.js";
 import { spinnerStyles } from "./spinner.style.js";
-import type { VuSpinnerSize } from "./spinner.types.js";
+import { drawMark, renderDrawnMark } from "../internals/styles/drawn-mark.css.js";
+import type { VuSpinnerResult, VuSpinnerSize } from "./spinner.types.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
-export type { VuSpinnerSize } from "./spinner.types.js";
+export type { VuSpinnerResult, VuSpinnerSize } from "./spinner.types.js";
 
 /** activity indicator: eight spokes. */
 const TICKS = [0, 1, 2, 3, 4, 5, 6, 7] as const;
+
+const RESULTS: readonly VuSpinnerResult[] = ["", "success", "error"];
 
 /**
  * @element vu-spinner
@@ -26,12 +31,14 @@ const TICKS = [0, 1, 2, 3, 4, 5, 6, 7] as const;
  * @csspart spinner - Root flex container; becomes the overlay surface when `overlay` / `fullscreen`.
  * @csspart ticks - Spoke container (activity indicator).
  * @csspart tick - Individual spoke.
+ * @csspart result - Tick or cross drawn once `result` is set.
  *
  * @cssproperty --spinner-speed - One full rotation period. Default: `var(--vu-duration-spin)`.
  * @cssproperty --spinner-size - Glyph block size; set it for a size outside the `sm`/`md`/`lg` presets. Default: `var(--vu-indicator-size-md)`.
  *
  * @property {VuSpinnerSize} size - Size preset (`sm`/`md`/`lg`) on the shared indicator scale. Default: `"md"`.
- * @property {string} label - Accessible name; defaults to a localized loading label.
+ * @property {VuSpinnerResult} result - Ends the loading as a drawn tick (`success`) or cross (`error`); empty keeps it spinning. Default: `""`.
+ * @property {string} label - Accessible name; defaults to a localized loading label, or the result.
  * @property {boolean} overlay - Covers the parent element as an overlay.
  * @property {boolean} fullscreen - Covers the viewport as a fullscreen overlay.
  * @property {boolean} backdropBlur - Blurs content behind overlay modes.
@@ -45,7 +52,9 @@ export class VuSpinner extends LitElement {
 
   /** Size preset on the shared indicator scale; set `--spinner-size` for anything else. */
   @property({ type: String, reflect: true }) size: VuSpinnerSize = "md";
-  /** Accessible name; defaults to a localized loading label. */
+  /** Ends the loading as a drawn tick or cross; empty keeps it spinning. */
+  @property({ type: String, reflect: true }) result: VuSpinnerResult = "";
+  /** Accessible name; defaults to a localized loading label, or the result. */
   @property({ type: String }) label = "";
   /** Covers the parent element as an overlay. */
   @property({ type: Boolean, reflect: true }) overlay = false;
@@ -61,7 +70,10 @@ export class VuSpinner extends LitElement {
 
   private _ariaLabel(): string {
     const explicit = this.label.trim();
-    return explicit || String(msg("Loading", { desc: "Accessible name for a loading spinner." }));
+    if (explicit) return explicit;
+    if (this.result === "success") return msg("Done", { desc: "Agent plan status: done." });
+    if (this.result === "error") return msg("Failed", { desc: "Step status: failed." });
+    return String(msg("Loading", { desc: "Accessible name for a loading spinner." }));
   }
 
   override connectedCallback(): void {
@@ -82,6 +94,10 @@ export class VuSpinner extends LitElement {
       devWarnInvalidPropValue(this, "size", this.size, SPINNER_SIZES, "md");
       this.size = "md";
     }
+    if (changed.has("result") && !RESULTS.includes(this.result)) {
+      devWarnInvalidPropValue(this, "result", this.result, RESULTS, "");
+      this.result = "";
+    }
   }
 
   protected override firstUpdated(): void {
@@ -90,7 +106,10 @@ export class VuSpinner extends LitElement {
 
   override updated(changed: PropertyValues<this>): void {
     /* Later label changes update the live text in place. */
-    if (changed.has("label") && changed.get("label") !== undefined) this._announce(false);
+    const relabelled = changed.has("label") && changed.get("label") !== undefined;
+    const ended = changed.has("result") && changed.get("result") !== undefined;
+    if (relabelled || ended) this._announce(false);
+    if (ended) drawMark(this.renderRoot);
   }
 
   private get _liveText(): HTMLElement | null {
@@ -120,6 +139,16 @@ export class VuSpinner extends LitElement {
         <div part="ticks">
           ${TICKS.map((i) => html`<span part="tick" style=${`--tick-i:${i}`}></span>`)}
         </div>
+        ${when(
+          this.result,
+          () =>
+            html`<span part="result"
+              >${keyed(
+                this.result,
+                renderDrawnMark(this.result === "error" ? "cross" : "check", true),
+              )}</span
+            >`,
+        )}
       </div>
     `;
   }

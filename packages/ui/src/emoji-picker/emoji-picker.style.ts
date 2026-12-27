@@ -56,6 +56,7 @@ export const emojiPickerStyles = css`
 
   /* Category buttons */
   [part="nav"] {
+    position: relative;
     display: flex;
     flex-shrink: 0;
   }
@@ -89,6 +90,15 @@ export const emojiPickerStyles = css`
   [part="category"][aria-current="true"] {
     background: var(--vu-color-fill-secondary);
     color: var(--vu-color-foreground);
+    transition-property: color;
+  }
+  /* On its way to the clicked category. */
+  .category-glide {
+    border-radius: var(--vu-radius-sm);
+    background: var(--vu-color-fill-secondary);
+  }
+  [part="nav"].gliding [part="category"] {
+    background: transparent;
   }
   @media (hover: hover) {
     [part="category"]:hover:not([aria-current="true"]) {
@@ -151,6 +161,15 @@ export const emojiPickerStyles = css`
     line-height: 1;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
+  }
+  .glyph {
+    display: block;
+    transition: scale var(--vu-duration-fast) var(--vu-ease-pop);
+  }
+  @media (hover: hover) {
+    [part="emoji"]:hover .glyph {
+      scale: 1.2;
+    }
   }
   [part="emoji"].active {
     background: var(--vu-color-fill-secondary);
@@ -277,8 +296,12 @@ export const emojiPickerStyles = css`
   )}
 
   @media (prefers-reduced-motion: reduce) {
-    [part="category"] {
+    [part="category"],
+    .glyph {
       transition-duration: var(--vu-duration-instant);
+    }
+    [part="emoji"]:hover .glyph {
+      scale: none;
     }
   }
 `;

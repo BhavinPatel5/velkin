@@ -44,6 +44,7 @@ import {
   type VirtualizerHostElement,
 } from "../internals/virtualizer/index.js";
 import { clearSelection, selectOption } from "./internals/combobox-selection.js";
+import { ChipArrivals, resetListHighlight } from "./internals/combobox-motion.js";
 import { validateForForm } from "./internals/combobox-validation.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
@@ -428,6 +429,17 @@ export class VuCombobox extends FormControlBase {
   override firstUpdated(): void {
     this.dropdownPopover.refreshTargets();
     this.hiddenPopover.refreshTargets();
+  }
+
+  private readonly _chips = new ChipArrivals();
+
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed);
+    /* Values that the app sets show at once; only a pick from the open list plays. */
+    if (this.multiple) this._chips.update(this.renderRoot, this.open);
+    if (changed.has("filteredOptions") || changed.has("open")) {
+      resetListHighlight(this.renderRoot.querySelector<HTMLElement>(".dropdown-scroller"));
+    }
   }
 
   override disconnectedCallback(): void {

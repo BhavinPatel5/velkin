@@ -1,4 +1,4 @@
-import { html, LitElement, nothing } from "lit";
+import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { localized } from "@lit/localize";
 import { customElement, property } from "lit/decorators.js";
 import { VuButton } from "../button/button.js";
@@ -6,6 +6,9 @@ import { VuIcon } from "../icon/icon.js";
 import { VuTab } from "../tab/tab.js";
 import { ICONS } from "../internals/icon.js";
 import { msg, str } from "../internals/utils/localize.js";
+import { drawMark, renderDrawnMark } from "../internals/styles/drawn-mark.css.js";
+import { isExpressiveMotion } from "../internals/utils/motion.js";
+import { rollingCount } from "../internals/utils/rolling-count.js";
 import { defaultTruePresenceConverter } from "../internals/utils/boolean-attribute.js";
 import type { VuChatSize } from "../internals/ai/chat-types.js";
 import type {
@@ -32,6 +35,9 @@ const KIND_LETTER: Record<VuFileChangeKind, string> = {
   deleted: "D",
   renamed: "R",
 };
+
+/** More files than this at once (Keep All in a large change) show their ticks at once. */
+const MAX_DRAWN = 20;
 
 /**
  * @element vu-file-changes
@@ -80,6 +86,21 @@ export class VuFileChanges extends LitElement {
   /** Density. */
   @property({ type: String, reflect: true }) size: VuChatSize = "md";
 
+  /** A file that has just been kept draws its tick. */
+  protected override updated(changed: PropertyValues<this>): void {
+    const old = changed.get("files");
+    if (!old || !isExpressiveMotion(this)) return;
+    const waiting = new Set(
+      old.filter((f) => (f.decision ?? "pending") !== "kept").map((f) => f.path),
+    );
+    const rows = this.renderRoot.querySelectorAll('[part="file"]');
+    const kept = [...rows].filter((_, i) => {
+      const file = this.files[i]!;
+      return file.decision === "kept" && waiting.has(file.path);
+    });
+    if (kept.length <= MAX_DRAWN) kept.forEach(drawMark);
+  }
+
   private _emit(type: "vu-open" | "vu-keep" | "vu-undo", path: string) {
     this.dispatchEvent(
       new CustomEvent<VuFileChangeDetail>(type, {
@@ -125,14 +146,14 @@ export class VuFileChanges extends LitElement {
           }</span
         >
         <span class="counts">
-          ${f.added ? html`<span class="added">+${f.added}</span>` : nothing}
-          ${f.removed ? html`<span class="removed">−${f.removed}</span>` : nothing}
+          ${f.added ? html`<span class="added">${rollingCount(f.added, `+${f.added}`, { id: f.path })}</span>` : nothing}
+          ${f.removed ? html`<span class="removed">${rollingCount(f.removed, `−${f.removed}`, { id: f.path })}</span>` : nothing}
         </span>
       </button>
       ${
         decision !== "pending"
           ? html`<span class="decision"
-              >${
+              >${decision === "kept" ? renderDrawnMark("check", true) : nothing}${
                 decision === "kept"
                   ? msg("Kept", { desc: "Diff change was kept." })
                   : msg("Undone", { desc: "Diff change was undone." })
@@ -179,7 +200,8 @@ export class VuFileChanges extends LitElement {
         <div part="header">
           <span part="title">${title}</span>
           <span part="stats">
-            <span class="added">+${added}</span><span class="removed">−${removed}</span>
+            <span class="added">${rollingCount(added, `+${added}`)}</span
+            ><span class="removed">${rollingCount(removed, `−${removed}`)}</span>
           </span>
           ${
             this.reviewable && pending && count

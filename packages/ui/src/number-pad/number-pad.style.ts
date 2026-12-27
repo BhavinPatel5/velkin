@@ -91,6 +91,11 @@ export const numberPadStyles = css`
     background: var(--vu-color-foreground);
     border-color: var(--vu-color-foreground);
   }
+  /* A refused PIN stays for a moment, in red, before the dots empty. */
+  .dot.refused {
+    background: var(--vu-color-danger);
+    border-color: var(--vu-color-danger);
+  }
 
   .amount {
     align-items: baseline;
@@ -106,6 +111,9 @@ export const numberPadStyles = css`
     direction: ltr;
     unicode-bidi: isolate;
     overflow-wrap: anywhere;
+  }
+  .amount-value .last {
+    display: inline-block;
   }
   .amount.empty .amount-value {
     color: var(--vu-color-muted);
@@ -205,7 +213,7 @@ export const numberPadStyles = css`
     .key {
       border: var(--vu-border-width) solid ButtonText;
     }
-    .dot.filled {
+    .dot:is(.filled, .refused) {
       forced-color-adjust: none;
       background: CanvasText;
       border-color: CanvasText;

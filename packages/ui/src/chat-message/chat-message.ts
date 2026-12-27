@@ -15,6 +15,7 @@ import type {
   VuChatMessageStatus,
   VuChatSize,
 } from "../internals/ai/chat-types.js";
+import { clearTyping, isTyping, leaveTyping } from "../internals/ai/typing-leave.js";
 import { chatMessageStyles } from "./chat-message.style.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 import { SlotPresenceController } from "../internals/controllers/slot-presence.js";
@@ -245,9 +246,23 @@ export class VuChatMessage extends LitElement {
     </div>`;
   }
 
-  private _onBodySlotChange = (): void => {
+  /** Typing dots that stand in for the reply until its first words are here. */
+  private _typing: HTMLElement | undefined;
+
+  private _onBodySlotChange = (e: Event): void => {
     this.requestUpdate();
+    const slot = e.currentTarget as HTMLSlotElement;
+    const before = this._typing;
+    this._typing = slot.assignedElements({ flatten: true }).find(isTyping);
+    const body = slot.closest<HTMLElement>('[part="body"]');
+    const reply = this.content.trim() || hasLightChildrenInSlot(this);
+    if (before && !this._typing && body && reply) leaveTyping(before, body);
   };
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    clearTyping(this.renderRoot?.querySelector('[part="body"]'));
+  }
 
   override render() {
     return html`

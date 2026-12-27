@@ -45,6 +45,35 @@ export const avatarGroupStyles = css`
     z-index: var(--avatar-group-overflow-z, 0);
   }
 
+  /* Hover opens the row, transform only (see avatar-group-motion.ts); it closes faster. */
+  ::slotted(vu-avatar),
+  ::slotted([slot="overflow"]),
+  [part="overflow"] {
+    transition:
+      translate var(--vu-duration-exit) var(--vu-ease-in-out-cubic),
+      scale var(--vu-duration-exit) var(--vu-ease-in-out-cubic);
+  }
+  [data-fan="open"] ::slotted(vu-avatar),
+  [data-fan="open"] ::slotted([slot="overflow"]),
+  [data-fan="open"] [part="overflow"] {
+    transition-duration: var(--vu-duration-slow);
+    transition-timing-function: var(--vu-ease-pop);
+  }
+  /* Keyboard focus */
+  [data-fan="instant"] ::slotted(vu-avatar),
+  [data-fan="instant"] ::slotted([slot="overflow"]),
+  [data-fan="instant"] [part="overflow"] {
+    transition: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [part="group"] ::slotted(vu-avatar),
+    [part="group"] ::slotted([slot="overflow"]),
+    [part="group"] [part="overflow"] {
+      transition: none;
+    }
+  }
+
   ::slotted([hidden]) {
     display: none !important;
   }

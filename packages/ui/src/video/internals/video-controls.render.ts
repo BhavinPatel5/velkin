@@ -133,7 +133,11 @@ export function renderVideoControls(ctx: VideoControlsContext): TemplateResult |
   return html`
     <div part="controls" data-visible=${showChrome ? "" : nothing}>
       <button type="button" part="play" aria-label=${playPauseLabel} @click=${ctx.onPlayToggle}>
-        <vu-icon .icon=${ctx.playing ? ICONS.pause : ICONS.play} aria-hidden="true"></vu-icon>
+        <vu-icon
+          animated
+          .icon=${ctx.playing ? ICONS.pause : ICONS.play}
+          aria-hidden="true"
+        ></vu-icon>
       </button>
 
       <div part="bottom-bar">

@@ -11,6 +11,9 @@ import type {
   VuChatFeedbackKind,
   VuChatSize,
 } from "../internals/ai/chat-types.js";
+import { renderDrawnMark } from "../internals/styles/drawn-mark.css.js";
+import { playMoment } from "../internals/utils/moment.js";
+import { isExpressiveMotion, readMotionEasing } from "../internals/utils/motion.js";
 import { chatMessageActionsStyles } from "./chat-message-actions.style.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
@@ -103,6 +106,29 @@ export class VuChatMessageActions extends LitElement {
     );
   }
 
+  /** The thumb dips and tips over in its own direction; nothing plays for the keyboard. */
+  private _rate(kind: "like" | "dislike", e: MouseEvent) {
+    const icon = (e.currentTarget as HTMLElement).querySelector("vu-icon");
+    if (icon && e.detail && isExpressiveMotion(icon)) {
+      const up = kind === "like" ? -1 : 1;
+      playMoment(icon, [
+        { transform: "none", easing: readMotionEasing(icon, "interactive") },
+        {
+          transform: `translateY(${up * -8}%) scale(0.8)`,
+          offset: 0.2,
+          easing: readMotionEasing(icon, "interactive"),
+        },
+        {
+          transform: `translateY(${up * 14}%) scale(1.2) rotate(${up * 14}deg)`,
+          offset: 0.5,
+          easing: readMotionEasing(icon, "pop"),
+        },
+        { transform: "none" },
+      ]);
+    }
+    this._emit(kind);
+  }
+
   override render() {
     const copy = this.copyLabel.trim() || msg("Copy", { desc: "Copy chat message." });
     const like = this.likeLabel.trim() || msg("Like", { desc: "Like chat message." });
@@ -118,8 +144,11 @@ export class VuChatMessageActions extends LitElement {
             variant="ghost"
             label=${this._copied ? msg("Copied", { desc: "Code was copied to the clipboard." }) : copy}
             @click=${this._copy}
-            ><vu-icon icon=${this._copied ? ICONS.check : ICONS.copy}></vu-icon
-          ></vu-button>`;
+            ><vu-icon icon=${ICONS.copy} ?data-copied=${this._copied}></vu-icon
+            ><span slot="end" class="tick" aria-hidden="true"
+              >${renderDrawnMark("check", this._copied)}</span
+            ></vu-button
+          >`;
         case "edit": {
           const reason = this.editDisabledReason.trim();
           return html`<vu-button
@@ -139,7 +168,7 @@ export class VuChatMessageActions extends LitElement {
             size=${this.size}
             variant="ghost"
             label=${like}
-            @click=${() => this._emit("like")}
+            @click=${(e: MouseEvent) => this._rate("like", e)}
             ><vu-icon icon=${ICONS.thumbUp}></vu-icon
           ></vu-button>`;
         case "dislike":
@@ -148,7 +177,7 @@ export class VuChatMessageActions extends LitElement {
             size=${this.size}
             variant="ghost"
             label=${dislike}
-            @click=${() => this._emit("dislike")}
+            @click=${(e: MouseEvent) => this._rate("dislike", e)}
             ><vu-icon icon=${ICONS.thumbDown}></vu-icon
           ></vu-button>`;
         case "retry":

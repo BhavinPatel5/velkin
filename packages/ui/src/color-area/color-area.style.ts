@@ -121,6 +121,13 @@ export const colorAreaStyles = css`
     hover: ':host(:not([disabled]):not([readonly])) [part="base"]:hover [part="thumb"]',
     active: ':host(:not([disabled]):not([readonly])) [part="base"]:active [part="thumb"]',
   })}
+  /* Held: the handle comes up from the surface, so the finger does not hide the colour. */
+  :host(:not([disabled]):not([readonly])) [part="base"]:active [part="thumb"] {
+    --value-thumb-press-scale: 1.25;
+    --value-thumb-shadow:
+      0 0 0 var(--vu-border-width) color-mix(in oklab, var(--vu-black) 40%, transparent),
+      var(--vu-shadow-overlay);
+  }
 
   /* Physical on purpose: the plane does not mirror in RTL. */
   [part="thumb"] {

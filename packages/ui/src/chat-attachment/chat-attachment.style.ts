@@ -1,7 +1,10 @@
 import { css } from "lit";
+import { drawnMarkStyles } from "../internals/styles/drawn-mark.css.js";
 import { forcedColorsFocusRing } from "../internals/styles/forced-colors.css.js";
 
 export const chatAttachmentStyles = css`
+  ${drawnMarkStyles}
+
   :host {
     display: inline-block;
     box-sizing: border-box;
@@ -45,6 +48,7 @@ export const chatAttachmentStyles = css`
   }
 
   [part="file"] {
+    position: relative;
     display: flex;
     align-items: center;
     gap: var(--vu-space-2-5);
@@ -124,7 +128,7 @@ export const chatAttachmentStyles = css`
     background: var(--vu-color-fill-secondary);
   }
 
-  [part="progress"] svg {
+  .ring {
     inline-size: 60%;
     block-size: 60%;
     transform: rotate(-90deg);
@@ -132,15 +136,58 @@ export const chatAttachmentStyles = css`
     stroke-width: 2.5;
   }
 
-  [part="progress"] .track {
+  .track {
     stroke: color-mix(in oklab, var(--vu-color-muted) 30%, transparent);
   }
 
-  [part="progress"] .value {
+  .value {
     stroke: var(--vu-color-accent);
     stroke-linecap: round;
     stroke-dasharray: 100;
     transition: stroke-dashoffset var(--vu-duration-normal) var(--vu-ease-out-cubic);
+  }
+
+  /* Upload finished: the ring closes, a tick draws in its place, then the file shows again. */
+  .done {
+    position: absolute;
+    inset-block-start: calc(50% - var(--attachment-lead) / 2);
+    inset-inline-start: 0;
+    display: grid;
+    place-items: center;
+    inline-size: var(--attachment-lead);
+    block-size: var(--attachment-lead);
+    border-radius: var(--vu-radius-md);
+    background: var(--vu-color-surface);
+    pointer-events: none;
+    animation: done-leave var(--vu-duration-normal) var(--vu-ease-in-out-cubic)
+      calc(var(--vu-duration-slow) + 2 * var(--vu-duration-moment)) forwards;
+  }
+  .done > * {
+    grid-area: 1 / 1;
+  }
+  .done::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--vu-color-success-soft);
+    animation: done-tint var(--vu-duration-slow) var(--vu-ease-out-cubic);
+  }
+  .done .ring {
+    z-index: 1;
+    animation: done-ring var(--vu-duration-slow) var(--vu-ease-out-cubic) var(--vu-duration-normal)
+      both;
+  }
+  .done .value {
+    animation: done-close var(--vu-duration-normal) var(--vu-ease-out-cubic) forwards;
+  }
+  .done .drawn-mark {
+    z-index: 1;
+    font-size: calc(var(--attachment-lead) * 0.55);
+    color: var(--vu-color-success-soft-foreground);
+  }
+  .done .drawn-mark[data-drawn] path {
+    transition-delay: var(--vu-duration-normal);
   }
 
   [part="meta"] {
@@ -209,12 +256,39 @@ export const chatAttachmentStyles = css`
     }
   }
 
+  @keyframes done-close {
+    to {
+      stroke: var(--vu-color-success);
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes done-ring {
+    to {
+      opacity: 0;
+      scale: 1.3;
+    }
+  }
+  @keyframes done-tint {
+    from {
+      background: var(--vu-color-fill-secondary);
+    }
+  }
+  @keyframes done-leave {
+    to {
+      opacity: 0;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
+    .done {
+      display: none;
+    }
+
     [part="base"] {
       animation-name: attachment-fade;
     }
 
-    [part="progress"] .value {
+    .value {
       transition: none;
     }
 

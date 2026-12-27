@@ -164,6 +164,7 @@ export const paginationStyles = css`
 
   [part="pages"] {
     grid-area: pages;
+    position: relative;
     display: flex;
     align-items: center;
     flex-wrap: nowrap;
@@ -325,6 +326,21 @@ export const paginationStyles = css`
     background-color: var(--vu-color-accent-soft);
     color: var(--vu-color-accent-soft-foreground);
     font-weight: var(--vu-font-weight-semibold);
+    transition-property: color, box-shadow, translate;
+  }
+
+  /* The fill on its way to the pressed page; the numbers leave theirs out meanwhile. */
+  .mark {
+    border-radius: var(--pg-radius);
+    background: var(--vu-color-accent-soft);
+  }
+  [part="pages"][data-gliding] [part="page"] {
+    transition-property: color, box-shadow, translate;
+  }
+  @media not (forced-colors: active) {
+    [part="pages"][data-gliding] [part="page"][aria-current="page"]:not(:disabled) {
+      background-color: transparent;
+    }
   }
 
   @media (hover: hover) {

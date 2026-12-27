@@ -1,5 +1,6 @@
 import { css } from "lit";
 import { forcedColorsFocusRing } from "../internals/styles/forced-colors.css.js";
+import { digitStyles } from "../internals/styles/rolling-digits.css.js";
 import { softToolbar } from "../internals/styles/soft-toolbar.css.js";
 
 export const promptNavigatorStyles = css`
@@ -21,6 +22,8 @@ export const promptNavigatorStyles = css`
   }
 
   ${softToolbar('[part="base"]')}
+
+  ${digitStyles}
 
   .step,
   .position {

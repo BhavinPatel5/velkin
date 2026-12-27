@@ -1,9 +1,11 @@
 import { css } from "lit";
 import { forcedColorsFocusRing } from "../internals/styles/forced-colors.css.js";
-import { stepMarkStyles } from "../internals/ai/step-mark.js";
+import { workMarkStyles } from "../internals/ai/work-mark.js";
+import { digitStyles } from "../internals/styles/rolling-digits.css.js";
 
 export const agentProgressStyles = [
-  stepMarkStyles,
+  workMarkStyles,
+  digitStyles,
   css`
     :host {
       display: block;

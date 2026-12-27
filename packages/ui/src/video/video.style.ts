@@ -88,6 +88,30 @@ export const videoStyles = css`
     background: inherit;
   }
 
+  /* Ripples of a skip: half a disc on the side the playhead moved to. */
+  .skips {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .skips > span {
+    position: absolute;
+    inset-block: -20%;
+    aspect-ratio: 1;
+    border-radius: var(--vu-radius-full);
+    background: var(--video-chrome-bg-hover);
+  }
+  .skips > [data-side="start"] {
+    inset-inline-start: 0;
+    translate: calc(var(--vu-dir) * -50%) 0;
+  }
+  .skips > [data-side="end"] {
+    inset-inline-end: 0;
+    translate: calc(var(--vu-dir) * 50%) 0;
+  }
+
   [part="controls"] {
     position: absolute;
     inset: 0;
@@ -553,6 +577,10 @@ export const videoStyles = css`
   }
 
   @media (forced-colors: active) {
+    .skips {
+      display: none;
+    }
+
     [part="mute"],
     [part="captions"],
     [part="fullscreen"],

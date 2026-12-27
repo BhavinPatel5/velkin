@@ -5,6 +5,11 @@ import { VuButton } from "../button/button.js";
 import { VuIcon } from "../icon/icon.js";
 import { ICONS } from "../internals/icon.js";
 import { msg, str } from "../internals/utils/localize.js";
+import {
+  prefersReducedMotion,
+  readMotionDurationMs,
+  readMotionEasing,
+} from "../internals/utils/motion.js";
 import { defaultTruePresenceConverter } from "../internals/utils/boolean-attribute.js";
 import { renderAnsi } from "../internals/ai/ansi.js";
 import { renderStepMark, type VuStepMark } from "../internals/ai/step-mark.js";
@@ -88,6 +93,9 @@ export class VuTerminalOutput extends LitElement {
   /** True while the reader is at (or near) the end of the output, so new lines keep it there. */
   private _follow = true;
 
+  /** The mark in the header; a tick or cross that takes its place draws. */
+  private _mark: VuStepMark | undefined;
+
   protected override willUpdate(changed: PropertyValues<this>): void {
     const prev = changed.get("status") as VuTerminalStatus | undefined;
     if (prev !== undefined && prev !== this.status) {
@@ -110,6 +118,26 @@ export class VuTerminalOutput extends LitElement {
     if (changed.has("output") && this._follow && this._outputEl) {
       this._outputEl.scrollTop = this._outputEl.scrollHeight;
     }
+    if (changed.has("status") || changed.has("exitCode")) this._settleMark();
+  }
+
+  private _settleMark(): void {
+    const el = this.renderRoot.querySelector<HTMLElement>('[part="status"] .mark');
+    const before = this._mark;
+    this._mark = el?.dataset["mark"] as VuStepMark;
+    if (before === undefined || before === this._mark || prefersReducedMotion()) return;
+    const line = el?.querySelector<SVGElement>(".mark-glyph path");
+    if (typeof line?.animate !== "function") return;
+    line.animate(
+      [
+        { strokeDasharray: "1", strokeDashoffset: "1" },
+        { strokeDasharray: "1", strokeDashoffset: "0" },
+      ],
+      {
+        duration: readMotionDurationMs(this, "slow"),
+        easing: readMotionEasing(this, "interactive"),
+      },
+    );
   }
 
   private _onScroll = () => {

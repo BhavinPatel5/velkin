@@ -1,7 +1,13 @@
 import { css } from "lit";
 import { forcedColorsFocusRing } from "../internals/styles/forced-colors.css.js";
+import { drawnMarkStyles } from "../internals/styles/drawn-mark.css.js";
+import { uncover, uncoverTokens } from "../internals/styles/uncover.css.js";
 
 export const planReviewStyles = css`
+  ${drawnMarkStyles}
+  ${uncoverTokens}
+  ${uncover(".fold")}
+
   :host {
     display: block;
     font-family: var(--vu-font-sans);
@@ -26,6 +32,22 @@ export const planReviewStyles = css`
     display: flex;
     align-items: center;
     gap: var(--vu-space-2);
+  }
+
+  /* The gap above the buttons folds away with them. */
+  .fold {
+    --presence-exit: var(--vu-duration-normal);
+    margin-block-start: calc(-1 * var(--vu-space-2));
+  }
+
+  .fold > div {
+    /* Room for the focus ring of a button at the edge. */
+    overflow: clip;
+    overflow-clip-margin: var(--vu-space-1);
+  }
+
+  .fold > div > * {
+    margin-block-start: var(--vu-space-2);
   }
 
   .lead {

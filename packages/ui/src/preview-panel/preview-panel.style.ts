@@ -116,23 +116,34 @@ export const previewPanelStyles = css`
     block-size: 2px;
     overflow: hidden;
     opacity: 0;
-    transition: opacity var(--vu-duration-normal) var(--vu-ease-out-cubic);
+    /* Goes away once the line is full. */
+    transition: opacity var(--vu-duration-normal) var(--vu-ease-out-cubic) var(--vu-duration-normal);
   }
 
-  .progress::after {
-    content: "";
-    position: absolute;
-    inset-block: 0;
-    inline-size: 30%;
+  .bar {
+    --bar-dir: 1;
+    display: block;
+    block-size: 100%;
     background: var(--vu-color-accent);
-    animation: preview-progress var(--vu-duration-pulse) var(--vu-ease-in-out-cubic) infinite;
+    transform-origin: left;
+  }
+
+  :host(:dir(rtl)) .bar {
+    --bar-dir: -1;
+    transform-origin: right;
   }
 
   :host([loading]) .progress {
     opacity: 1;
+    transition-delay: 0s;
+  }
+
+  :host([loading]) .bar {
+    animation: preview-progress var(--vu-duration-pulse) var(--vu-ease-in-out-cubic) infinite;
   }
 
   [part="viewport"] {
+    position: relative;
     display: flex;
     flex: 1 1 auto;
     justify-content: center;
@@ -146,6 +157,7 @@ export const previewPanelStyles = css`
   }
 
   .screen {
+    position: relative;
     display: flex;
     flex-direction: column;
     flex: 0 1 var(--preview-width);
@@ -159,6 +171,21 @@ export const previewPanelStyles = css`
     border-radius: var(--vu-radius-md);
     overflow: hidden;
     box-shadow: var(--vu-shadow-1);
+  }
+
+  /* The page's paper on its way to another width; the page leaves its own out meanwhile. */
+  .sheet {
+    box-sizing: border-box;
+    border: var(--vu-border-width) solid var(--vu-color-border);
+    border-radius: var(--vu-radius-md);
+    background: var(--vu-color-surface);
+    box-shadow: var(--vu-shadow-1);
+  }
+
+  :host [data-gliding] > .screen {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
   }
 
   iframe {
@@ -175,16 +202,21 @@ export const previewPanelStyles = css`
 
   @keyframes preview-progress {
     from {
-      inset-inline-start: -30%;
+      translate: calc(-30% * var(--bar-dir));
+      scale: 0.3 1;
     }
     to {
-      inset-inline-start: 100%;
+      translate: calc(100% * var(--bar-dir));
+      scale: 0.3 1;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .progress::after {
-      inline-size: 100%;
+    .progress {
+      transition-delay: 0s;
+    }
+
+    :host([loading]) .bar {
       animation: none;
       opacity: 0.6;
     }

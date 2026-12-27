@@ -5,10 +5,12 @@ import {
   forcedColorsSelected,
 } from "../internals/styles/forced-colors.css.js";
 import { pressFeedback, pressFeedbackTokens } from "../internals/styles/press-feedback.css.js";
+import { digitStyles } from "../internals/styles/rolling-digits.css.js";
 
 export const chatReactionStyles = css`
   ${controlSizeMetricsTokens}
   ${pressFeedbackTokens}
+  ${digitStyles}
 
   :host {
     display: inline-block;
@@ -67,7 +69,12 @@ export const chatReactionStyles = css`
     cursor: var(--vu-cursor-interactive);
   }
 
+  .spot {
+    position: relative;
+    display: inline-flex;
+  }
   [part="emoji"] {
+    display: inline-block;
     font-size: var(--chat-reaction-emoji-size);
     transition: scale var(--vu-duration-normal) var(--vu-ease-out-fluid);
   }

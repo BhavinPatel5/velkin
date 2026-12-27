@@ -1,11 +1,13 @@
 import { css } from "lit";
 import { fieldValidationStyles } from "../internals/form/field-validation.style.js";
+import { centreFill, centreFillTokens } from "../internals/styles/centre-fill.css.js";
 import { controlSizeMetricsTokens } from "../internals/styles/control-size-metrics.css.js";
 import { forcedColorsFocusRing } from "../internals/styles/forced-colors.css.js";
 
 export const ratingStyles = css`
   ${fieldValidationStyles}
   ${controlSizeMetricsTokens}
+  ${centreFillTokens}
 
   :host {
     display: inline-block;
@@ -117,7 +119,18 @@ export const ratingStyles = css`
     font-size: var(--rating-size);
     line-height: 1;
     pointer-events: none;
-    transition: scale var(--vu-duration-fast) var(--vu-ease-out-cubic);
+    transition:
+      scale var(--vu-duration-fast) var(--vu-ease-out-cubic),
+      translate var(--vu-duration-fast) var(--vu-ease-out-cubic);
+  }
+  /* Hover answers within one short fade, and the icon under the mouse lifts (expressive only). */
+  [part="base"][data-preview] {
+    --centre-fill-in: calc(var(--vu-motion-amount, 0) * var(--vu-duration-fast));
+  }
+  @media (hover: hover) {
+    label:hover input:not(:disabled) + .glyph {
+      translate: 0 calc(var(--vu-motion-amount, 0) * -0.12em);
+    }
   }
   label:active input:not(:disabled) + .glyph {
     scale: 0.96;
@@ -131,6 +144,12 @@ export const ratingStyles = css`
   .empty {
     color: var(--rating-empty);
   }
+  /* Covered by a full icon: hidden after the fill lands, shown at once when it drains. */
+  .empty[data-covered] {
+    opacity: 0;
+    transition: opacity var(--vu-duration-instant) var(--vu-ease-linear)
+      calc(var(--centre-fill-in) + var(--centre-fill-delay));
+  }
   /* A clip that starts at the reading edge, so 4.3 fills from the right in RTL. */
   .fill {
     position: absolute;
@@ -139,6 +158,7 @@ export const ratingStyles = css`
     overflow: hidden;
     color: var(--rating-fill);
   }
+  ${centreFill(".fill", ".fill[data-on]")}
 
   label[part="item"]:has(input:focus-visible) {
     box-shadow: var(--vu-focus-ring);
@@ -172,6 +192,12 @@ export const ratingStyles = css`
     }
     label:active input:not(:disabled) + .glyph {
       scale: none;
+    }
+    label:hover input:not(:disabled) + .glyph {
+      translate: none;
+    }
+    .empty[data-covered] {
+      transition: none;
     }
   }
 `;

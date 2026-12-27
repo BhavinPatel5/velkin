@@ -1,12 +1,15 @@
-import { html, LitElement, nothing } from "lit";
+import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { localized } from "@lit/localize";
 import { customElement, property } from "lit/decorators.js";
 import { classMap } from "lit/directives/class-map.js";
 import { when } from "lit/directives/when.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
+import { RollingText } from "../internals/controllers/rolling-text.js";
 import { SlotPresenceController } from "../internals/controllers/slot-presence.js";
 import { ICONS } from "../internals/icon.js";
 import { msg } from "../internals/utils/localize.js";
+import { playMoment } from "../internals/utils/moment.js";
+import { isExpressiveMotion, readMotionEasing } from "../internals/utils/motion.js";
 import { VuIcon } from "../icon/icon.js";
 import { VuProgress } from "../progress/progress.js";
 import { statStyles } from "./stat.style.js";
@@ -71,6 +74,7 @@ export class VuStat extends LitElement {
 
   /* Marks filled slots on the host so empty regions hide in every engine. */
   private readonly slotPresence = new SlotPresenceController(this);
+  private readonly _roll = new RollingText(this);
   static override styles = statStyles;
 
   static dependencies: Record<string, CustomElementConstructor> = {
@@ -101,6 +105,21 @@ export class VuStat extends LitElement {
 
   private readonly _labelId = `vu-stat-${VuStat._idCounter++}`;
 
+  /** A new figure sends its arrow in along the trend. */
+  protected override updated(changed: PropertyValues<this>): void {
+    const news = (["value", "change", "trend"] as const).some(
+      (name) => changed.has(name) && changed.get(name) !== undefined,
+    );
+    const from = { up: "100%", down: "-100%" }[this.trend as string];
+    if (!news || !from || !isExpressiveMotion(this)) return;
+    const arrow = this.renderRoot.querySelector<HTMLElement>(".arrow > vu-icon");
+    if (!arrow) return;
+    playMoment(arrow, [
+      { transform: `translateY(${from})`, easing: readMotionEasing(arrow, "pop") },
+      { transform: "none" },
+    ]);
+  }
+
   private _trendText(): string {
     switch (this.trend) {
       case "up":
@@ -122,7 +141,7 @@ export class VuStat extends LitElement {
       ${when(
         arrow,
         () =>
-          html`<vu-icon icon=${arrow!} aria-hidden="true"></vu-icon
+          html`<span class="arrow" aria-hidden="true"><vu-icon icon=${arrow!}></vu-icon></span
             ><span class="visually-hidden">${this._trendText()}</span>`,
       )}
       ${when(this.change, () => html`<span class="figure">${this.change}</span>`)}
@@ -134,6 +153,7 @@ export class VuStat extends LitElement {
     const icon = this.icon.trim();
     const hasChange = !!this.change || !!TREND_ICONS[this.trend];
     const description = this.description.trim();
+    const digits = this._roll.render(this.value);
     const showProgress = this.progress != null && Number.isFinite(this.progress);
     return html`
       <div part="base" role="group" aria-labelledby=${label ? this._labelId : nothing}>
@@ -147,7 +167,11 @@ export class VuStat extends LitElement {
           <span part="actions"><slot name="actions"></slot></span>
         </div>
         <div part="value">
-          <slot name="value"><span class="figure">${this.value}</span></slot>
+          <slot name="value"
+            ><span class="figure" ?data-rolling=${this._roll.active}
+              >${digits}${this.value}</span
+            ></slot
+          >
         </div>
         ${when(
           hasChange || description,

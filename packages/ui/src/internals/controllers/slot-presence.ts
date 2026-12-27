@@ -40,6 +40,9 @@ export class SlotPresenceController implements ReactiveController {
         continue;
       names.add(child.getAttribute("slot") || "default");
     }
+    for (const node of this.host.childNodes) {
+      if (node.nodeType === Node.TEXT_NODE && node.textContent!.trim()) names.add("default");
+    }
     const value = [...names].sort().join(" ");
     if (this.host.getAttribute("data-vu-slots") !== value)
       this.host.setAttribute("data-vu-slots", value);

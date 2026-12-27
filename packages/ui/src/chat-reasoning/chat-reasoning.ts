@@ -181,16 +181,15 @@ export class VuChatReasoning extends LitElement {
           <vu-text-shimmer part="label" .active=${streaming}>${this._label()}</vu-text-shimmer>
           <vu-icon part="chevron" icon=${ICONS.chevronRight} aria-hidden="true"></vu-icon>
         </button>
-        <div
-          id="panel"
-          part="panel"
-          ?hidden=${!this.open}
-          aria-busy=${streaming ? "true" : nothing}
-        >
-          <div part="body">
-            <slot @slotchange=${this._openOnContent}
-              ><span class="text">${this.content}</span></slot
-            >
+        <div class="fold" ?data-visible=${this.open}>
+          <div>
+            <div id="panel" part="panel" aria-busy=${streaming ? "true" : nothing}>
+              <div part="body">
+                <slot @slotchange=${this._openOnContent}
+                  ><span class="text">${this.content}</span></slot
+                >
+              </div>
+            </div>
           </div>
         </div>
       </div>

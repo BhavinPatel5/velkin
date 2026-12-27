@@ -8,8 +8,8 @@
     "start": "next start"
   },
   "dependencies": {
-    "@velkin/react": "^0.2.1",
-    "@velkin/ui": "^0.2.1",
+    "@velkin/react": "^0.3.0",
+    "@velkin/ui": "^0.3.0",
     "lit": "^3.3.3",
     "next": "^16.5.3",
     "react": "^19.3.1",

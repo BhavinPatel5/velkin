@@ -1,7 +1,10 @@
 import { css } from "lit";
+import { foldStyles } from "../internals/ai/fold.css.js";
 import { forcedColorsFocusRing } from "../internals/styles/forced-colors.css.js";
 
 export const chatReasoningStyles = css`
+  ${foldStyles}
+
   :host {
     display: block;
     box-sizing: border-box;
@@ -80,7 +83,6 @@ export const chatReasoningStyles = css`
     margin-block-start: var(--vu-space-1-5);
     padding-inline-start: var(--vu-space-3);
     border-inline-start: 2px solid var(--vu-color-separator);
-    animation: reasoning-reveal var(--vu-duration-enter) var(--vu-ease-out-cubic) both;
   }
 
   [part="body"] {
@@ -100,30 +102,9 @@ export const chatReasoningStyles = css`
     white-space: pre-wrap;
   }
 
-  [hidden] {
-    display: none !important;
-  }
-
-  @keyframes reasoning-reveal {
-    from {
-      opacity: 0;
-      transform: translateY(-2px);
-    }
-  }
-
   @media (prefers-reduced-motion: reduce) {
     [part="chevron"] {
       transition: none;
-    }
-
-    [part="panel"] {
-      animation-name: reasoning-fade;
-    }
-
-    @keyframes reasoning-fade {
-      from {
-        opacity: 0;
-      }
     }
   }
 `;

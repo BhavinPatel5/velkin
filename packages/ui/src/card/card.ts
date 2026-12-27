@@ -202,6 +202,13 @@ export class VuCard extends LitElement {
     this._emitActivate(event);
   };
 
+  /** `:active` also matches while a control inside is pressed. */
+  private _onPointerDown = (event: PointerEvent): void => {
+    if (!this.interactive) return;
+    const base = event.currentTarget as Element;
+    base.toggleAttribute("data-press-inside", originatesInInteractiveControl(event, base));
+  };
+
   private _onKeydown = (event: KeyboardEvent): void => {
     if (this._isInert) return;
     /* Only keys pressed on the card surface itself activate it; Enter/Space on
@@ -248,6 +255,7 @@ export class VuCard extends LitElement {
         aria-pressed=${ariaPressed}
         aria-disabled=${ariaDisabled}
         aria-label=${ariaLabel}
+        @pointerdown=${this._onPointerDown}
         @click=${this._onClick}
         @keydown=${this._onKeydown}
       >

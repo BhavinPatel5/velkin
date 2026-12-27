@@ -2,9 +2,11 @@ import { css } from "lit";
 import { fieldChromeVariantStyles } from "../internals/form/field-chrome.style.js";
 import { fieldValidationStyles } from "../internals/form/field-validation.style.js";
 import { controlSizeMetricsTokens } from "../internals/styles/control-size-metrics.css.js";
+import { digitStyles } from "../internals/styles/rolling-digits.css.js";
 import { directionHost } from "../internals/styles/direction.css.js";
 import { forcedColorsIndicator } from "../internals/styles/forced-colors.css.js";
 import {
+  valueBubble,
   valueThumb,
   valueThumbGeometry,
   valueThumbTokens,
@@ -27,6 +29,7 @@ export const rangeStyles = css`
   ${controlSizeMetricsTokens}
   ${directionHost}
   ${valueThumbTokens}
+  ${digitStyles}
 
   :host {
     display: inline-block;
@@ -119,22 +122,10 @@ export const rangeStyles = css`
     gap: var(--vu-space-2);
     inline-size: 100%;
   }
-  /* Hidden only when it holds nothing: no label (string or slotted) and no value summary,
-  so a
+  /* Hidden only when it holds nothing: no label (string or slotted) and no value summary, so a
      string label stays visible with showvalue="false". */
-  :host:not(:has([slot="label"])) .range-header:not(:has([part="text"], [part="value"])) {
-    display: none;
-  }
-  so
-    a
-    string
-    label
-    stays
-    visible
-    with
-    showvalue="false".
-    */
-    :host([data-vu-slots]:not([data-vu-slots~="label"]))
+  :host(:not(:has([slot="label"]))) .range-header:not(:has([part="text"], [part="value"])),
+  :host([data-vu-slots]:not([data-vu-slots~="label"]))
     .range-header:not(:has([part="text"], [part="value"])) {
     display: none;
   }
@@ -182,10 +173,21 @@ export const rangeStyles = css`
     translate: 0 -50%;
     border-radius: var(--range-rail-radius);
     background-color: var(--range-track-bg);
+    transition: scale var(--vu-duration-normal) var(--vu-ease-pop);
     /* Outline edge drawn as an inset ring so the fill keeps the full track width. */
     box-shadow: inset 0 0 0 var(--vu-border-width) var(--range-rail-edge);
     overflow: hidden;
     pointer-events: none;
+  }
+
+  /* Expressive motion only: the rail swells to twice its size while it is held. */
+  :host([dragging]) .range-rail {
+    scale: 1 calc(1 + var(--vu-motion-amount, 0));
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .range-rail {
+      transition-duration: var(--vu-duration-instant);
+    }
   }
 
   .range-highlight {
@@ -328,6 +330,12 @@ export const rangeStyles = css`
   .range-thumb-visual {
     pointer-events: none;
   }
+
+  ${valueBubble({
+    bubble: ".range-bubble",
+    active:
+      ':host([dragging="from"]) .range-bubble--from, :host([dragging="to"]) .range-bubble--to',
+  })}
 
   :host([validationactive][showerrors]:is(:invalid, [invalid])) .range-highlight {
     background-color: var(--fc-interaction-color);

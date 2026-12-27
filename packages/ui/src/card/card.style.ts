@@ -84,7 +84,8 @@ export const cardStyles = css`
       box-shadow var(--vu-duration-normal) var(--vu-ease-out-cubic),
       border-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
       background-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      transform var(--vu-duration-fast) var(--vu-ease-out-cubic);
+      transform var(--vu-duration-fast) var(--vu-ease-out-cubic),
+      scale var(--vu-duration-press) var(--vu-ease-out-fluid);
   }
   :host([orientation="horizontal"]) [part="base"] {
     flex-direction: row;
@@ -339,6 +340,24 @@ export const cardStyles = css`
     [part="base"]:active:active {
     transform: translateY(1px);
   }
+  /* A card is large, so it gives way less than a button; pressing a button inside it does not
+     press the card. */
+  :host([interactive]:not([disabled])) [part="base"]:active:not([data-press-inside]) {
+    scale: 0.985;
+  }
+
+  /* The picture leans in slowly under the pointer; the media part clips it at the corners. */
+  :host([interactive]) slot[name="media"]::slotted(:is(img, picture, video, svg, vu-image)) {
+    transition: scale var(--vu-duration-slow) var(--vu-ease-out-cubic);
+  }
+  @media (hover: hover) {
+    :host([interactive]:not([disabled]))
+      [part="base"]:hover
+      slot[name="media"]::slotted(:is(img, picture, video, svg, vu-image)) {
+      scale: 1.04;
+      transition-duration: calc(var(--vu-duration-slow) * 2);
+    }
+  }
 
   :host([interactive][disabled]) [part="base"] {
     cursor: var(--vu-cursor-disabled);
@@ -352,6 +371,15 @@ export const cardStyles = css`
     :host([interactive]) [part="base"]:hover,
     :host([interactive]) [part="base"]:active {
       transform: none;
+    }
+    :host([interactive]:not([disabled])) [part="base"]:active:not([data-press-inside]) {
+      scale: none;
+    }
+    :host([interactive]:not([disabled]))
+      [part="base"]:is(:hover, :not(:hover))
+      slot[name="media"]::slotted(:is(img, picture, video, svg, vu-image)) {
+      scale: none;
+      transition: none;
     }
   }
 

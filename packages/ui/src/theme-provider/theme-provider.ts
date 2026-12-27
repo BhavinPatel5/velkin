@@ -36,6 +36,7 @@ export type {
   ThemePreference,
   VuThemeConfig,
   VuThemeDensity,
+  VuThemeMotion,
   VuThemeRadius,
   VuThemeTint,
 } from "./theme-provider.types.js";
@@ -55,7 +56,7 @@ export const themeContext = createContext<ThemeContextValue>("vu/theme");
  *
  * @slot - App subtree that inherits theme tokens and locale.
  *
- * @property {VuThemeConfig} theme - Theme inputs: `primary`, `neutral`, `tint`, `radius` (`sharp` | `default` | `round`), `density` (`compact` | `default` | `comfortable`) and font stacks. Everything else derives from them, so any combination stays consistent and accessible.
+ * @property {VuThemeConfig} theme - Theme inputs: `primary`, `neutral`, `tint`, `radius` (`sharp` | `default` | `round`), `density` (`compact` | `default` | `comfortable`), `motion` (`expressive` by default | `calm`) and font stacks. Everything else derives from them, so any combination stays consistent and accessible.
  * @property {VuThemeProviderScope} scope - Where CSS variables are applied. Default: `"root"`.
  * @property {ThemePreference} preference - Stored UI preference. Default: `"system"`.
  * @property {boolean} persist - Persists preference to localStorage when scope includes root. Default: `true`.
@@ -130,7 +131,8 @@ export class VuThemeProvider extends LitElement {
     this._syncLocale();
     this.pushContext();
     this.setupSystemWatcher();
-    if (this.scope === "host" && isClient()) {
+    /* No render root yet while hydration is deferred; the first update applies the theme then. */
+    if (this.scope === "host" && isClient() && this.renderRoot) {
       this.applyVariables();
     }
   }

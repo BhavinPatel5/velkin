@@ -2,10 +2,7 @@ import { css } from "lit";
 import { controlSizeMetricsTokens } from "../internals/styles/control-size-metrics.css.js";
 import { fieldValidationStyles } from "../internals/form/field-validation.style.js";
 import { overlaySurfaceGuard } from "../internals/styles/overlay-surface-guard.css.js";
-import {
-  overlaySurface,
-  overlaySurfaceTokens,
-} from "../internals/styles/overlay-surface.css.js";
+import { overlaySurface, overlaySurfaceTokens } from "../internals/styles/overlay-surface.css.js";
 import { pressFeedback, pressFeedbackTokens } from "../internals/styles/press-feedback.css.js";
 import {
   glassOverlayHost,
@@ -385,6 +382,11 @@ export const colorPickerStyles = css`
       box-shadow var(--vu-duration-normal) var(--vu-ease-out-cubic);
   }
   /* Pop-up menu glyph: the same up / down pair as vu-combobox. */
+  /* The old name shrinks away over the new one. */
+  .format-box {
+    position: relative;
+    display: inline-flex;
+  }
   [part="format"] vu-icon {
     font-size: var(--vu-csm-field-icon-size);
   }

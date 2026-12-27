@@ -15,6 +15,8 @@ import type {
   VuCommandPaletteOpenDetail,
   VuCommandSelectDetail,
 } from "./command-palette.types.js";
+import { glideRowHighlight, hideRowHighlight } from "../internals/styles/menu-glide.css.js";
+import { ResultsMotion } from "./internals/results-motion.js";
 import { commandPaletteStyles } from "./command-palette.style.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
@@ -89,6 +91,12 @@ export class VuCommandPalette extends LitElement {
   @state() private _active = 0;
   @query("dialog") private _dialog?: HTMLDialogElement;
   @query("input") private _input?: HTMLInputElement;
+  @query('[part="list"]') private _list?: HTMLElement;
+  private readonly _results = new ResultsMotion();
+  /** Commands in the last render, in order. */
+  private _shown: string[] = [];
+  /** The row under the mouse became the active one in this update. */
+  private _litByMouse = false;
   private _returnFocus: Element | null = null;
 
   override connectedCallback(): void {
@@ -122,7 +130,10 @@ export class VuCommandPalette extends LitElement {
     }
   };
 
-  protected override willUpdate(): void {
+  protected override willUpdate(changed: PropertyValues): void {
+    /* A new search also empties the field when the palette opens; only typing moves the rows. */
+    if (this._typed && changed.has("_query")) this._results.capture(this._list);
+    this._typed = false;
     /* The list can get shorter: Enter runs the command that is marked. */
     if (this._active) {
       this._active = Math.min(this._active, Math.max(this._matches.length - 1, 0));
@@ -145,12 +156,37 @@ export class VuCommandPalette extends LitElement {
         (this._returnFocus as HTMLElement | null)?.focus?.();
       }
     }
+    /* Before anything reads the layout: that would change the text without its transition. */
+    this._syncHighlight(changed);
     if (changed.has("_active") || changed.has("_query")) {
       this.shadowRoot
         ?.querySelector(`#cmd-opt-${this._active}`)
         ?.scrollIntoView?.({ block: "nearest" });
     }
+    this._results.play(this._list, this._shown);
   }
+
+  /** The highlight moves with the mouse; the keyboard and new results light their row at once. */
+  private _syncHighlight(changed: PropertyValues): void {
+    const row = this.shadowRoot?.querySelector<HTMLElement>(`#cmd-opt-${this._active}`);
+    if (this._litByMouse && this._list && row) {
+      const from = this.shadowRoot?.querySelector<HTMLElement>(
+        `#cmd-opt-${changed.get("_active") as number}`,
+      );
+      glideRowHighlight(this._list, row, "--option-active-bg", from);
+    } else if (changed.size) {
+      hideRowHighlight(this._list, true);
+    }
+    this._litByMouse = false;
+  }
+
+  private _onRowMouseMove(e: MouseEvent, index: number): void {
+    if (index === this._active || !pointerMoved(e)) return;
+    this._litByMouse = true;
+    this._active = index;
+  }
+
+  private _typed = false;
 
   private _setOpen(open: boolean) {
     if (open === this.open) return;
@@ -219,6 +255,7 @@ export class VuCommandPalette extends LitElement {
     const matches = this._matches;
     const searching = !!this._query.trim();
     const active = this._active;
+    this._shown = matches.map((m) => m.item.value);
     let lastGroup: string | undefined;
     return html`
       <dialog
@@ -252,6 +289,7 @@ export class VuCommandPalette extends LitElement {
               spellcheck="false"
               .value=${this._query}
               @input=${(e: Event) => {
+                this._typed = true;
                 this._query = (e.target as HTMLInputElement).value;
                 this._active = 0;
               }}
@@ -259,6 +297,7 @@ export class VuCommandPalette extends LitElement {
             />
           </div>
           <div part="list" id="cmd-list" role="listbox" aria-label=${name}>
+            <div class="row-glide" role="presentation"></div>
             ${matches.map((m, i) => {
               const group = searching ? undefined : m.item.group;
               const heading =
@@ -274,7 +313,7 @@ export class VuCommandPalette extends LitElement {
                   role="option"
                   aria-selected=${i === active ? "true" : "false"}
                   aria-disabled=${m.item.disabled ? "true" : nothing}
-                  @mousemove=${(e: MouseEvent) => pointerMoved(e) && (this._active = i)}
+                  @mousemove=${(e: MouseEvent) => this._onRowMouseMove(e, i)}
                   @mousedown=${(e: Event) => e.preventDefault()}
                   @click=${() => this._choose(m.item)}
                 >

@@ -6,6 +6,7 @@ import {
   renderFieldErrors,
   renderFieldHint,
 } from "../../internals/form/field-validation-render.js";
+import { renderSuccessLine, type FieldStatus } from "../../internals/form/success-line.js";
 import { ICONS } from "../../internals/icon.js";
 import { msg } from "../../internals/utils/localize.js";
 import type { VuInputType, VuInputValue } from "../input.types.js";
@@ -17,6 +18,8 @@ export type InputRenderHost = {
   label: string;
   hint: string;
   loading: boolean;
+  status: FieldStatus;
+  successMessage: string;
   disabled: boolean;
   readonly: boolean;
   required: boolean;
@@ -179,6 +182,7 @@ export function renderInput(host: InputRenderHost): TemplateResult {
                 >
                   <vu-icon
                     .icon=${host.showPassword ? ICONS.visibilityOff : ICONS.visibility}
+                    animated
                     aria-hidden="true"
                   ></vu-icon>
                 </button>
@@ -224,7 +228,10 @@ export function renderInput(host: InputRenderHost): TemplateResult {
         </div>
       </div>
 
-      ${when(host.showHint, () =>
+      ${when(host.status === "success" || host.successMessage, () =>
+        renderSuccessLine(host.status, host.successMessage),
+      )}
+      ${when(host.showHint && host.status !== "success", () =>
         renderFieldHint({
           hintId: host.hintId,
           hintText: host.hint,

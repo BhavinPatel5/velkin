@@ -64,6 +64,7 @@ export const navPanelStyles = css`
   }
 
   [part="panel"] {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: var(--vu-space-1);
@@ -75,6 +76,8 @@ export const navPanelStyles = css`
   }
 
   [part="body"] {
+    position: relative;
+    isolation: isolate;
     overflow-y: auto;
     overflow-x: hidden;
     padding: var(--np-body-pad-y) var(--np-body-pad-x);
@@ -157,6 +160,34 @@ export const navPanelStyles = css`
     indicator: false,
   })}
   ${rowStates({ row: '[part="heading"]', indicator: false })}
+
+  /* The pill on its way to the pressed row; the rows leave theirs out meanwhile. */
+  .mark {
+    z-index: -1;
+    border-radius: var(--vu-control-radius-sm);
+    background: var(--np-active-bg);
+    transition: background-color var(--vu-duration-normal) var(--vu-ease-out-cubic);
+  }
+  [part="row"][data-active],
+  [data-gliding] [part="row"] {
+    transition-property: color, box-shadow;
+  }
+  @media not (forced-colors: active) {
+    [data-gliding] [part="row"][data-active]:not([aria-checked]) {
+      background-color: transparent;
+    }
+  }
+
+  /* A label that stays behind to fade while the panel is already an icon rail. */
+  .leaving-label {
+    position: absolute;
+    inset: 0 auto auto 0;
+    box-sizing: border-box;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    pointer-events: none;
+  }
 
   /* A collapsible heading stays muted on hover (only its tint changes), like the header. */
   [part="heading"] {
@@ -368,7 +399,8 @@ export const navPanelStyles = css`
     :host,
     [part="row"],
     [part="group-content"],
-    [part="chevron"] {
+    [part="chevron"],
+    .mark {
       transition-duration: var(--vu-duration-instant);
     }
   }

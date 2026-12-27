@@ -4,10 +4,7 @@ import {
   glassOverlayHost,
   glassReducedTransparency,
 } from "../internals/styles/glass-surface.css.js";
-import {
-  overlaySurface,
-  overlaySurfaceTokens,
-} from "../internals/styles/overlay-surface.css.js";
+import { overlaySurface, overlaySurfaceTokens } from "../internals/styles/overlay-surface.css.js";
 
 export const tooltipStyles = css`
   ${overlaySurfaceGuard}

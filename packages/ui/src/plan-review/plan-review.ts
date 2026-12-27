@@ -16,6 +16,8 @@ import type {
 } from "./plan-review.types.js";
 import { planReviewStyles } from "./plan-review.style.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
+import { drawMark, renderDrawnMark } from "../internals/styles/drawn-mark.css.js";
+import { isExpressiveMotion } from "../internals/utils/motion.js";
 
 export type {
   VuPlanReviewStatus,
@@ -98,6 +100,8 @@ export class VuPlanReview extends LitElement {
   @state() private _editing = false;
   @state() private _asking = false;
   @state() private _feedback = "";
+  /** Just approved: the buttons stay until their row has folded away. */
+  @state() private _folding = false;
 
   protected override willUpdate(changed: PropertyValues): void {
     /* Only a proposed plan can be changed, whoever moved it on. */
@@ -106,7 +110,23 @@ export class VuPlanReview extends LitElement {
       this._asking = false;
     }
     if (changed.has("editable") && !this.editable) this._editing = false;
+    if (changed.has("status")) {
+      this._folding =
+        this.status === "approved" &&
+        changed.get("status") === "proposed" &&
+        isExpressiveMotion(this);
+    }
   }
+
+  protected override updated(changed: PropertyValues): void {
+    if (changed.has("status") && this._folding) drawMark(this.renderRoot);
+  }
+
+  private _onFolded = (e: TransitionEvent) => {
+    if (e.target === e.currentTarget && e.propertyName === "grid-template-rows") {
+      this._folding = false;
+    }
+  };
 
   private _emit<T>(type: string, detail: T) {
     this.dispatchEvent(new CustomEvent<T>(type, { detail, bubbles: true, composed: true }));
@@ -234,7 +254,7 @@ export class VuPlanReview extends LitElement {
     switch (this.status) {
       case "approved":
         return html`<span class="chip ok"
-          ><vu-icon icon=${ICONS.check} aria-hidden="true"></vu-icon>${msg("Approved", {
+          >${renderDrawnMark("check", true)}${msg("Approved", {
             desc: "Plan state.",
           })}</span
         >`;
@@ -250,7 +270,7 @@ export class VuPlanReview extends LitElement {
   }
 
   private _actions() {
-    if (this.status !== "proposed") return nothing;
+    if (this.status !== "proposed" && !this._folding) return nothing;
     if (this._asking) {
       return html`<div class="feedback-row">
         <textarea
@@ -354,7 +374,14 @@ export class VuPlanReview extends LitElement {
               </button>`
             : nothing
         }
-        ${this._actions()}
+        <div
+          class="fold"
+          ?data-visible=${this.status === "proposed"}
+          ?inert=${this._folding}
+          @transitionend=${this._onFolded}
+        >
+          <div>${this._actions()}</div>
+        </div>
       </section>
     `;
   }

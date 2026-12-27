@@ -1,4 +1,5 @@
 import { css } from "lit";
+import { menuGlide } from "../internals/styles/menu-glide.css.js";
 
 export const commandPaletteStyles = css`
   :host {
@@ -83,6 +84,7 @@ export const commandPaletteStyles = css`
   }
 
   [part="list"] {
+    position: relative;
     flex: 1 1 auto;
     min-block-size: 0;
     overflow-y: auto;
@@ -92,6 +94,8 @@ export const commandPaletteStyles = css`
   }
 
   [part="group"] {
+    /* The moving highlight passes behind it. */
+    position: relative;
     padding: var(--vu-space-2) var(--vu-space-2-5) var(--vu-space-1);
     font-size: var(--vu-font-size-xs);
     font-weight: var(--vu-font-weight-semibold);
@@ -99,6 +103,8 @@ export const commandPaletteStyles = css`
   }
 
   .option {
+    --option-active-bg: var(--vu-color-accent);
+    position: relative;
     display: flex;
     align-items: center;
     gap: var(--vu-space-2-5);
@@ -111,8 +117,30 @@ export const commandPaletteStyles = css`
 
   /* The shared menu highlight: accent fill, label flips. */
   .option[aria-selected="true"] {
-    background: var(--vu-color-accent);
+    z-index: 1;
+    background: var(--option-active-bg);
     color: var(--vu-color-accent-foreground);
+  }
+
+  /* Under the mouse one highlight moves from row to row; the rows only change their text. */
+  ${menuGlide}
+  [part="list"][data-gliding] .option {
+    background: transparent;
+  }
+  [part="list"][data-gliding] :is(.option, .icon, .detail) {
+    transition: color var(--vu-duration-instant) var(--vu-ease-linear)
+      var(--glide-flip, var(--vu-duration-instant));
+  }
+  [part="list"][data-gliding] .option[aria-selected="true"] {
+    --glide-flip: var(--glide-flip-in);
+  }
+  /* The row fades itself, so the highlight behind it matches that. */
+  [part="list"][data-gliding] .option[aria-disabled="true"] {
+    --option-active-bg: color-mix(
+      in oklab,
+      var(--vu-color-accent) calc(var(--vu-opacity-disabled-control) * 100%),
+      transparent
+    );
   }
 
   .option[aria-disabled="true"] {

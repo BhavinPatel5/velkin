@@ -1,8 +1,9 @@
-import { html, LitElement, nothing } from "lit";
+import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { localized } from "@lit/localize";
 import { customElement, property } from "lit/decorators.js";
 import { VuIcon } from "../icon/icon.js";
 import { msg, str } from "../internals/utils/localize.js";
+import { MovingMark } from "../internals/utils/moving-mark.js";
 import { defaultTruePresenceConverter } from "../internals/utils/boolean-attribute.js";
 import type { VuActivityChangeDetail, VuActivityItem } from "./activity-bar.types.js";
 import { activityBarStyles } from "./activity-bar.style.js";
@@ -45,13 +46,26 @@ export class VuActivityBar extends LitElement {
   /** Accessible name. */
   @property({ type: String }) label = "";
 
+  private readonly _mark = new MovingMark(this, {
+    track: '[part="base"]',
+    marked: ".pressed",
+    className: "mark",
+  });
+
   private get _all(): VuActivityItem[] {
     return [...this.items, ...this.endItems];
   }
 
-  private _press(item: VuActivityItem) {
+  protected override updated(changed: PropertyValues<this>): void {
+    if (changed.has("value") || changed.has("items") || changed.has("endItems")) {
+      this._mark.settle();
+    }
+  }
+
+  private _press(item: VuActivityItem, event: MouseEvent) {
     const value = item.value === this.value && this.collapsible ? "" : item.value;
     if (value === this.value) return;
+    this._mark.capture(event);
     this.value = value;
     this.dispatchEvent(
       new CustomEvent<VuActivityChangeDetail>("vu-change", {
@@ -96,7 +110,7 @@ export class VuActivityBar extends LitElement {
       aria-label=${name}
       title=${item.label}
       tabindex=${focusable ? 0 : -1}
-      @click=${() => this._press(item)}
+      @click=${(e: MouseEvent) => this._press(item, e)}
     >
       <vu-icon icon=${item.icon} aria-hidden="true"></vu-icon>
       ${

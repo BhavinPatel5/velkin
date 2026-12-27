@@ -1,4 +1,4 @@
-import { html, isServer, LitElement, nothing, svg } from "lit";
+import { html, isServer, LitElement, nothing, svg, type PropertyValues } from "lit";
 import { localized } from "@lit/localize";
 import { customElement, property, state } from "lit/decorators.js";
 import { hostLocale } from "../internals/utils/host-locale.js";
@@ -7,6 +7,8 @@ import type { VuUsagePoint, VuUsageUnit } from "./usage-chart.types.js";
 import { usageChartStyles } from "./usage-chart.style.js";
 import { TouchTooltipController } from "../internals/controllers/touch-tooltip.js";
 import { ElementWidthController } from "../internals/controllers/element-width.js";
+import { RollingText } from "../internals/controllers/rolling-text.js";
+import { ChartEnterController } from "../internals/controllers/chart-enter.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
 export type { VuUsagePoint, VuUsageUnit } from "./usage-chart.types.js";
@@ -63,8 +65,17 @@ export class VuUsageChart extends LitElement {
 
   @state() private _active = -1;
   @state() private _width = DEFAULT_WIDTH;
+  @state() private _measured = false;
 
   private readonly _touch = new TouchTooltipController(this, () => (this._active = -1));
+
+  private readonly _totalRoll = new RollingText(this);
+  /** Bars grow in a wave from the oldest period. */
+  private readonly _entrance = new ChartEnterController(this, {
+    root: () => this.renderRoot.querySelector<HTMLElement>('[part="base"]'),
+    ready: () => this._measured && this.data.length > 0,
+    wave: () => ({ marks: ".bar", order: (box) => (this._isRtl() ? -box.x : box.x) }),
+  });
 
   constructor() {
     super();
@@ -74,7 +85,14 @@ export class VuUsageChart extends LitElement {
 
   private _measure(): void {
     const width = this.renderRoot?.querySelector(".plot-wrap")?.clientWidth ?? 0;
-    if (width > 0) this._width = width;
+    if (width <= 0) return;
+    this._width = width;
+    this._measured = true;
+  }
+
+  protected override willUpdate(changed: PropertyValues): void {
+    super.willUpdate(changed);
+    if (this.hasUpdated && changed.has("data")) this._entrance.end();
   }
 
   private _isRtl(): boolean {
@@ -153,11 +171,12 @@ export class VuUsageChart extends LitElement {
     const active = this._active >= 0 ? data[this._active] : undefined;
     const name = this.heading || msg("Usage", { desc: "Usage chart title." });
     const totalText = this._fmt(total, false);
+    const digits = this._totalRoll.render(totalText, total);
     return html`
       <figure part="base">
         <figcaption>
           <span class="heading">${name}</span>
-          <span part="total">${totalText}</span>
+          <span part="total" ?data-rolling=${this._totalRoll.active}>${digits}${totalText}</span>
           ${this.period ? html`<span class="period">${this.period}</span>` : nothing}
         </figcaption>
         ${

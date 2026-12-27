@@ -3,6 +3,7 @@ import { localized } from "@lit/localize";
 import { customElement, property, state } from "lit/decorators.js";
 import { msg } from "../internals/utils/localize.js";
 import type { VuChatSize } from "../internals/ai/chat-types.js";
+import { ConversationRows } from "./internals/conversation-rows.js";
 import { chatConversationsStyles } from "./chat-conversations.style.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 import { SlotPresenceController } from "../internals/controllers/slot-presence.js";
@@ -61,7 +62,24 @@ export class VuChatConversations extends LitElement {
   private _onRowsChange = (e: Event): void => {
     const rows = (e.target as HTMLSlotElement).assignedElements({ flatten: true });
     this._isList = rows.map(markRow).every(Boolean);
+    this._rows.changed(rows.filter((row) => row instanceof HTMLElement));
   };
+
+  private readonly _rows = new ConversationRows(this);
+  private readonly _onPick = (e: MouseEvent): void => this._rows.picked(e);
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this._rows.connect();
+    /* Capture: the click handler of the app may mark the row right away. */
+    this.addEventListener("click", this._onPick, true);
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this._rows.disconnect();
+    this.removeEventListener("click", this._onPick, true);
+  }
 
   override render() {
     const label =

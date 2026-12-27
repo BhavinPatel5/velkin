@@ -1,9 +1,9 @@
 import { css } from "lit";
 
 /*
- * Swap: the outgoing region leaves at once (display: none, so no stale height lingers) and
- * the incoming region fades in. The fade is a keyframe that runs when the region becomes
- * rendered; it only plays for a swap after first paint (`.swapped`), never on page load.
+ * Swap: the regions cross-fade in the same place. The incoming one takes its room at once; the
+ * outgoing one lies over it ([data-fading]) until it has faded. Both are transitions, so a quick
+ * toggle turns around from where it is. Only after first paint (.swapped), never on page load.
  */
 export const skeletonLoaderStyles = css`
   :host {
@@ -20,19 +20,32 @@ export const skeletonLoaderStyles = css`
 
   .swapped > [part="placeholder"]:not([hidden]),
   .swapped > [part="content"]:not([hidden]) {
-    animation: vu-skeleton-loader-in var(--vu-duration-normal) var(--vu-ease-out-fluid) both;
+    transition: opacity var(--vu-duration-normal) var(--vu-ease-out-cubic);
   }
-
-  @keyframes vu-skeleton-loader-in {
-    from {
+  @starting-style {
+    .swapped > [part="placeholder"]:not([hidden]),
+    .swapped > [part="content"]:not([hidden]) {
       opacity: 0;
     }
+  }
+  [data-fading] {
+    position: relative;
+  }
+  [data-fading] > [part][hidden] {
+    display: block;
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline: 0;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--vu-duration-exit) var(--vu-ease-in-out-cubic);
   }
 
   @media (prefers-reduced-motion: reduce) {
     .swapped > [part="placeholder"]:not([hidden]),
-    .swapped > [part="content"]:not([hidden]) {
-      animation: none;
+    .swapped > [part="content"]:not([hidden]),
+    [data-fading] > [part][hidden] {
+      transition: none;
     }
   }
 

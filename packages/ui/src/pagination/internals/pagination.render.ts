@@ -40,8 +40,8 @@ export type PaginationRenderHost = Pick<
   requestUpdate(): void;
   readonly _showJump: boolean;
   _isPageDisabled(page: number): boolean;
-  _onArrowClick(direction: number, event?: Event): void;
-  _onPageClick(page: number, event?: Event): void;
+  _onArrowClick(direction: number, event?: Event, press?: MouseEvent): void;
+  _onPageClick(page: number, event?: Event, press?: MouseEvent): void;
   _onJumpInput(event: InputEvent): void;
   _onJumpKeydown(event: KeyboardEvent): void;
   _onJumpGo(event: Event): void;
@@ -105,7 +105,7 @@ function pageLabel(page: number): string {
 function renderArrow(
   host: PaginationRenderHost,
   part: "prev" | "next",
-  onClick: (event: Event) => void,
+  onClick: (event: MouseEvent) => void,
 ): TemplateResult {
   const isPrev = part === "prev";
   const atEnd = isPrev ? host._prevDisabled : host._nextDisabled;
@@ -147,7 +147,7 @@ function renderPageToken(host: PaginationRenderHost, page: PaginationPageToken) 
       aria-current=${active ? "page" : nothing}
       aria-label=${pageLabel(pageNumber)}
       aria-disabled=${host.loading && !disabled ? "true" : nothing}
-      @click=${() => host._onPageClick(pageNumber)}
+      @click=${(event: MouseEvent) => host._onPageClick(pageNumber, undefined, event)}
       ?disabled=${disabled}
     >
       ${pageNumber}
@@ -193,7 +193,7 @@ function renderBarLayout(host: PaginationRenderHost): TemplateResult {
       aria-busy=${host.loading ? "true" : nothing}
       aria-disabled=${host.loading ? "true" : nothing}
     >
-      ${renderArrow(host, "prev", (event) => host._onArrowClick(-1, event))}
+      ${renderArrow(host, "prev", (event) => host._onArrowClick(-1, event, event))}
 
       <div part="pages">
         ${repeat(
@@ -203,7 +203,7 @@ function renderBarLayout(host: PaginationRenderHost): TemplateResult {
         )}
       </div>
 
-      ${renderArrow(host, "next", (event) => host._onArrowClick(1, event))}
+      ${renderArrow(host, "next", (event) => host._onArrowClick(1, event, event))}
       ${when(host._showJump, () => renderJumpField(host))}
     </div>
   `;

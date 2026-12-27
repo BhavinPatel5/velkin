@@ -18,12 +18,12 @@ export type BreadcrumbOverflowRenderParams = {
   disabled?: boolean;
   ellipsisIcon: TemplateResult;
   overflowItemLabel: (item: VuBreadcrumbItem) => string;
-  onEllipsisClick: () => void;
+  onEllipsisClick: (event: MouseEvent) => void;
   onEllipsisKeydown: (event: KeyboardEvent) => void;
   onOverflowToggle: (event: Event) => void;
   onMenuKeydown: (event: KeyboardEvent) => void;
   onOverflowItemClick: (item: VuBreadcrumbItem) => void;
-  onShowFullTrailFromMenu: () => void;
+  onShowFullTrailFromMenu: (event: MouseEvent) => void;
 };
 
 /** Ellipsis tile and optional overflow menu for collapsed breadcrumb trails. */

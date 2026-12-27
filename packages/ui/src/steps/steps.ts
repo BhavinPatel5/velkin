@@ -29,7 +29,13 @@ import {
   stepsUsesSlotItems,
   syncStepSlotMembers,
 } from "./internals/steps-slot.js";
-import { motionDurationMs } from "../internals/utils/motion.js";
+import { playStepDone } from "./internals/steps-motion.js";
+import {
+  isExpressiveMotion,
+  motionDurationMs,
+  readMotionDurationMs,
+} from "../internals/utils/motion.js";
+import { waveDelays } from "../internals/utils/stagger.js";
 import { stepsStyles } from "./steps.style.js";
 import type {
   VuStepNormalizedItem,
@@ -205,6 +211,9 @@ export class VuSteps extends LitElement {
   private _slotMembers!: VuStepItem[];
 
   #leaveTimer: number | undefined;
+  /** Which steps were done at the last render; null before the first one. */
+  #doneBefore: boolean[] | null = null;
+  #byArrowKey = false;
 
   /** True when slotted `<vu-step-item>` children drive the step list. */
   get usesSlotItems(): boolean {
@@ -261,6 +270,36 @@ export class VuSteps extends LitElement {
     if (this.usesSlotItems) {
       this.#syncSlotMembers();
     }
+  }
+
+  protected override updated(): void {
+    const done = this.items.map((item, i) => this.#stepStatus(i + 1, item) === "finish");
+    const before = this.#doneBefore;
+    const byArrowKey = this.#byArrowKey;
+    this.#doneBefore = done;
+    this.#byArrowKey = false;
+    if (before?.length !== done.length || byArrowKey || this.variant !== "default") return;
+    const steps = done.flatMap((is, i) => (is && !before[i] ? [i] : []));
+    if (steps.length && isExpressiveMotion(this)) this.#playDone(steps, done);
+  }
+
+  /** The line fills, then the number turns into the mark. */
+  #playDone(steps: number[], done: boolean[]): void {
+    const wave = waveDelays(steps.length, "start", { stepMs: readMotionDurationMs(this, "step") });
+    const fillMs = readMotionDurationMs(this, "normal");
+    const members = this.usesSlotItems ? this.slotMembers : null;
+    const nodes = this.renderRoot.querySelectorAll<HTMLElement>(".node");
+    steps.forEach((i, n) => {
+      const line =
+        i < done.length - 1 &&
+        (this.orientation === "vertical" || done[i + 1] || this.currentStep > i + 1);
+      const waitMs = wave[n]! + (line ? fillMs : 0);
+      const member = members?.[i];
+      if (!member) return playStepDone(nodes[i], waitMs);
+      void member.updateComplete.then(() =>
+        playStepDone(member.renderRoot.querySelector<HTMLElement>(".node"), waitMs),
+      );
+    });
   }
 
   #resolveItems(): VuStepNormalizedItem[] {
@@ -391,7 +430,9 @@ export class VuSteps extends LitElement {
   #onKeydown = (event: KeyboardEvent): void => {
     /* Arrow keys inside panel content (inputs, textareas) belong to that content. */
     if (this.#fromPanel(event)) return;
+    const step = this.currentStep;
     onStepsKeydown(this, event);
+    this.#byArrowKey = this.currentStep !== step;
   };
 
   setCurrentStep(next: number, focus = false): void {

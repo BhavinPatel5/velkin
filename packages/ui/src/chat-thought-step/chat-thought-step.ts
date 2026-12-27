@@ -4,12 +4,12 @@ import { customElement, property, state } from "lit/decorators.js";
 import type { VuChatSize } from "../internals/ai/chat-types.js";
 import {
   isRunInterrupted,
-  renderStepMark,
   resolveStepMark,
   stepStatusText,
   type VuRunStatus,
   type VuStepStatus,
 } from "../internals/ai/step-mark.js";
+import { WorkMark } from "../internals/ai/work-mark.js";
 import { chatThoughtStepStyles } from "./chat-thought-step.style.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
@@ -51,6 +51,7 @@ export class VuChatThoughtStep extends LitElement {
   /** Run state of the parent chain (an active step reads as interrupted once the run ended early). */
   @state() runStatus: VuRunStatus = "complete";
 
+  private readonly _mark = new WorkMark(this);
   @state() private _hasDescription = false;
   /** Hidden by the run, not by the app. */
   private _skipped = false;
@@ -83,7 +84,7 @@ export class VuChatThoughtStep extends LitElement {
     const showDescription = this._hasDescription || !!this.description;
     return html`
       <div part="base">
-        <span part="lane" class="lane">${renderStepMark(mark)}</span>
+        <span part="lane" class="lane">${this._mark.render(mark)}</span>
         <div part="body">
           <span part="title"
             >${

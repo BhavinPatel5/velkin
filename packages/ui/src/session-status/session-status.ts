@@ -6,9 +6,12 @@ import { VuTextShimmer } from "../text-shimmer/text-shimmer.js";
 import { ICONS } from "../internals/icon.js";
 import { msg } from "../internals/utils/localize.js";
 import { defaultTruePresenceConverter } from "../internals/utils/boolean-attribute.js";
-import { renderStepMark, stepMarkStyles } from "../internals/ai/step-mark.js";
+import { WorkMark, workMarkStyles } from "../internals/ai/work-mark.js";
 import { formatElapsed } from "../internals/ai/elapsed.js";
 import { SESSION_MARK, isSessionActive } from "../internals/ai/session-mark.js";
+import { RollingText } from "../internals/controllers/rolling-text.js";
+import { digitStyles } from "../internals/styles/rolling-digits.css.js";
+import { captureLabelSwap, labelSwapStyles } from "../internals/controllers/label-swap.js";
 import type { VuSessionStatusValue } from "./session-status.types.js";
 import { sessionStatusStyles } from "./session-status.style.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
@@ -41,7 +44,7 @@ const isActive = isSessionActive;
 @localized()
 @withComponentPresets
 export class VuSessionStatus extends LitElement {
-  static override styles = [stepMarkStyles, sessionStatusStyles];
+  static override styles = [workMarkStyles, digitStyles, labelSwapStyles, sessionStatusStyles];
   static dependencies = { "vu-icon": VuIcon, "vu-text-shimmer": VuTextShimmer };
 
   /** Session state. */
@@ -59,6 +62,12 @@ export class VuSessionStatus extends LitElement {
   /** When this element saw the session finish. */
   @state() private _seenEnd: number | null = null;
   private _timer: ReturnType<typeof setInterval> | undefined;
+
+  private readonly _mark = new WorkMark(this);
+  private readonly _clock = new RollingText(this);
+  private _minute = 0;
+  /** Changes the label in place; set for the running update only. */
+  private _playLabel: (() => void) | null = null;
 
   private _word(): string {
     switch (this.status) {
@@ -88,10 +97,27 @@ export class VuSessionStatus extends LitElement {
       else if (changed.has("startedAt")) this._seenEnd = null; // another session
       this._sync(active);
     }
+    this._playLabel =
+      this.hasUpdated && this._labelChanges(changed)
+        ? captureLabelSwap(this.renderRoot.querySelector<HTMLElement>('[part="label"]'))
+        : null;
+  }
+
+  protected override updated(): void {
+    this._playLabel?.();
+    this._playLabel = null;
+  }
+
+  private _labelChanges(changed: PropertyValues): boolean {
+    const shown = this.renderRoot.querySelector(".words")?.textContent?.trim();
+    return (
+      (changed.has("status") || changed.has("label")) && shown !== (this.label || this._word())
+    );
   }
 
   private _sync(active: boolean) {
-    const tick = active && this.startedAt != null && this.isConnected;
+    const tick =
+      active && this.startedAt != null && this.isConnected && document.visibilityState !== "hidden";
     if (tick && !this._timer) {
       this._now = Date.now();
       this._timer = setInterval(() => (this._now = Date.now()), 1000);
@@ -101,13 +127,17 @@ export class VuSessionStatus extends LitElement {
     }
   }
 
+  private readonly _onVisibility = () => this._sync(isActive(this.status));
+
   override connectedCallback(): void {
     super.connectedCallback();
     this._sync(isActive(this.status));
+    document.addEventListener("visibilitychange", this._onVisibility);
   }
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    document.removeEventListener("visibilitychange", this._onVisibility);
     if (this._timer) clearInterval(this._timer);
     this._timer = undefined;
   }
@@ -124,15 +154,27 @@ export class VuSessionStatus extends LitElement {
       this.startedAt != null && end != null && this.status !== "idle"
         ? formatElapsed(end - this.startedAt)
         : "";
+    /* Only the minutes roll: digits that move every second would never let the eye rest. */
+    const minute = end == null ? 0 : Math.floor((end - (this.startedAt ?? 0)) / 60_000);
+    const digits = this._clock.render(elapsed, undefined, minute === this._minute + 1);
+    this._minute = minute;
     const shimmer = this.status === "thinking" || this.status === "running";
     const showStop = active && this.stoppable;
     return html`
       <div part="base" class=${showStop ? "has-stop" : ""}>
-        <span class="run-mark">${renderStepMark(MARK[this.status])}</span>
-        <span part="label"
-          >${shimmer ? html`<vu-text-shimmer>${text}</vu-text-shimmer>` : text}</span
+        <span class="run-mark">${this._mark.render(MARK[this.status])}</span>
+        <span part="label" class="label-swap"
+          ><span class="words"
+            >${shimmer ? html`<vu-text-shimmer>${text}</vu-text-shimmer>` : text}</span
+          ></span
         >
-        ${elapsed ? html`<span part="elapsed">${elapsed}</span>` : nothing}
+        ${
+          elapsed
+            ? html`<span part="elapsed" ?data-rolling=${this._clock.active}
+                >${digits}${elapsed}</span
+              >`
+            : nothing
+        }
         ${
           showStop
             ? html`<button

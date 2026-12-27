@@ -22,6 +22,7 @@ export const aiChatStyles = css`
     display: flex;
     flex-direction: column;
     flex: 1;
+    box-sizing: border-box;
     block-size: 100%;
     min-block-size: inherit;
     background: color-mix(

@@ -2,6 +2,7 @@ import { html, LitElement, nothing, type PropertyValues } from "lit";
 import { customElement, property, queryAssignedElements } from "lit/decorators.js";
 import { VuButton } from "../button/button.js";
 import { buttonGroupStyles } from "./button-group.style.js";
+import { PressedGlide } from "./internals/pressed-glide.js";
 import type {
   VuButtonAttached,
   VuButtonGroupChangeDetail,
@@ -288,8 +289,12 @@ export class VuButtonGroup extends LitElement {
     if (!button || !button.value) return;
     if (this.selectionMode === "single") {
       if (this.value === button.value) return;
+      const surfaces = this._selectableSurfaces();
+      const previous = surfaces.find((b) => b.pressed && b !== button);
+      const play = this._glide.capture(surfaces, previous, button, this.orientation === "vertical");
       this.value = button.value;
       this._emitChange(button);
+      void this._playGlide(button, previous, play);
     } else {
       const set = new Set(this.values);
       if (set.has(button.value)) set.delete(button.value);
@@ -298,6 +303,20 @@ export class VuButtonGroup extends LitElement {
       this._emitChange(button);
     }
   };
+
+  private readonly _glide = new PressedGlide();
+
+  /** Arrow keys never come here: they move the selection at once. */
+  private async _playGlide(
+    next: VuButton,
+    previous: VuButton | undefined,
+    play: () => void,
+  ): Promise<void> {
+    await this.updateComplete;
+    await Promise.all([next.updateComplete, previous?.updateComplete]);
+    /* An app that refused the change has put the old value back. */
+    if (next.pressed) play();
+  }
 
   private _onKeydown = (event: KeyboardEvent): void => {
     if (this.selectionMode !== "single" || this.disabled) return;

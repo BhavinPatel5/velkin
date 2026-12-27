@@ -86,6 +86,7 @@ export const chatStyles = css`
   }
 
   [part="messages"] {
+    position: relative;
     flex: 1;
     min-block-size: 0;
     min-inline-size: 0;
@@ -164,12 +165,32 @@ export const chatStyles = css`
     display: none;
   }
 
+  /* The end of the log: the button must not cover the composer below. */
+  .jump-spot {
+    position: relative;
+    z-index: calc(var(--vu-z-raised) + 1);
+    flex: none;
+  }
+
   [part="jump"] {
     position: absolute;
     inset-block-end: var(--vu-space-3);
     inset-inline-end: var(--vu-space-3);
-    z-index: calc(var(--vu-z-raised) + 1);
     box-shadow: var(--vu-shadow-surface);
+    animation: jump-in var(--vu-duration-normal) var(--vu-ease-out-fluid);
+  }
+
+  @keyframes jump-in {
+    from {
+      opacity: 0;
+      translate: 0 var(--vu-space-3);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [part="jump"] {
+      animation: none;
+    }
   }
 
   [hidden] {

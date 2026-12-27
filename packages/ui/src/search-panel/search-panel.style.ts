@@ -1,8 +1,11 @@
 import { css } from "lit";
 import { forcedColorsFocusRing } from "../internals/styles/forced-colors.css.js";
+import { digitStyles } from "../internals/styles/rolling-digits.css.js";
 import { targetHitBox } from "../internals/styles/icon-button.css.js";
 
 export const searchPanelStyles = css`
+  ${digitStyles}
+
   :host {
     display: block;
     font-family: var(--vu-font-sans);

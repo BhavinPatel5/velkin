@@ -10,10 +10,7 @@ import {
   customFieldValidator,
   requiredFieldValidator,
 } from "../internals/form/field-validation.js";
-import {
-  renderFieldErrors,
-  renderFieldHint,
-} from "../internals/form/field-validation-render.js";
+import { renderFieldErrors, renderFieldHint } from "../internals/form/field-validation-render.js";
 import { slotOrPropVisible } from "../internals/utils/slot.js";
 import { msg, str } from "../internals/utils/localize.js";
 import { isComposingKey } from "../internals/utils/composition.js";
@@ -30,12 +27,19 @@ import {
 } from "./internals/otp-input.js";
 import { otpGroupEnd } from "./internals/otp-groups.js";
 import { otpStyles } from "./otp.style.js";
-import type { VuOtpSize } from "./otp.types.js";
+import type { VuOtpSize, VuOtpStatus } from "./otp.types.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
 import type { VuOtpChangeDetail, VuOtpClearDetail, VuOtpInvalidDetail } from "./otp.types.js";
+import {
+  justAccepted,
+  renderSuccessLine,
+  settleFieldStatus,
+} from "../internals/form/success-line.js";
+import { drawMark } from "../internals/styles/drawn-mark.css.js";
+import { playCodeArrival, playCodeWave } from "../internals/utils/code-cells-motion.js";
 import { SlotPresenceController } from "../internals/controllers/slot-presence.js";
-export type { VuOtpChangeDetail, VuOtpClearDetail, VuOtpInvalidDetail, VuOtpSize };
+export type { VuOtpChangeDetail, VuOtpClearDetail, VuOtpInvalidDetail, VuOtpSize, VuOtpStatus };
 
 /** Validator signature for `validations` (inherited from the form control base). */
 export type { VuFormValidation } from "../internals/form/form-control-base.js";
@@ -76,6 +80,8 @@ export type { VuFormValidation } from "../internals/form/form-control-base.js";
  * @property {boolean} validationactive - Drives invalid styling after activation (`validationactive` attr). Default: `false`.
  * @property {boolean} invalid - True when last validation found errors (`invalid` attr). Default: `false`.
  * @property {string} incompletemessage - Error when some cells are filled but not all; empty uses default.
+ * @property {VuOtpStatus} status - Set `success` once the app accepted the code: the cells turn green and a tick is drawn under them. Any edit sets it back to `idle`. Default: `"idle"`.
+ * @property {string} successmessage - Text beside the tick; empty uses a default.
  * @property {string} arialabel - Names the row when no visible label is present.
  *
  * @csspart field - Column stacking label, cells row, hint, and error.
@@ -85,6 +91,7 @@ export type { VuFormValidation } from "../internals/form/form-control-base.js";
  * @csspart hint - Neutral helper text under the row.
  * @csspart error-message - Region for `slot="error"` or stacked default validation lines.
  * @csspart error-line - One default validation string when `slot="error"` is empty.
+ * @csspart result - Tick and message shown while `status` is `success`.
  * @csspart text - String `label` text when the `label` slot is empty.
  *
  * @cssproperty --otp-radius - Cell corner radius. Default: scales with `size` (8 / 10 / 12px at the default theme radius, via `--fc-radius`).
@@ -137,6 +144,10 @@ export class VuOtp extends FormControlBase {
   @property({ type: String }) hint = "";
   /** Error when some cells are filled but not all; empty uses a default. */
   @property({ type: String }) incompleteMessage = "";
+  /** Set `success` once the app accepted the code; any edit sets it back to `idle`. */
+  @property({ type: String, reflect: true }) status: VuOtpStatus = "idle";
+  /** Text beside the tick; empty uses a default. */
+  @property({ type: String }) successMessage = "";
   /** Names the row when no visible label is present. */
   @property({ type: String }) override ariaLabel = "";
   /** Shows validation after activation. */
@@ -210,6 +221,8 @@ export class VuOtp extends FormControlBase {
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
 
+    settleFieldStatus(this, changed);
+
     if (changed.has("length")) {
       ensureOtpDisplayBuffer(this._inputHost);
       this.value = (this.value ?? "").slice(0, this.length);
@@ -231,6 +244,10 @@ export class VuOtp extends FormControlBase {
   /** Keeps the submitted value and validity in step with every `value` change (typing, paste, JS). */
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
+    if (justAccepted(this, changed)) {
+      drawMark(this.renderRoot);
+      playCodeWave(this._cells);
+    }
     if (
       changed.has("value") ||
       changed.has("name") ||
@@ -346,6 +363,10 @@ export class VuOtp extends FormControlBase {
     }
   }
 
+  private get _cells(): HTMLElement[] {
+    return [...this.renderRoot.querySelectorAll<HTMLElement>(".otp-cell")];
+  }
+
   private get _hasLabel(): boolean {
     return slotOrPropVisible(this, "label", this.label);
   }
@@ -389,7 +410,9 @@ export class VuOtp extends FormControlBase {
   };
 
   private _onCellInput = (event: Event, index: number): void => {
+    const before = [...this.displayValues];
     handleOtpCellInput(this._inputHost, event, index);
+    this._playArrival(before);
     this._commitIfCompletionChanged();
   };
 
@@ -404,8 +427,18 @@ export class VuOtp extends FormControlBase {
     if (event.key === "Enter") commitOtpValue(this._commitHost, true);
   };
 
+  /** Typing one character stays instant; a pasted or auto-filled code arrives as a wave. */
+  private _playArrival(before: string[]): void {
+    const filled = this._cells.filter(
+      (_, i) => this.displayValues[i] && this.displayValues[i] !== before[i],
+    );
+    if (filled.length > 1) playCodeArrival(filled);
+  }
+
   private _onCellPaste = (event: ClipboardEvent): void => {
+    const before = [...this.displayValues];
     handleOtpPaste(this._inputHost, event);
+    this._playArrival(before);
     focusOtpAfterPaste(this._inputHost);
     commitOtpValue(this._commitHost, !this.isEmpty());
   };
@@ -459,7 +492,8 @@ export class VuOtp extends FormControlBase {
           )}
         </div>
 
-        ${when(this._validation.showHint, () =>
+        ${renderSuccessLine(this.status, this.successMessage)}
+        ${when(this._validation.showHint && this.status !== "success", () =>
           renderFieldHint({
             hintId: this._validation.hintId,
             hintText: this.hint,

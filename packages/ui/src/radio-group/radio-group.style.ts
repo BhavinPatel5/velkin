@@ -78,7 +78,32 @@ export const radioGroupStyles = css`
     margin: 0;
   }
 
+  /* Travels behind the members, from the old choice to the new one. */
+  .gliding-dot {
+    border-radius: var(--vu-radius-full);
+    background: var(--vu-color-accent);
+    /* Over the rings it passes; it fades as it lands, so the new dot shows. */
+    z-index: 1;
+    animation: dot-land var(--vu-duration-normal) var(--vu-ease-linear) both;
+  }
+  @keyframes dot-land {
+    50% {
+      opacity: 1;
+    }
+    85%,
+    100% {
+      opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .gliding-dot {
+      animation: none;
+    }
+  }
+
   [part="fields"] {
+    position: relative;
+    isolation: isolate;
     display: flex;
     flex-direction: column;
     align-items: stretch;

@@ -9,10 +9,7 @@ import {
   customFieldValidator,
   requiredFieldValidator,
 } from "../internals/form/field-validation.js";
-import {
-  renderFieldErrors,
-  renderFieldHint,
-} from "../internals/form/field-validation-render.js";
+import { renderFieldErrors, renderFieldHint } from "../internals/form/field-validation-render.js";
 import { isClient } from "../internals/utils/env.js";
 import { localized, msg } from "../internals/utils/localize.js";
 import { slotOrPropVisible } from "../internals/utils/slot.js";
@@ -52,6 +49,7 @@ import type {
   VuRangeClearDetail,
   VuRangeInvalidDetail,
 } from "./range.types.js";
+import { RollingText } from "../internals/controllers/rolling-text.js";
 import { SlotPresenceController } from "../internals/controllers/slot-presence.js";
 export type { VuRangeChangeDetail, VuRangeClearDetail, VuRangeInvalidDetail, VuRangeSize };
 
@@ -113,6 +111,7 @@ export type { VuFormValidation } from "../internals/form/form-control-base.js";
  * @property {boolean} invalid - True when last validation found errors (`invalid` attr). Default: `false`.
  * @property {string} arialabel - Names the track when no visible label is present.
  *
+ * @csspart thumb-value - Value over a thumb while it is dragged, with expressive motion.
  * @csspart field - Column stacking label, header, track, hint, and error.
  * @csspart label - Label element above the control.
  * @csspart header - Row with label and value summary.
@@ -655,6 +654,16 @@ export class VuRange extends FormControlBase {
     if (commit && this.commitOnly) this._onRangeChange();
   }
 
+  private readonly _fromRoll = new RollingText(this);
+  private readonly _toRoll = new RollingText(this);
+
+  /** The digits roll when the app sets a new range; under a moving thumb they change at once. */
+  private _renderRolling(roll: RollingText, value: number) {
+    const text = this._formatEndpoint(value);
+    const digits = roll.render(text, value, !this._thumbMoving && !this.hasAttribute("dragging"));
+    return html`<span ?data-rolling=${roll.active}>${digits}${text}</span>`;
+  }
+
   override render() {
     const hasLabel = this._hasLabel;
     const describedBy = this._ariaDescribedBy;
@@ -681,7 +690,7 @@ export class VuRange extends FormControlBase {
                   this.prefix,
                   () => html` <span class="range-affix" part="affix">${this.prefix}</span> `,
                 )}
-                ${this._formatEndpoint(this.from)}
+                ${this._renderRolling(this._fromRoll, this.from)}
                 ${when(
                   this.suffix,
                   () => html` <span class="range-affix" part="affix">${this.suffix}</span> `,
@@ -691,7 +700,7 @@ export class VuRange extends FormControlBase {
                   this.prefix,
                   () => html` <span class="range-affix" part="affix">${this.prefix}</span> `,
                 )}
-                ${this._formatEndpoint(this.to)}
+                ${this._renderRolling(this._toRoll, this.to)}
                 ${when(
                   this.suffix,
                   () => html` <span class="range-affix" part="affix">${this.suffix}</span> `,
@@ -735,14 +744,22 @@ export class VuRange extends FormControlBase {
               class="range-thumb-visual range-thumb-visual--from"
               part="thumb-from-visual"
               aria-hidden="true"
-            ></div>
+            >
+              <span class="range-bubble range-bubble--from" part="thumb-value"
+                >${this._endpointText(this.from)}</span
+              >
+            </div>
           </div>
           <div class="range-thumb-rail range-thumb-rail--to" style=${styleMap(valueThumbVars(toP))}>
             <div
               class="range-thumb-visual range-thumb-visual--to"
               part="thumb-to-visual"
               aria-hidden="true"
-            ></div>
+            >
+              <span class="range-bubble range-bubble--to" part="thumb-value"
+                >${this._endpointText(this.to)}</span
+              >
+            </div>
           </div>
 
           <input

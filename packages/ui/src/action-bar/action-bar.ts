@@ -2,6 +2,7 @@ import { html, LitElement } from "lit";
 import { localized } from "@lit/localize";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { AnimationController } from "../internals/controllers/animation-controller.js";
+import { RollingText } from "../internals/controllers/rolling-text.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 import { ICONS } from "../internals/icon.js";
 import { resolveIsRtl } from "../internals/utils/dir.js";
@@ -17,7 +18,12 @@ import {
 } from "../internals/utils/focus.js";
 import { collectFocusableIn } from "../internals/utils/focus-trap.js";
 import { msg, str } from "../internals/utils/localize.js";
-import { readExitDurationMs, readMotionEasing } from "../internals/utils/motion.js";
+import {
+  isExpressiveMotion,
+  readExitDurationMs,
+  readMotionDurationMs,
+  readMotionEasing,
+} from "../internals/utils/motion.js";
 import { VuIcon } from "../icon/icon.js";
 import { actionBarStyles } from "./action-bar.style.js";
 import type {
@@ -91,6 +97,7 @@ export class VuActionBar extends LitElement {
   @query('[part="base"]') private _base?: HTMLElement;
 
   private readonly _motion = new AnimationController(this);
+  private readonly _roll = new RollingText(this);
   private _visible = false;
   /** Count on screen; an exiting bar keeps its last one instead of flashing "0 selected". */
   private _shownCount = 0;
@@ -158,9 +165,10 @@ export class VuActionBar extends LitElement {
     if (!transition) return;
     this._syncEscape();
     if (transition === "in") {
+      const from = this._exit ? this._liveLook() : null;
       this._exit?.cancel();
       this._exit = null;
-      if (this._announced !== null) this._playEnter();
+      if (this._announced !== null) this._playEnter(from);
       this._scheduleSync();
     } else if (this._present) {
       this._playExit();
@@ -180,17 +188,38 @@ export class VuActionBar extends LitElement {
     });
   }
 
+  /** How the bar looks right now, so that a turn halfway does not jump. */
+  private _liveLook(): Keyframe {
+    const { opacity, transform } = getComputedStyle(this._base!);
+    return { opacity: opacity || "1", transform: transform || "none" };
+  }
+
   private _travel(): string {
     return this.placement === "inline" ? "translateY(0)" : "translateY(var(--vu-space-3))";
   }
 
-  private _playEnter(): void {
+  private _playEnter(from: Keyframe | null): void {
+    if (this.placement !== "inline" && isExpressiveMotion(this)) {
+      /* From behind the edge it floats at. */
+      const below = "translateY(calc(100% + var(--action-bar-offset)))";
+      this._motion.animate(
+        this._base,
+        [
+          from ?? { opacity: 0, transform: below },
+          { opacity: 1, offset: 0.4 },
+          { opacity: 1, transform: "none" },
+        ],
+        {
+          duration: readMotionDurationMs(this, "moment"),
+          easing: readMotionEasing(this, "pop"),
+          fill: "none",
+        },
+      );
+      return;
+    }
     this._motion.animate(
       this._base,
-      [
-        { opacity: 0, transform: this._travel() },
-        { opacity: 1, transform: "none" },
-      ],
+      [from ?? { opacity: 0, transform: this._travel() }, { opacity: 1, transform: "none" }],
       { easing: readMotionEasing(this, "enter"), fill: "none" },
     );
   }
@@ -198,10 +227,7 @@ export class VuActionBar extends LitElement {
   private _playExit(): void {
     this._exit = this._motion.animate(
       this._base,
-      [
-        { opacity: 1, transform: "none" },
-        { opacity: 0, transform: this._travel() },
-      ],
+      [this._liveLook(), { opacity: 0, transform: this._travel() }],
       {
         duration: readExitDurationMs(this),
         easing: readMotionEasing(this, "exit"),
@@ -331,7 +357,11 @@ export class VuActionBar extends LitElement {
   };
 
   override render() {
-    const count = this._shownCount;
+    const summary = msg(str`${this._shownCount} selected`, {
+      desc: "Selection summary count in the bulk action bar.",
+    });
+    /* A bar that comes up shows its count at once: one movement at a time. */
+    const digits = this._roll.render(summary, this._shownCount, this._transition !== "in");
     return html`
       <div class="visually-hidden" role="status">
         ${
@@ -368,9 +398,7 @@ export class VuActionBar extends LitElement {
         </button>
         <span part="count"
           ><slot name="count"
-            >${msg(str`${count} selected`, {
-              desc: "Selection summary count in the bulk action bar.",
-            })}</slot
+            ><span ?data-rolling=${this._roll.active}>${digits}${summary}</span></slot
           ></span
         >
         <div part="actions"><slot @slotchange=${this._scheduleSync}></slot></div>

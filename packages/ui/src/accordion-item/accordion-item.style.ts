@@ -1,15 +1,17 @@
 import { css } from "lit";
 import { directionHost } from "../internals/styles/direction.css.js";
 import { rowStates, rowStateTokens } from "../internals/styles/row-states.css.js";
+import { uncover, uncoverTokens } from "../internals/styles/uncover.css.js";
 
 /*
  * The header is an in-surface row: hover, press, inset focus ring, disabled and forced
  * colours come from the shared rowStates module (same tokens as list / tree rows).
- * The chevron is one glyph that rotates 180deg on the panel's duration and easing.
+ * The chevron is one glyph that rotates 180deg while the panel uncovers its body.
  */
 export const accordionItemStyles = css`
   ${directionHost}
   ${rowStateTokens}
+  ${uncoverTokens}
 
   :host {
     display: block;
@@ -47,7 +49,7 @@ export const accordionItemStyles = css`
   /* Disabled dims the header (rowStates) and the body here. The host keeps pointer events
      (rule 20); toggling is blocked in TS. A disabled vu-accordion relays disabled to its
      items and does not dim itself, so opacity never stacks. */
-  :host([disabled]) .body {
+  :host([disabled]) .body[data-visible] {
     opacity: var(--vu-opacity-disabled-control);
   }
 
@@ -181,9 +183,9 @@ export const accordionItemStyles = css`
     display: none;
   }
 
-  /* One chevron, rotated on the panel's timing (a slotted collapse-icon swaps instead). */
+  /* One chevron, turning with a snap (a slotted collapse-icon swaps instead). */
   .icon-expand {
-    transition: rotate var(--vu-duration-normal) var(--vu-ease-out-fluid);
+    transition: rotate var(--vu-duration-normal) var(--vu-ease-snap);
   }
 
   :host([open]) .icon-expand {
@@ -191,20 +193,13 @@ export const accordionItemStyles = css`
   }
 
   .body {
-    display: grid;
-    grid-template-rows: 0fr;
     overflow: hidden;
-    transition: grid-template-rows var(--vu-duration-normal) var(--vu-ease-out-fluid);
     contain: layout paint style;
   }
-  :host([open]) .body {
-    grid-template-rows: 1fr;
-  }
+  ${uncover(".body")}
 
   .body-clip {
-    min-block-size: 0;
     min-inline-size: 0;
-    overflow: hidden;
   }
 
   [part="body"] {
@@ -220,8 +215,6 @@ export const accordionItemStyles = css`
     font-size: var(--acc-body-font-size, var(--vu-font-size-md));
     line-height: var(--vu-line-height-normal);
     color: var(--vu-color-surface-foreground);
-    /* Same duration and easing as the row reveal, so text never vanishes before the box. */
-    transition: opacity var(--vu-duration-normal) var(--vu-ease-out-fluid);
   }
   :host:not(:has([slot="start"])) [part="body"] {
     padding-inline-start: var(--acc-body-pad-inline, var(--vu-space-3-5));
@@ -229,16 +222,11 @@ export const accordionItemStyles = css`
   :host([data-vu-slots]:not([data-vu-slots~="start"])) [part="body"] {
     padding-inline-start: var(--acc-body-pad-inline, var(--vu-space-3-5));
   }
-  :host(:not([open])) [part="body"] {
-    opacity: 0;
-  }
 
   @media (prefers-reduced-motion: reduce) {
     [part="icon"],
     [part="start"],
-    .icon-expand,
-    .body,
-    [part="body"] {
+    .icon-expand {
       transition-duration: var(--vu-duration-instant);
     }
   }
@@ -252,10 +240,7 @@ export const accordionItemStyles = css`
   }
 
   @media (prefers-reduced-transparency: reduce) {
-    :host([disabled]) .body {
-      opacity: 1;
-    }
-    :host(:not([open])) [part="body"] {
+    :host([disabled]) .body[data-visible] {
       opacity: 1;
     }
   }

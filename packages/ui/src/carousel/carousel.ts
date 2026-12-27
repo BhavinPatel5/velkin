@@ -23,7 +23,9 @@ import {
   renderCarouselLive,
   type CarouselControlsRenderContext,
 } from "./internals/carousel-controls.render.js";
+import { CarouselDotsMotion } from "./internals/carousel-dots-motion.js";
 import {
+  clearCarouselSettle,
   onCarouselClickCapture,
   onCarouselPointerCancel,
   onCarouselPointerDown,
@@ -32,6 +34,7 @@ import {
   syncCarouselDragTransform,
   type CarouselDragHost,
 } from "./internals/carousel-drag.js";
+import { SwipeSpeed } from "./internals/carousel-settle.js";
 import {
   getCarouselItems,
   isCarouselDragControlTarget,
@@ -228,6 +231,10 @@ export class VuCarousel extends LitElement implements CarouselAutoplayHost, Caro
   _dragStartY = 0;
   _dragPointerId: number | null = null;
   _dragMoved = false;
+  _dragBase = 0;
+  _slideTravel = 0;
+  readonly _swipe = new SwipeSpeed();
+  private readonly _dotsMotion = new CarouselDotsMotion(() => this.renderRoot);
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -238,6 +245,7 @@ export class VuCarousel extends LitElement implements CarouselAutoplayHost, Caro
   override disconnectedCallback(): void {
     this.removeEventListener("keydown", this._onKeydown);
     disconnectCarouselAutoplay(this._autoplay, this._onReducedMotion, this._onVisibilityChange);
+    this._dotsMotion.stop();
     super.disconnectedCallback();
   }
 
@@ -276,7 +284,37 @@ export class VuCarousel extends LitElement implements CarouselAutoplayHost, Caro
     if (changed.has("_isDragging")) {
       this.toggleAttribute("dragging", this._isDragging);
     }
+    this._moveDots(changed);
     this._applyHostA11y();
+  }
+
+  /** The dots follow the slides: with the finger, then to the page they settle on. */
+  private _moveDots(changed: PropertyValues): void {
+    if (this._isDragging) {
+      const offset = this._dragBase + this._dragOffset;
+      if (!(this._dragMoved || this._dragBase) || !offset || !this._slideTravel) return;
+      const rtl = this.orientation === "horizontal" && resolveIsRtl(this);
+      const step = offset > 0 === rtl ? 1 : -1;
+      const index = this.clampedIndex;
+      const slides = Math.min(this._slidesToScroll, step > 0 ? this._maxIndex - index : index);
+      const progress = slides ? Math.abs(offset) / (slides * this._slideTravel) : 0;
+      this._dotsMotion.stretch(step, Math.min(1, progress));
+      return;
+    }
+    /* Not from a swipe, so nothing carries on. */
+    if (changed.has("index") && !changed.has("_isDragging")) clearCarouselSettle(this._track);
+    this._dotsMotion.settle(changed.has("index") || changed.has("_isDragging"), this._track);
+  }
+
+  /** Distance between two slides (px). */
+  _measureTravel(): number {
+    const [first, second] = getCarouselItems(this._slot).map((item) =>
+      item.getBoundingClientRect(),
+    );
+    if (!first || !second) return 0;
+    return Math.abs(
+      this.orientation === "horizontal" ? second.left - first.left : second.top - first.top,
+    );
   }
 
   /** `slidesPerView` as laid out: finite and at least 1 (fractional "peek" values are kept for CSS). */
@@ -502,7 +540,7 @@ export class VuCarousel extends LitElement implements CarouselAutoplayHost, Caro
   };
 
   private _onPointerDown = (event: PointerEvent): void => {
-    onCarouselPointerDown(this, event, isCarouselDragControlTarget);
+    onCarouselPointerDown(this, event, isCarouselDragControlTarget, this._track);
   };
 
   private _onPointerMove = (event: PointerEvent): void => {
@@ -510,7 +548,7 @@ export class VuCarousel extends LitElement implements CarouselAutoplayHost, Caro
   };
 
   private _onPointerUp = (event: PointerEvent): void => {
-    onCarouselPointerUp(this, event);
+    onCarouselPointerUp(this, event, this._track);
   };
 
   private _onPointerCancel = (event: PointerEvent): void => {

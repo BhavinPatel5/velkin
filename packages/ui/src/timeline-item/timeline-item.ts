@@ -7,6 +7,8 @@ import { stepStatusText } from "../internals/ai/step-mark.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 import { SlotPresenceController } from "../internals/controllers/slot-presence.js";
 import { ICONS } from "../internals/icon.js";
+import { playMoment } from "../internals/utils/moment.js";
+import { readMotionDurationMs, readMotionEasing } from "../internals/utils/motion.js";
 import { hasLightChildrenInSlot } from "../internals/utils/slot.js";
 import { VuIcon } from "../icon/icon.js";
 import { timelineItemStyles } from "./timeline-item.style.js";
@@ -100,6 +102,15 @@ export class VuTimelineItem extends LitElement {
     if (!changed.has("status")) return;
     if (this.status === "active") this.setAttribute("aria-current", "step");
     else if (changed.get("status") === "active") this.removeAttribute("aria-current");
+    /* Not on the first render, nor when the event goes back to waiting. */
+    if (changed.get("status") === undefined || !this.status || this.status === "pending") return;
+    const marker = this.renderRoot.querySelector<HTMLElement>('[part="marker"]');
+    if (!marker) return;
+    playMoment(
+      marker,
+      [{ transform: "scale(0.6)", easing: readMotionEasing(marker, "pop") }, { transform: "none" }],
+      { durationMs: readMotionDurationMs(marker, "slow") },
+    );
   }
 
   override render() {

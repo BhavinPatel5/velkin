@@ -27,6 +27,7 @@ import type {
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 import { devWarnInvalidPropValue } from "../internals/utils/dev-warn.js";
 import { isComposingKey } from "../internals/utils/composition.js";
+import { MovingMark } from "../internals/utils/moving-mark.js";
 
 const PAGINATION_RADII: readonly VuPaginationRadius[] = ["full", "md"];
 
@@ -191,6 +192,12 @@ export class VuPagination extends LitElement {
     },
   });
 
+  private readonly _mark = new MovingMark(this, {
+    track: '[part="pages"]',
+    marked: "[aria-current]",
+    className: "mark",
+  });
+
   private get _renderHost(): PaginationRenderHost {
     return this as unknown as PaginationRenderHost;
   }
@@ -277,6 +284,16 @@ export class VuPagination extends LitElement {
   }
 
   override updated(changed: PropertyValues): void {
+    /* Everything that can shift the row of numbers. */
+    if (
+      changed.has("currentPage") ||
+      changed.has("totalPages") ||
+      changed.has("maxVisiblePages") ||
+      changed.has("_fitSlots") ||
+      changed.has("size")
+    ) {
+      this._mark.settle();
+    }
     /* These can change what fits without resizing the host. */
     if (changed.has("layout") || changed.has("size")) {
       void this.updateComplete.then(() => this._measureFitSlots());
@@ -414,7 +431,7 @@ export class VuPagination extends LitElement {
     this._moveMenuFocus(target);
   }
 
-  _onArrowClick(direction: number, event?: Event): void {
+  _onArrowClick(direction: number, event?: Event, press?: MouseEvent): void {
     if (this.loading) return;
     const nextPage = paginationNextAvailablePage(
       this.currentPage,
@@ -422,11 +439,11 @@ export class VuPagination extends LitElement {
       this.disabledPages,
       direction,
     );
-    this._goToPage(nextPage, event);
+    this._goToPage(nextPage, event, press);
   }
 
-  _onPageClick(page: number, event?: Event): void {
-    this._goToPage(page, event);
+  _onPageClick(page: number, event?: Event, press?: MouseEvent): void {
+    this._goToPage(page, event, press);
   }
 
   _onJumpInput(event: InputEvent): void {
@@ -461,7 +478,7 @@ export class VuPagination extends LitElement {
     requestAnimationFrame(() => this._dropdownPop.position?.());
   }
 
-  private _goToPage(page: number, event?: Event): void {
+  private _goToPage(page: number, event?: Event, press?: MouseEvent): void {
     if (this.loading) return;
     event?.stopPropagation();
     if (!paginationCanActivatePage(page, this.totalPages, this.disabledPages)) return;
@@ -470,6 +487,7 @@ export class VuPagination extends LitElement {
       return;
     }
 
+    if (press) this._mark.capture(press);
     this.currentPage = page;
     this._dropdownPop.closePopover("api");
     this._resetJump();

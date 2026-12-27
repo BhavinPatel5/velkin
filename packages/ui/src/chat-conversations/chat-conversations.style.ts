@@ -38,6 +38,8 @@ export const chatConversationsStyles = css`
   }
 
   [part="list"] {
+    position: relative;
+    isolation: isolate;
     flex: 1;
     overflow: auto;
     display: flex;
@@ -51,6 +53,24 @@ export const chatConversationsStyles = css`
     background: var(--vu-color-accent-soft);
     color: var(--vu-color-accent-soft-foreground);
     border-radius: var(--vu-radius-md);
+  }
+
+  /* The host above carries the tint; a second one inside would double it, with square corners. */
+  ::slotted(vu-listitem) {
+    --row-selected-bg: transparent;
+    --row-selected-hover-bg: transparent;
+  }
+
+  /* The highlight on its way to the opened row; the rows leave theirs out meanwhile. */
+  .mark {
+    z-index: -1;
+    border-radius: var(--vu-radius-md);
+    background: var(--vu-color-accent-soft);
+  }
+
+  [data-gliding] ::slotted([selected]),
+  [data-gliding] ::slotted([aria-current="true"]) {
+    background: transparent;
   }
 
   [hidden] {

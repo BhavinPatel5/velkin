@@ -11,6 +11,7 @@ import { msg } from "../internals/utils/localize.js";
 import { matchesShortcut } from "../internals/ai/shortcut.js";
 import type { VuModeChangeDetail, VuModeOption } from "./mode-picker.types.js";
 import { modePickerStyles } from "./mode-picker.style.js";
+import { LabelSwap } from "../internals/controllers/label-swap.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
 export type { VuModeChangeDetail, VuModeOption, VuModeTone } from "./mode-picker.types.js";
@@ -60,6 +61,8 @@ export class VuModePicker extends LitElement {
   @property({ type: String }) label = "";
   /** Blocks the picker. */
   @property({ type: Boolean }) disabled = false;
+
+  private readonly _swap = new LabelSwap(this);
 
   get current(): VuModeOption | undefined {
     return this.modes.find((m) => m.value === this.value) ?? this.modes[0];
@@ -118,7 +121,9 @@ export class VuModePicker extends LitElement {
         ?disabled=${this.disabled || !this.modes.length}
         @vu-select=${(e: Event) => {
           e.stopPropagation();
-          this._set((e as CustomEvent<{ value: string }>).detail.value);
+          const { value } = (e as CustomEvent<{ value: string }>).detail;
+          if (value !== this.current?.value) this._swap.capture();
+          this._set(value);
         }}
       >
         <vu-button
@@ -133,10 +138,17 @@ export class VuModePicker extends LitElement {
         >
           ${
             current?.icon
-              ? html`<vu-icon slot="start" icon=${current.icon} aria-hidden="true"></vu-icon>`
+              ? html`<vu-icon
+                  slot="start"
+                  ?animated=${this._swap.active}
+                  icon=${current.icon}
+                  aria-hidden="true"
+                ></vu-icon>`
               : nothing
           }
-          <span class="trigger-label">${current?.label ?? name}</span>
+          <span class="label-swap"
+            ><span class="trigger-label">${current?.label ?? name}</span></span
+          >
           <vu-icon
             slot="end"
             class="chevron"

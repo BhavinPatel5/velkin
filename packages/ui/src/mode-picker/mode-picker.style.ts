@@ -1,6 +1,10 @@
 import { css } from "lit";
+import { labelSwapBox, labelSwapStyles } from "../internals/controllers/label-swap.js";
 
 export const modePickerStyles = css`
+  ${labelSwapStyles}
+  ${labelSwapBox}
+
   :host {
     display: inline-flex;
     vertical-align: middle;

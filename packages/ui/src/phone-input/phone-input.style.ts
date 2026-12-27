@@ -12,10 +12,7 @@ import {
   menuPanelRadiusTokens,
 } from "../internals/styles/menu-panel-radius.css.js";
 import { overlaySurfaceGuard } from "../internals/styles/overlay-surface-guard.css.js";
-import {
-  overlaySurface,
-  overlaySurfaceTokens,
-} from "../internals/styles/overlay-surface.css.js";
+import { overlaySurface, overlaySurfaceTokens } from "../internals/styles/overlay-surface.css.js";
 
 export const phoneInputStyles = css`
   ${overlaySurfaceGuard}
@@ -101,6 +98,11 @@ export const phoneInputStyles = css`
     font-size: var(--vu-font-size-md);
   }
 
+  /* The old flag shrinks away over the new one. */
+  .flag-box {
+    position: relative;
+    display: inline-flex;
+  }
   .flag {
     font-size: 1.2em;
     /* Emoji fonts, before a text font draws the two letters. */

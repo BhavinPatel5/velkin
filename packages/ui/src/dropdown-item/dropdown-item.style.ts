@@ -5,6 +5,7 @@ import {
 } from "../internals/styles/menu-overlay-cohesion.css.js";
 import { rowStates, rowStateTokens } from "../internals/styles/row-states.css.js";
 import { directionHost, mirrorInRtl } from "../internals/styles/direction.css.js";
+import { drawnMarkStyles } from "../internals/styles/drawn-mark.css.js";
 
 /*
  * Menu row: hover / press / selected / focus / disabled come from the shared rowStates module
@@ -12,11 +13,12 @@ import { directionHost, mirrorInRtl } from "../internals/styles/direction.css.js
  * the scrolling panel. Intent (`color`) tints the text and fills, never the focus ring.
  */
 /** Solid highlight recipe for a row selector (static author string). */
-function highlight(row: string) {
+function highlight(row: string, fill = "--di-hl-bg") {
   const r = unsafeCSS(row);
+  const bg = unsafeCSS(fill);
   return css`
     ${r} {
-      background-color: var(--di-hl-bg);
+      background-color: var(${bg});
       color: var(--di-hl-fg);
       box-shadow: none;
     }
@@ -36,6 +38,7 @@ function highlight(row: string) {
 export const dropdownItemStyles = css`
   ${directionHost}
   ${rowStateTokens}
+  ${drawnMarkStyles}
 
   :host {
     display: block;
@@ -60,6 +63,10 @@ export const dropdownItemStyles = css`
     /* Menu highlight: hover / keyboard focus fills the row solid and flips the label. */
     --di-hl-bg: var(--vu-color-accent);
     --di-hl-fg: var(--vu-color-accent-foreground);
+    /* A menu whose own highlight moves under the rows makes the fill transparent and lets the
+       secondary text change with it. */
+    --di-hover-fill: var(--di-hl-bg);
+    --di-flip: var(--vu-duration-instant);
 
     --row-fg: var(--di-fg);
     --row-hover-bg: var(--di-hover-bg);
@@ -120,7 +127,35 @@ export const dropdownItemStyles = css`
   }
 
   @media (hover: hover) {
-    ${highlight(':host(:not([disabled])) [part="base"]:not([aria-disabled="true"]):hover')}
+    ${highlight(
+      ':host(:not([disabled])) [part="base"]:not([aria-disabled="true"]):hover',
+      "--di-hover-fill",
+    )}
+    /* Also when the row holds keyboard focus: that rule weighs more. */
+    :host(:not([disabled])) [part="base"]:not([aria-disabled="true"]):hover:focus-visible {
+      background-color: var(--di-hover-fill);
+    }
+  }
+
+  /* The way into an open submenu stays marked. */
+  ${highlight(
+    ':host(:not([disabled])) [part="base"][aria-expanded="true"]:not(.peer-hover)',
+    "--di-hover-fill",
+  )}
+
+  [part="hint"],
+  [part="shortcut"],
+  [part="badge"] {
+    transition:
+      color var(--vu-duration-instant) var(--vu-ease-linear) var(--di-flip),
+      background-color var(--vu-duration-instant) var(--vu-ease-linear) var(--di-flip);
+  }
+
+  /* The gap above a row in a menu belongs to the row, so the pointer never falls between two. */
+  [part="base"]::before {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--menu-stack-gap, 0px)) 0 100%;
   }
 
   [part="base"] {
@@ -324,7 +359,7 @@ export const dropdownItemStyles = css`
   }
 
   /* Built-in glyphs: 16px check, 18px leading / trailing / submenu icons (vu-icon is a 1em box). */
-  [part="check"] vu-icon {
+  [part="check"] .drawn-mark {
     font-size: var(--vu-space-4);
   }
   [part="start"] > slot > vu-icon,

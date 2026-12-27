@@ -10,6 +10,7 @@ import { withComponentPresets } from "../internals/controllers/preset-controller
 import { SlotPresenceController } from "../internals/controllers/slot-presence.js";
 import { ICONS } from "../internals/icon.js";
 import { canUseResizeObserver } from "../internals/utils/env.js";
+import { flipLayout } from "../internals/utils/flip-layout.js";
 import { originatesInInteractiveControl } from "../internals/utils/interactive-event.js";
 import { msg, str } from "../internals/utils/localize.js";
 import { VuCheckbox } from "../checkbox/checkbox.js";
@@ -45,6 +46,9 @@ export type {
 } from "./table.types.js";
 
 type Item = { key: string; row: VuTableRow };
+
+/** Longer tables take their new order at once. */
+const MAX_GLIDING_ROWS = 50;
 
 /** Placeholder rows while the first rows load, as widths of their bars. */
 const SKELETON_WIDTHS = ["70%", "45%", "60%", "52%", "38%"];
@@ -197,6 +201,10 @@ export class VuTable extends LitElement {
   private _observer: ResizeObserver | null = null;
   /** Rows in the order they are shown. */
   private _items: Item[] = [];
+  /** A header was pressed with a pointer, and its new order has not been drawn yet. */
+  private _sortPressed = false;
+  private _reordered = false;
+  private _glides = 0;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -211,8 +219,38 @@ export class VuTable extends LitElement {
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (["rows", "columns", "rowKey", "sort", "manualSort"].some((k) => changed.has(k as "rows"))) {
+      const before = this._items;
       this._items = this._sortedItems();
+      this._reordered = this._sortPressed && this._sameRowsMoved(before);
+      /* With manualSort the app may send the rows later. */
+      if (!this.manualSort || changed.has("rows")) this._sortPressed = false;
     }
+  }
+
+  private _sameRowsMoved(before: Item[]): boolean {
+    const now = this._items;
+    if (now.length !== before.length || now.length > MAX_GLIDING_ROWS) return false;
+    const keys = new Set(before.map((item) => item.key));
+    return now.every((item) => keys.has(item.key)) && now.some((x, i) => x.key !== before[i]!.key);
+  }
+
+  protected override update(changed: PropertyValues<this>): void {
+    if (!this._reordered) return super.update(changed);
+    this._reordered = false;
+    const rows = [...this.renderRoot.querySelectorAll<HTMLElement>("tbody > .row")];
+    flipLayout(rows, () => super.update(changed), { scope: this, easing: "interactive" });
+    this._coverWhileGliding(rows);
+  }
+
+  /** Rows that pass each other are opaque for that moment, so their texts never mix. */
+  private _coverWhileGliding(rows: HTMLElement[]): void {
+    const body = this.renderRoot.querySelector("tbody")!;
+    const glide = ++this._glides;
+    body.setAttribute("data-gliding", "");
+    const running = rows.flatMap((row) => row.getAnimations?.() ?? []);
+    void Promise.allSettled(running.map((animation) => animation.finished)).then(() => {
+      if (glide === this._glides) body.removeAttribute("data-gliding");
+    });
   }
 
   protected override firstUpdated(): void {
@@ -247,17 +285,19 @@ export class VuTable extends LitElement {
     this._observer.observe(this._table!);
   }
 
-  private _toggleSort(key: string): void {
+  private _toggleSort(event: MouseEvent, key: string): void {
+    /* A key press on the button counts no clicks: the keyboard sorts at once. */
+    this._sortPressed = event.detail > 0;
     const current = this.sort?.key === key ? this.sort.direction : null;
     const sort: VuTableSort | null =
       current === "desc" ? null : { key, direction: current === "asc" ? "desc" : "asc" };
-    const event = new CustomEvent<VuTableSortDetail>("vu-sort", {
+    const change = new CustomEvent<VuTableSortDetail>("vu-sort", {
       detail: { sort },
       bubbles: true,
       composed: true,
       cancelable: true,
     });
-    if (this.dispatchEvent(event)) this.sort = sort;
+    if (this.dispatchEvent(change)) this.sort = sort;
   }
 
   private _select(event: Event, selected: string[]): void {
@@ -329,7 +369,7 @@ export class VuTable extends LitElement {
           ? html`<button
               part="sort-button"
               type="button"
-              @click=${() => this._toggleSort(column.key)}
+              @click=${(event: MouseEvent) => this._toggleSort(event, column.key)}
             >
               ${header}<vu-icon
                 class="sort-icon"

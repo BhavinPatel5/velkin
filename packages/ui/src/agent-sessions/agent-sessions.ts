@@ -7,9 +7,11 @@ import { ICONS } from "../internals/icon.js";
 import { msg, str } from "../internals/utils/localize.js";
 import { formatElapsed } from "../internals/ai/elapsed.js";
 import { SESSION_MARK, isSessionActive } from "../internals/ai/session-mark.js";
-import { renderStepMark, stepMarkStyles, stepStatusText } from "../internals/ai/step-mark.js";
+import { stepStatusText } from "../internals/ai/step-mark.js";
+import { renderWorkMark, workMarkStyles } from "../internals/ai/work-mark.js";
 import { panelRowStyles } from "../internals/ai/file-kind.js";
 import type { VuAgentSession, VuAgentSessionDetail } from "./agent-sessions.types.js";
+import { captureSessionRows } from "./internals/session-rows-motion.js";
 import { agentSessionsStyles } from "./agent-sessions.style.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
@@ -38,7 +40,7 @@ export type {
 @localized()
 @withComponentPresets
 export class VuAgentSessions extends LitElement {
-  static override styles = [stepMarkStyles, panelRowStyles, agentSessionsStyles];
+  static override styles = [workMarkStyles, panelRowStyles, agentSessionsStyles];
   static dependencies = { "vu-icon": VuIcon };
 
   /** Sessions. */
@@ -65,10 +67,17 @@ export class VuAgentSessions extends LitElement {
   /** The focused element before an update, and the place of its session in the list. */
   private _focused: { el: Element; index: number } | null = null;
 
+  /** Moves the rows from where they were; set for the running update only. */
+  private _playRows: (() => void) | null = null;
+
   protected override willUpdate(changed: PropertyValues): void {
     this._focused = null;
+    this._playRows = null;
     if (!changed.has("sessions")) return;
     this._sync();
+    if (this.hasUpdated) {
+      this._playRows = captureSessionRows(this, changed.get("sessions") ?? [], this.sessions);
+    }
     const el = this.shadowRoot?.activeElement;
     const row = el?.closest('[part="session"]');
     if (!el || !row) return;
@@ -79,6 +88,8 @@ export class VuAgentSessions extends LitElement {
   }
 
   protected override updated(): void {
+    this._playRows?.();
+    this._playRows = null;
     const focused = this._focused;
     this._focused = null;
     if (!focused || focused.el.isConnected) return;
@@ -126,7 +137,7 @@ export class VuAgentSessions extends LitElement {
         aria-current=${s.id === this.value ? "true" : "false"}
         @click=${() => this._emit("vu-select", s.id)}
       >
-        <span class="run-mark">${renderStepMark(mark)}</span>
+        <span class="run-mark">${renderWorkMark(mark)}</span>
         <span class="visually-hidden">${stepStatusText(mark)}: </span>
         <span class="body">
           <span class="title ellipsis">${s.title}</span>

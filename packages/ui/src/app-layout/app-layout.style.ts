@@ -39,6 +39,25 @@ export const appLayoutStyles = css`
     overflow: clip;
   }
 
+  /* While a panel slides, it and the page reach out of their tracks; the layout itself cuts them off. */
+  vu-split-pane:has(> [data-sliding])::part(end) {
+    overflow: clip;
+  }
+  vu-split-pane[data-sliding]::part(end),
+  vu-split-pane[data-sliding]::part(divider),
+  vu-split-pane:not([slot])[data-sliding]::part(start),
+  [data-sliding="open"] > vu-split-pane::part(start) {
+    overflow: visible;
+  }
+  /* The aside stays in front of the page. */
+  [data-sliding="close"] > vu-split-pane::part(start) {
+    overflow: clip;
+  }
+  vu-split-pane[data-sliding]::part(divider),
+  vu-split-pane[data-sliding] > .panel {
+    visibility: visible;
+  }
+
   .panel {
     display: flex;
     flex-direction: column;

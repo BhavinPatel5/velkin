@@ -7,7 +7,17 @@ const components = listAllComponentDocs();
 
 /** Types of the language, the browser and other packages, which have docs of their own. */
 const KNOWN_ELSEWHERE = new Set([
-  ...["Array", "Date", "Error", "Map", "Promise", "ReadonlyArray", "ReadonlySet", "Set"],
+  ...[
+    "Array",
+    "Date",
+    "Error",
+    "Map",
+    "Promise",
+    "ReadonlyArray",
+    "ReadonlyMap",
+    "ReadonlySet",
+    "Set",
+  ],
   ...["Extract", "NonNullable", "Omit", "Partial", "Readonly", "Record", "Intl"],
   ...["AbortSignal", "Blob", "CustomEvent", "Document", "Element", "Event", "File"],
   ...["FileSystemDirectoryHandle", "FileSystemFileHandle", "FormData", "FormDataEntryValue"],

@@ -10,10 +10,7 @@ import {
   customFieldValidator,
   requiredFieldValidator,
 } from "../internals/form/field-validation.js";
-import {
-  renderFieldErrors,
-  renderFieldHint,
-} from "../internals/form/field-validation-render.js";
+import { renderFieldErrors, renderFieldHint } from "../internals/form/field-validation-render.js";
 import { slotOrPropVisible } from "../internals/utils/slot.js";
 import { isComposingKey } from "../internals/utils/composition.js";
 import {
@@ -38,7 +35,7 @@ import {
   syncSerialDisplayFromValue,
 } from "./internals/serial-value.js";
 import { serialStyles } from "./serial.style.js";
-import type { VuSerialSize } from "./serial.types.js";
+import type { VuSerialSize, VuSerialStatus } from "./serial.types.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
 import type {
@@ -46,7 +43,20 @@ import type {
   VuSerialClearDetail,
   VuSerialInvalidDetail,
 } from "./serial.types.js";
-export type { VuSerialChangeDetail, VuSerialClearDetail, VuSerialInvalidDetail, VuSerialSize };
+export type {
+  VuSerialChangeDetail,
+  VuSerialClearDetail,
+  VuSerialInvalidDetail,
+  VuSerialSize,
+  VuSerialStatus,
+};
+import {
+  justAccepted,
+  renderSuccessLine,
+  settleFieldStatus,
+} from "../internals/form/success-line.js";
+import { drawMark } from "../internals/styles/drawn-mark.css.js";
+import { playCodeArrival, playCodeWave } from "../internals/utils/code-cells-motion.js";
 import { SlotPresenceController } from "../internals/controllers/slot-presence.js";
 
 /** Validator signature for `validations` (inherited from the form control base). */
@@ -91,6 +101,8 @@ export type { VuFormValidation } from "../internals/form/form-control-base.js";
  * @property {boolean} validationactive - Drives invalid styling after activation (`validationactive` attr). Default: `false`.
  * @property {boolean} invalid - True when last validation found errors (`invalid` attr). Default: `false`.
  * @property {string} incompletemessage - Error when some cells are filled but not all; empty uses default.
+ * @property {VuSerialStatus} status - Set `success` once the app accepted the key: the cells turn green and a tick is drawn under them. Any edit sets it back to `idle`. Default: `"idle"`.
+ * @property {string} successmessage - Text beside the tick; empty uses a default.
  * @property {string} arialabel - Names the row when no visible label is present.
  *
  * @csspart field - Column stacking label, cells row, hint, and error.
@@ -102,6 +114,7 @@ export type { VuFormValidation } from "../internals/form/form-control-base.js";
  * @csspart hint - Neutral helper text under the row.
  * @csspart error-message - Region for `slot="error"` or stacked default validation lines.
  * @csspart error-line - One default validation string when `slot="error"` is empty.
+ * @csspart result - Tick and message shown while `status` is `success`.
  * @csspart text - String `label` text when the `label` slot is empty.
  *
  * @cssproperty --serial-radius - Cell corner radius. Default: scales with `size` (8 / 10 / 12px at the default theme radius, via `--fc-radius`).
@@ -161,6 +174,10 @@ export class VuSerial extends FormControlBase {
   @property({ type: String }) hint = "";
   /** Error when some cells are filled but not all; empty uses a default. */
   @property({ type: String }) incompleteMessage = "";
+  /** Set `success` once the app accepted the key; any edit sets it back to `idle`. */
+  @property({ type: String, reflect: true }) status: VuSerialStatus = "idle";
+  /** Text beside the tick; empty uses a default. */
+  @property({ type: String }) successMessage = "";
   /** Names the row when no visible label is present. */
   @property({ type: String }) override ariaLabel = "";
   /** Shows validation after activation. */
@@ -240,6 +257,7 @@ export class VuSerial extends FormControlBase {
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
+    settleFieldStatus(this, changed);
 
     if (
       changed.has("length") ||
@@ -256,6 +274,10 @@ export class VuSerial extends FormControlBase {
   /** Keeps the submitted value and validity in step with every `value` change (typing, paste, JS). */
   protected override updated(changed: PropertyValues<this>): void {
     super.updated(changed);
+    if (justAccepted(this, changed)) {
+      drawMark(this.renderRoot);
+      playCodeWave(this._cells);
+    }
     if (
       changed.has("value") ||
       changed.has("name") ||
@@ -399,6 +421,10 @@ export class VuSerial extends FormControlBase {
     }
   }
 
+  private get _cells(): HTMLElement[] {
+    return [...this.renderRoot.querySelectorAll<HTMLElement>(".serial-cell")];
+  }
+
   private get _hasLabel(): boolean {
     return slotOrPropVisible(this, "label", this.label);
   }
@@ -452,7 +478,13 @@ export class VuSerial extends FormControlBase {
   };
 
   private _onCellPaste = (event: ClipboardEvent): void => {
+    const before = [...this.displayValues];
     handleSerialPaste(this._inputHost, event);
+    const filled = this._cells.filter(
+      (_, i) => this.displayValues[i] && this.displayValues[i] !== before[i],
+    );
+    /* Typing one character stays instant; a pasted key arrives as a wave. */
+    if (filled.length > 1) playCodeArrival(filled);
     focusSerialAfterPaste(this._inputHost);
     commitSerialValue(this._commitHost, !this.isEmpty());
   };
@@ -534,7 +566,8 @@ export class VuSerial extends FormControlBase {
           ${this._renderGroups()}
         </div>
 
-        ${when(this._validation.showHint, () =>
+        ${renderSuccessLine(this.status, this.successMessage)}
+        ${when(this._validation.showHint && this.status !== "success", () =>
           renderFieldHint({
             hintId: this._validation.hintId,
             hintText: this.hint,

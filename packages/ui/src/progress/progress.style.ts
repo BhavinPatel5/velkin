@@ -1,6 +1,8 @@
 import { css } from "lit";
 import { controlSizeMetricsTokens } from "../internals/styles/control-size-metrics.css.js";
 import { directionHost } from "../internals/styles/direction.css.js";
+import { drawnMarkStyles } from "../internals/styles/drawn-mark.css.js";
+import { digitStyles } from "../internals/styles/rolling-digits.css.js";
 import {
   indeterminateBar,
   loaderTokens,
@@ -36,6 +38,8 @@ export const linearFill = css`
 export const progressStyles = css`
   ${controlSizeMetricsTokens}
   ${directionHost}
+  ${drawnMarkStyles}
+  ${digitStyles}
   ${loaderTokens}
 
   :host {
@@ -88,6 +92,42 @@ export const progressStyles = css`
   :host([block]) {
     display: block;
     inline-size: 100%;
+  }
+
+  :host([showvalue]) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--vu-space-2);
+  }
+
+  :host([showvalue][block]) {
+    display: flex;
+  }
+
+  /* Room for "100%", so the bar keeps its length while the number grows. */
+  [part="value"] {
+    display: inline-flex;
+    flex: none;
+    justify-content: flex-end;
+    min-inline-size: 4.5ch;
+    font-size: var(--vu-font-size-sm);
+    font-variant-numeric: tabular-nums;
+    line-height: var(--vu-line-height-snug);
+    color: var(--vu-color-muted);
+  }
+
+  [part="mark"] {
+    display: inline-flex;
+    color: var(--progress-fill-bg);
+  }
+
+  [part="value"] > [part="mark"] {
+    font-size: 1.375em;
+  }
+
+  /* The tick starts when the last stretch has filled. */
+  [part="mark"] .drawn-mark[data-drawn] path {
+    transition-delay: var(--vu-duration-fast);
   }
 
   :host([size="sm"]) {
@@ -171,6 +211,11 @@ export const progressStyles = css`
     /* Arcs start at 12 o'clock. */
     rotate: -90deg;
     overflow: visible;
+  }
+
+  :host([variant="ring"]) [part="container"] > [part="mark"] {
+    position: absolute;
+    font-size: calc(var(--progress-ring-size) * 0.6);
   }
 
   [part="ring"] circle {

@@ -146,6 +146,28 @@ export const audioPlayerStyles = css`
     grid-column: 2;
     flex: none;
   }
+  /* The icon stays in place under the spinner, so play still turns into pause when the sound
+     arrives. */
+  [part="play"] vu-icon {
+    transition:
+      opacity var(--vu-duration-fast) var(--vu-ease-out-cubic),
+      scale var(--vu-duration-normal) var(--vu-ease-out-cubic);
+  }
+  [part="play"] vu-icon[data-waiting] {
+    opacity: 0;
+    scale: 0.7;
+  }
+  [part="play"] vu-spinner {
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    animation: spinner-in var(--vu-duration-normal) var(--vu-ease-out-cubic);
+  }
+  @keyframes spinner-in {
+    from {
+      opacity: 0;
+    }
+  }
   [part="volume"] {
     flex: 0 1 5rem;
     --waveform-color: var(--vu-color-foreground);
@@ -169,6 +191,15 @@ export const audioPlayerStyles = css`
   }
   :host([layout="card"]) [part="error"] {
     min-block-size: calc(var(--vu-spacing) * 10);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [part="play"] vu-icon {
+      transition: none;
+    }
+    [part="play"] vu-spinner {
+      animation: none;
+    }
   }
 
   @media (forced-colors: active) {

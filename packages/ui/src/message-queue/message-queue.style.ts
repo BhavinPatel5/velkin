@@ -4,6 +4,7 @@ import { targetHitBox } from "../internals/styles/icon-button.css.js";
 
 export const messageQueueStyles = css`
   :host {
+    position: relative;
     display: block;
     font-family: var(--vu-font-sans);
     font-size: var(--vu-font-size-xs);
@@ -68,7 +69,8 @@ export const messageQueueStyles = css`
     list-style: none;
   }
 
-  [part="item"] {
+  [part="item"],
+  .sent {
     display: flex;
     align-items: center;
     /* Grid item: may shrink below its text, so a long message ends in an ellipsis. */
@@ -77,6 +79,15 @@ export const messageQueueStyles = css`
     min-block-size: calc(var(--vu-spacing) * 7);
     padding-inline: var(--vu-space-2) var(--vu-space-1);
     border-radius: var(--vu-radius-sm);
+  }
+
+  /* A copy of the message on its way out of the queue. */
+  .sent {
+    position: absolute;
+    z-index: var(--vu-z-raised);
+    box-sizing: border-box;
+    background: var(--vu-color-surface-secondary);
+    pointer-events: none;
   }
 
   @media (hover: hover) {

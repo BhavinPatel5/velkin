@@ -154,7 +154,10 @@ export class VuMicSelector extends LitElement {
   }
 
   protected override updated(changed: PropertyValues): void {
-    if (changed.has("muted")) this._applyMute();
+    if (changed.has("muted")) {
+      this._applyMute();
+      if (this.muted) this.renderRoot.querySelector<VuWaveform>('[part="meter"]')?.clear();
+    }
     /* The first update is left to _start(). */
     const activeChanged = changed.get("active") !== undefined;
     if (activeChanged || (this.active && changed.get("value") !== undefined)) void this._sync();
@@ -386,7 +389,9 @@ export class VuMicSelector extends LitElement {
       .label=${name}
       ?disabled=${this.disabled || this._state === "unsupported" || this._state === "no-device"}
       @click=${this._onMicButton}
-      ><vu-icon icon=${this.muted ? ICONS.micOff : ICONS.mic} aria-hidden="true"></vu-icon
+      ><span class="mic" ?data-muted=${this.muted} aria-hidden="true"
+        ><vu-icon icon=${ICONS.mic}></vu-icon
+        ><vu-icon class="off" icon=${ICONS.micOff}></vu-icon></span
     ></vu-button>`;
   }
 
@@ -462,7 +467,7 @@ export class VuMicSelector extends LitElement {
                   part="meter"
                   size="sm"
                   aria-hidden="true"
-                  .stream=${this._stream}
+                  .stream=${this.muted ? null : this._stream}
                 ></vu-waveform>`,
             )}`,
         )}

@@ -1,7 +1,10 @@
 import { css } from "lit";
+import { digitStyles } from "../internals/styles/rolling-digits.css.js";
 import { collapseWhenSlotMissing } from "../internals/styles/slot-collapse.css.js";
 
 export const statStyles = css`
+  ${digitStyles}
+
   :host {
     display: block;
     box-sizing: border-box;
@@ -123,6 +126,11 @@ export const statStyles = css`
   [part="change"].bad {
     --stat-change-bg: var(--vu-color-danger-soft);
     color: var(--vu-color-danger-soft-foreground);
+  }
+  /* The arrow slides in from outside its own box. */
+  .arrow {
+    display: inline-flex;
+    overflow: hidden;
   }
 
   /* "+12%" keeps its sign in front inside a right-to-left page. */

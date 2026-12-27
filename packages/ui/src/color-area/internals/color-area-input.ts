@@ -1,4 +1,5 @@
 import { clamp } from "../../internals/utils/color-conversion.js";
+import { captureThumb } from "../../internals/utils/thumb-glide.js";
 import type { VuColorAreaChannel } from "../color-area.types.js";
 import {
   colorAreaDeltaNative,
@@ -25,6 +26,7 @@ export interface ColorAreaInputHost {
   _base: HTMLElement | null;
   _dragPointerId: number | null;
   _isDragging: boolean;
+  readonly updateComplete: Promise<boolean>;
   _axisState(): ColorAreaAxisState;
   _applyChannelPatch(patch: ColorAreaChannelPatch): void;
   _emit(type: "vu-input" | "vu-change"): void;
@@ -145,8 +147,10 @@ export function onColorAreaPointerDown(host: ColorAreaInputHost, event: PointerE
   host._isDragging = true;
   host._base?.setPointerCapture?.(event.pointerId);
   host.focus();
+  const slide = captureThumb(host._base?.querySelector<HTMLElement>('[part="thumb"]'));
   updateFromPointer(host, event);
   host._emit("vu-input");
+  void host.updateComplete.then(slide);
 }
 
 export function onColorAreaPointerMove(host: ColorAreaInputHost, event: PointerEvent): void {

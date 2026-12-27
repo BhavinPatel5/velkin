@@ -6,11 +6,33 @@ import { VuButton } from "../button/button.js";
 import { ICONS } from "../internals/icon.js";
 import { msg, str } from "../internals/utils/localize.js";
 import { defaultTruePresenceConverter } from "../internals/utils/boolean-attribute.js";
+import { playMoment } from "../internals/utils/moment.js";
+import { readMotionEasing } from "../internals/utils/motion.js";
+import { playShake } from "../internals/utils/shake.js";
 import type { VuTurnErrorKind } from "./turn-error.types.js";
 import { turnErrorStyles } from "./turn-error.style.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 
 export type { VuTurnErrorKind } from "./turn-error.types.js";
+
+type MaybeLit = Element & { hasUpdated?: boolean };
+
+/**
+ * Joins content that is already on screen, as a turn that fails now does. In a conversation that
+ * is just being shown, everything around the error is as new as the error.
+ */
+function joinsShownContent(el: Element): boolean {
+  if (document.readyState !== "complete") return false;
+  let sawNew = false;
+  for (let node: Element | null = el; node; node = node.parentElement) {
+    const before = node.previousElementSibling as MaybeLit | null;
+    const parent = node.parentElement as MaybeLit | null;
+    if (before?.hasUpdated) return true;
+    if (parent?.hasUpdated) return before?.hasUpdated !== false;
+    if (before?.hasUpdated === false || parent?.hasUpdated === false) sawNew = true;
+  }
+  return !sawNew;
+}
 
 /**
  * @element vu-turn-error
@@ -56,6 +78,7 @@ export class VuTurnError extends LitElement {
 
   @state() private _now = Date.now();
   private _timer: ReturnType<typeof setInterval> | undefined;
+  private _arrives = false;
 
   private get _wait(): number {
     return this.retryAt == null ? 0 : Math.max(0, Math.ceil((this.retryAt - this._now) / 1000));
@@ -82,6 +105,8 @@ export class VuTurnError extends LitElement {
   }
 
   override connectedCallback(): void {
+    /* A shadow root this early is declarative: the page came with the error. */
+    this._arrives = !this.shadowRoot && joinsShownContent(this);
     super.connectedCallback();
     this._sync();
   }
@@ -90,6 +115,21 @@ export class VuTurnError extends LitElement {
     super.disconnectedCallback();
     if (this._timer) clearInterval(this._timer);
     this._timer = undefined;
+  }
+
+  protected override firstUpdated(): void {
+    const base = this.renderRoot.querySelector<HTMLElement>('[part="base"]');
+    if (this._arrives && base) playShake(base);
+  }
+
+  private _retry(e: MouseEvent) {
+    /* A press with the keyboard has no click count; it stays still. */
+    const icon = e.detail ? (e.currentTarget as HTMLElement).querySelector("vu-icon") : null;
+    const easing = readMotionEasing(this, "snap");
+    if (icon) {
+      playMoment(icon, [{ transform: "none", easing }, { transform: "rotate(360deg)" }]);
+    }
+    this._emit("vu-retry");
   }
 
   private _copy(): [string, string] {
@@ -176,7 +216,7 @@ export class VuTurnError extends LitElement {
                           size="sm"
                           variant="soft"
                           ?disabled=${wait > 0}
-                          @click=${() => this._emit("vu-retry")}
+                          @click=${this._retry}
                         >
                           <vu-icon slot="start" icon=${ICONS.reset} aria-hidden="true"></vu-icon>
                           ${

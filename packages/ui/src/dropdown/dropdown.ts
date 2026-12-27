@@ -16,6 +16,7 @@ import {
 import { getDeepActiveElement, isComposedWithin } from "../internals/utils/focus.js";
 import { VuDivider } from "../divider/divider.js";
 import { VuDropdownItem } from "../dropdown-item/dropdown-item.js";
+import { glideRowHighlight, hideRowHighlight } from "../internals/styles/menu-glide.css.js";
 import { dropdownStyles } from "./dropdown.style.js";
 import { syncDropdownItems, type DropdownItemRelayHost } from "./internals/dropdown-item-relay.js";
 import {
@@ -196,6 +197,9 @@ export class VuDropdown extends LitElement {
   @query('[part="body"]')
   private _bodyEl!: HTMLElement;
 
+  @query('[part="body-scroll"]')
+  private _scroller!: HTMLElement | null;
+
   @query("slot:not([name])")
   private _menuSlot!: HTMLSlotElement;
 
@@ -343,6 +347,7 @@ export class VuDropdown extends LitElement {
     if (changed.has("size") || (changed.has("open") && this.open)) {
       this._syncItems();
     }
+    if (changed.has("open") && this.open) hideRowHighlight(this._scroller, true);
 
     if (changed.has("value")) {
       const previous = changed.get("value") as string | undefined;
@@ -511,7 +516,32 @@ export class VuDropdown extends LitElement {
     return flyout === this;
   }
 
+  private _glideTo(row: VuDropdownItem): void {
+    if (this._scroller) glideRowHighlight(this._scroller, row, "--di-hl-bg");
+  }
+
+  /** The mouse in an open submenu is still over its parent row, so that row keeps the highlight. */
+  private _onRowPointerOver = (e: PointerEvent): void => {
+    if (e.pointerType === "touch") return;
+    const path = e.composedPath();
+    const row = this._items.find((item) => path.includes(item));
+    if (row && !row.disabled) this._glideTo(row);
+    else hideRowHighlight(this._scroller);
+  };
+
+  private _onRowsPointerLeave = (): void => {
+    const parent = this._items.find((item) => item.querySelector(":scope > vu-dropdown[open]"));
+    if (parent && this._scroller?.hasAttribute("data-gliding")) this._glideTo(parent);
+    else hideRowHighlight(this._scroller);
+  };
+
+  /** A submenu closed after the mouse had left: its parent row lets go of the highlight. */
+  private _onSubmenuOpenChange = (e: CustomEvent<VuDropdownOpenChangeDetail>): void => {
+    if (!e.detail?.open && !this._scroller?.matches(":hover")) hideRowHighlight(this._scroller);
+  };
+
   private _onMenuSlotChange = (): void => {
+    hideRowHighlight(this._scroller, true);
     this._syncItems();
     this._syncSelectedFromValue();
     // Keep the user's roving focus when rows re-render; only recover when focus left the rows.
@@ -723,7 +753,14 @@ export class VuDropdown extends LitElement {
         @mouseenter=${this._onBodyEnter}
         @mouseleave=${this._onBodyLeave}
       >
-        <div part="body-scroll" tabindex="-1">
+        <div
+          part="body-scroll"
+          tabindex="-1"
+          @pointerover=${this._onRowPointerOver}
+          @pointerleave=${this._onRowsPointerLeave}
+          @vu-open-change=${this._onSubmenuOpenChange}
+        >
+          <div class="row-glide" aria-hidden="true"></div>
           <slot @slotchange=${this._onMenuSlotChange}></slot>
         </div>
       </div>

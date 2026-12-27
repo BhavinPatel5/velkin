@@ -1,5 +1,7 @@
 import { css } from "lit";
+import { chartEntrance } from "../internals/styles/chart-entrance.css.js";
 import { forcedColorsFocusRing } from "../internals/styles/forced-colors.css.js";
+import { digitStyles } from "../internals/styles/rolling-digits.css.js";
 
 const usageChartBaseStyles = css`
   :host {
@@ -128,5 +130,7 @@ const usageChartBaseStyles = css`
 
 export const usageChartStyles = [
   usageChartBaseStyles,
+  digitStyles,
+  chartEntrance("usage-bar", "[data-entering] .bar", "grow"),
   forcedColorsFocusRing('[part="plot"]:focus-visible'),
 ];

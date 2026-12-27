@@ -9,10 +9,7 @@ import {
   customFieldValidator,
   requiredFieldValidator,
 } from "../internals/form/field-validation.js";
-import {
-  renderFieldErrors,
-  renderFieldHint,
-} from "../internals/form/field-validation-render.js";
+import { renderFieldErrors, renderFieldHint } from "../internals/form/field-validation-render.js";
 import { isClient } from "../internals/utils/env.js";
 import { localized, msg } from "../internals/utils/localize.js";
 import { resolveIsRtl } from "../internals/utils/dir.js";
@@ -111,6 +108,7 @@ export type { VuFormValidation } from "../internals/form/form-control-base.js";
  * @property {boolean} invalid - True when last validation found errors (`invalid` attr). Default: `false`.
  * @property {string} arialabel - Names the track when no visible label is present.
  *
+ * @csspart thumb-value - Value over the thumb while it is dragged, with expressive motion.
  * @csspart field - Column stacking label, header, track, hint, and error.
  * @csspart label - Label element above the control.
  * @csspart header - Row with label and value summary.
@@ -601,7 +599,11 @@ export class VuSlider extends FormControlBase {
             <div class="slider-highlight" part="highlight"></div>
           </div>
           <div class="slider-thumb-rail">
-            <div class="slider-thumb-visual" part="thumb-visual" aria-hidden="true"></div>
+            <div class="slider-thumb-visual" part="thumb-visual" aria-hidden="true">
+              <span class="slider-bubble" part="thumb-value"
+                >${this._valueText(this.displayValue)}</span
+              >
+            </div>
           </div>
 
           <input

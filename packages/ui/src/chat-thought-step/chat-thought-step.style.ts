@@ -1,8 +1,8 @@
 import { css } from "lit";
-import { stepMarkStyles } from "../internals/ai/step-mark.js";
+import { workMarkStyles } from "../internals/ai/work-mark.js";
 
 export const chatThoughtStepStyles = [
-  stepMarkStyles,
+  workMarkStyles,
   css`
     :host {
       display: block;
@@ -30,6 +30,19 @@ export const chatThoughtStepStyles = [
       display: flex;
       gap: var(--step-gap);
       animation: thought-step-enter var(--vu-duration-enter) var(--vu-ease-out-cubic) both;
+    }
+
+    /* The line grows to the step that follows, and draws back when that step goes away. */
+    .lane::after {
+      transform-origin: top;
+      transition: scale var(--vu-duration-enter) var(--vu-ease-out-cubic);
+    }
+
+    :host(:last-child) .lane::after,
+    :host([last]) .lane::after {
+      visibility: inherit;
+      scale: 1 0;
+      transition-duration: var(--vu-duration-exit);
     }
 
     [part="body"] {
@@ -102,6 +115,10 @@ export const chatThoughtStepStyles = [
     @media (prefers-reduced-motion: reduce) {
       [part="base"] {
         animation-name: thought-step-fade;
+      }
+
+      .lane::after {
+        transition: none;
       }
 
       @keyframes thought-step-fade {
