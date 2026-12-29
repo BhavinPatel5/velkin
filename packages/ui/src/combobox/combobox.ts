@@ -262,6 +262,8 @@ export class VuCombobox extends FormControlBase {
   @state() selectedItems: VuComboboxOption[] = [];
   @state() hiddenChipsOpen = false;
   @state() activeIndex = -1;
+  /** The list is being used with the keyboard, so the active row shows its ring. */
+  @state() keyboardActive = false;
   @state() validationErrors: string[] = [];
 
   readonly _validation = new FieldValidationController(this, "vu-cbx");
@@ -314,6 +316,7 @@ export class VuCombobox extends FormControlBase {
       } else {
         this.editing = false;
         if (this.activeIndex !== -1) this.activeIndex = -1;
+        this.keyboardActive = false;
         if (this.query !== "") {
           this.query = "";
           this.emitQueryChanged();

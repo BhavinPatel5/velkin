@@ -143,6 +143,11 @@ export const stepItemStyles = css`
     align-items: flex-start;
   }
 
+  /* The first line is as tall as the number's circle, so both share one centre. */
+  :host([orientation="vertical"]) .label {
+    line-height: var(--steps-node-size);
+  }
+
   :host([orientation="vertical"][last]) {
     margin-bottom: 0;
   }

@@ -3,6 +3,37 @@
 What changed in `@velkin/ui` and `@velkin/ui-pro`, which share one version number. Components marked
 (Pro) are in `@velkin/ui-pro`. The React and Vue packages follow the same names.
 
+## 0.4.0 - 2026-12-29
+
+### Breaking changes
+
+- Theme: the default look follows HeroUI. Controls are 32 / 36 / 40px high (28 / 34 / 44px before), cards and overlays have rounder corners, borders and shadows are lighter, and menus and dialogs are solid. `glass` on `vu-theme-provider` is now off by default.
+- `vu-accordion`: the default `variant` is `light` (was `solid`).
+- `vu-link`: the default `underline` is `hover` (was `always`).
+- `vu-navbar`: the default `indicator` is `none` (was `pill`).
+- `vu-table`: `hover` is on by default.
+- `vu-tab`: the track is 36 / 40 / 44px high (was 28 / 34 / 44px).
+- Charts (Pro): the default `yAxisPosition` is `leading` (was `trailing`).
+- `vu-rating`: without `emptyIcon`, empty stars are the filled icon in grey instead of an outline.
+- `vu-drawer`: the corners are square unless the drawer is `detached` (use `--drawer-radius`).
+- `vu-dialog`: an `alert` keeps its title and text at the start and its actions at the end, instead of centred.
+- Removed: the `ticks` and `tick` parts of `vu-spinner` (use `arc`), the `nav-spacer` part of `vu-date-calendar` (Pro) and the token `--vu-ease-ticks`.
+
+The [migration guide](./MIGRATION.md) shows how to keep the previous values.
+
+### Features
+
+- `vu-dialog`: the `icon` slot shows an icon on a soft disc above the title; `--dialog-icon-color` sets its colour.
+
+### Fixes
+
+- Form fields: the error icon sits level with its message.
+- `vu-dialog`, `vu-drawer`, `vu-notification`: the close button is centred on the title at every size.
+- `vu-chat-composer`, `vu-composer-menu`: names and details in the menus share one baseline, and rows with two lines have even space.
+- `vu-icon`: an icon inside a line of text sits level with the capitals.
+- `vu-steps`, `vu-chat-message`, `vu-agent-progress`, `vu-chat-question`, `vu-turn-error`, `vu-file-changes` and other chat components: icons, numbers and avatars are centred on the first line of their text.
+- `vu-data-table` (Pro): with cell selection off, a click no longer leaves a cell marked or blocks the next click, and buttons and links inside a cell keep their own click.
+
 ## 0.3.0 - 2026-12-27
 
 ### Changed

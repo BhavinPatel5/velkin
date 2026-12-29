@@ -4,13 +4,13 @@ export const kbdStyles = css`
   :host {
     display: inline-flex;
     vertical-align: baseline;
-    --kbd-size: 1.25rem;
-    --kbd-font: var(--vu-font-size-xs);
+    --kbd-size: 1.5rem;
+    --kbd-font: var(--vu-font-size-sm);
   }
 
   :host([size="sm"]) {
-    --kbd-size: 1.0625rem;
-    --kbd-font: var(--vu-font-size-2xs);
+    --kbd-size: 1.25rem;
+    --kbd-font: var(--vu-font-size-xs);
   }
 
   :host([hidden]) {
@@ -25,7 +25,14 @@ export const kbdStyles = css`
     direction: ltr;
     unicode-bidi: isolate;
     align-items: center;
-    gap: 2px;
+    gap: var(--vu-space-1);
+    box-sizing: border-box;
+    min-inline-size: var(--kbd-size);
+    block-size: var(--kbd-size);
+    padding-inline: var(--vu-space-2);
+    justify-content: center;
+    border-radius: var(--vu-radius-md);
+    background: var(--vu-color-default);
     font: inherit;
   }
 
@@ -33,29 +40,15 @@ export const kbdStyles = css`
     inline-size: var(--vu-space-1);
   }
 
-  /* A small raised cap: fill, hairline and a 1px bottom edge. */
   .key {
     display: inline-grid;
     place-items: center;
-    min-inline-size: var(--kbd-size);
-    block-size: var(--kbd-size);
-    padding-inline: 3px;
-    box-sizing: border-box;
-    border-radius: var(--vu-radius-xs);
-    background: var(--vu-color-surface);
-    box-shadow:
-      inset 0 0 0 var(--vu-border-width) var(--vu-color-border),
-      0 1px 0 var(--vu-color-border);
     color: var(--vu-color-muted);
     font-family: var(--vu-font-sans);
     font-size: var(--kbd-font);
     font-weight: var(--vu-font-weight-medium);
     line-height: 1;
     font-variant-numeric: tabular-nums;
-  }
-
-  .key.text {
-    padding-inline: 5px;
   }
 
   /* Symbol keys (⇧ ↵ ⌘) read small at text size; text presentation, never colour emoji. */
@@ -67,19 +60,12 @@ export const kbdStyles = css`
   .key[data-held] {
     color: var(--vu-color-foreground);
   }
-  /* A pressed cap sinks onto its bottom edge. */
+  /* A held cap dips and darkens. */
   :host(:not([plain])) .key {
-    transition:
-      translate var(--vu-duration-press) var(--vu-ease-out-cubic),
-      box-shadow var(--vu-duration-press) var(--vu-ease-out-cubic);
+    transition: translate var(--vu-duration-press) var(--vu-ease-out-cubic);
   }
   :host(:not([plain])) .key[data-held] {
     translate: 0 1px;
-    background: linear-gradient(var(--vu-color-active-tint), var(--vu-color-active-tint))
-      var(--vu-color-surface);
-    box-shadow:
-      inset 0 0 0 var(--vu-border-width) var(--vu-color-border),
-      0 0 0 var(--vu-color-border);
   }
 
   .plus {
@@ -89,16 +75,16 @@ export const kbdStyles = css`
 
   /* Plain: keys as text, for menu rows and tooltips. */
   :host([plain]) .key {
-    min-inline-size: 0;
-    padding: 0;
-    background: none;
-    box-shadow: none;
     color: inherit;
     font-size: inherit;
     letter-spacing: 0.02em;
   }
 
   :host([plain]) [part="base"] {
+    min-inline-size: 0;
+    block-size: auto;
+    padding: 0;
+    background: none;
     gap: 1px;
   }
 

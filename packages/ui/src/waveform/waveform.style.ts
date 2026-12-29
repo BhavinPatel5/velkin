@@ -10,8 +10,8 @@ export const waveformStyles = css`
     box-sizing: border-box;
     min-inline-size: 0;
     --waveform-size: calc(var(--vu-spacing) * 10);
-    --waveform-color: var(--vu-color-foreground);
-    --waveform-track: var(--vu-color-control-border);
+    --waveform-color: var(--vu-color-accent);
+    --waveform-track: color-mix(in oklab, var(--vu-color-muted) 40%, transparent);
     --wave-bar-size: 3px;
     --wave-bar-gap: 2px;
   }

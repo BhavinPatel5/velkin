@@ -32,27 +32,32 @@ export const drawerStyles = css`
     --drawer-panel-bg: var(--vu-color-overlay);
     --drawer-panel-fg: var(--vu-color-overlay-foreground);
     /* Content-side corners: one system constant for every overlay. */
-    --drawer-radius: var(--vu-radius-overlay);
+    --drawer-radius: 0px;
     /* Resolved surface pair (overlay material). */
     --drawer-surface-bg: var(--drawer-panel-bg);
     --drawer-surface-fg: var(--drawer-panel-fg);
     /* Material: nearly opaque, so the dark scrim never greys the panel. It ignores the lower
        glass fill on purpose; reduced transparency goes fully opaque (module). */
-    --drawer-fill: 96%;
+    --drawer-fill: 100%;
 
-    --drawer-pad-sm: var(--vu-space-2);
-    --drawer-pad-md: var(--vu-space-3-5);
-    --drawer-pad-lg: var(--vu-space-5);
+    --drawer-pad-sm: var(--vu-space-4);
+    --drawer-pad-md: var(--vu-space-6);
+    --drawer-pad-lg: var(--vu-space-8);
 
     --drawer-header-pad: var(--drawer-pad-md);
     --drawer-body-pad: var(--drawer-pad-md);
     --drawer-footer-pad: var(--drawer-pad-md);
-    --drawer-width: 20rem;
+    --drawer-width: 24rem;
     --drawer-height: 100%;
     --drawer-backdrop-color: var(--vu-color-backdrop);
     /* Dense overlay dismiss — below Role A sm hit targets so chrome doesn't dominate the panel. */
-    --drawer-close-size: var(--vu-space-7);
-    --drawer-close-icon-size: var(--vu-font-size-sm);
+    --drawer-close-size: var(--vu-space-6);
+    --drawer-close-icon-size: var(--vu-font-size-md);
+    /* First line of the title; the dismiss button is centred on it at every size. */
+    --drawer-title-line: calc(var(--vu-font-size-md) * var(--vu-line-height-normal));
+    --drawer-close-top: calc(
+      var(--drawer-header-pad) + (var(--drawer-title-line) - var(--drawer-close-size)) / 2
+    );
     --drawer-inset: var(--vu-space-3);
     --drawer-panel-left: 0px;
     --drawer-panel-top: 0px;
@@ -99,23 +104,23 @@ export const drawerStyles = css`
     --drawer-header-pad: var(--drawer-pad-sm);
     --drawer-body-pad: var(--drawer-pad-sm);
     --drawer-footer-pad: var(--drawer-pad-sm);
-    --drawer-close-size: var(--vu-space-6);
-    --drawer-close-icon-size: var(--vu-font-size-xs);
+    --drawer-close-size: var(--vu-space-5);
+    --drawer-close-icon-size: var(--vu-font-size-sm);
   }
 
   :host([size="md"]) {
     --drawer-header-pad: var(--drawer-pad-md);
     --drawer-body-pad: var(--drawer-pad-md);
     --drawer-footer-pad: var(--drawer-pad-md);
-    --drawer-close-size: var(--vu-space-7);
-    --drawer-close-icon-size: var(--vu-font-size-sm);
+    --drawer-close-size: var(--vu-space-6);
+    --drawer-close-icon-size: var(--vu-font-size-md);
   }
 
   :host([size="lg"]) {
     --drawer-header-pad: var(--drawer-pad-lg);
     --drawer-body-pad: var(--drawer-pad-lg);
     --drawer-footer-pad: var(--drawer-pad-lg);
-    --drawer-close-size: var(--vu-space-8);
+    --drawer-close-size: var(--vu-space-7);
     --drawer-close-icon-size: var(--vu-font-size-md);
   }
 
@@ -212,6 +217,9 @@ export const drawerStyles = css`
   }
 
   /* Detached: inset from the window edges, every corner rounded. */
+  :host([detached]) {
+    --drawer-radius: var(--vu-radius-overlay);
+  }
   :host([detached][side]) .panel {
     border-radius: var(--drawer-radius);
     /* Its translate is animated by script; nothing may transition it as well. */
@@ -273,7 +281,7 @@ export const drawerStyles = css`
     inline-size: var(--vu-space-9);
     block-size: var(--vu-space-1-25);
     border-radius: var(--vu-radius-full);
-    background: color-mix(in oklab, var(--vu-color-foreground) 28%, transparent);
+    background: var(--vu-color-default-strong);
   }
 
   /* A handle to resize with: full target size, taken from the header padding below it. */
@@ -324,10 +332,18 @@ export const drawerStyles = css`
   .header {
     display: block;
     padding: var(--drawer-header-pad);
+    padding-block-end: 0;
+    font-size: var(--vu-font-size-md);
+    line-height: var(--vu-line-height-normal);
     position: relative;
     z-index: 0;
     pointer-events: none;
     box-sizing: border-box;
+  }
+
+  /* The title row keeps clear of a divider below it. */
+  .header:has(+ [part="header-divider"]:not([hidden])) {
+    padding-block-end: var(--vu-space-4);
   }
 
   .header[hidden] {
@@ -339,7 +355,9 @@ export const drawerStyles = css`
       var(--drawer-close-size) + var(--drawer-header-pad) + var(--vu-space-2)
     );
     /* Keep dismiss fully inside the header row (not over body). */
-    min-block-size: calc(var(--drawer-close-size) + var(--drawer-header-pad));
+    min-block-size: calc(
+      max(var(--drawer-close-size), var(--drawer-title-line)) + var(--drawer-header-pad)
+    );
   }
 
   /* Hide empty header only when there is no dismiss chrome to host. */
@@ -356,6 +374,7 @@ export const drawerStyles = css`
     flex: 1 1 auto;
     min-block-size: 0;
     padding: var(--drawer-body-pad);
+    color: var(--vu-color-muted);
     overflow-y: auto;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
@@ -384,12 +403,25 @@ export const drawerStyles = css`
     padding: var(--drawer-footer-pad);
   }
 
+  /* One inset around the panel: 8px from title to body and 20px down to the actions, unless a
+     divider separates them. */
+  .header:not([hidden]) + [hidden] + .body {
+    padding-block-start: var(--vu-space-2);
+  }
+  .body + [hidden] + .footer {
+    padding-block-start: var(--vu-space-5);
+  }
+  :host([data-vu-slots~="footer"]) .body:has(+ [hidden]) {
+    padding-block-end: 0;
+  }
+
   /* Actions keep a gap, alone or in a wrapper: JSX drops the white space between two buttons. */
   .footer slot,
   .footer ::slotted(div) {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: flex-end;
     gap: var(--vu-space-2);
   }
   .footer ::slotted(:not(vu-button)) {
@@ -416,10 +448,10 @@ export const drawerStyles = css`
 
   /* Dismiss: a small filled circle in the neutral fill scale with a muted glyph. */
   .close-button {
-    background: var(--vu-color-fill);
-    --icon-button-hover-bg: color-mix(in oklab, var(--vu-color-foreground) 18%, transparent);
+    background: var(--vu-color-default);
+    --icon-button-hover-bg: var(--vu-color-default-strong-hover);
     position: absolute;
-    inset-block-start: var(--drawer-header-pad);
+    inset-block-start: var(--drawer-close-top);
     inset-inline-end: var(--drawer-header-pad);
     /* Above the header row (z-index 0), which spans the same corner. */
     z-index: 1;
@@ -431,23 +463,20 @@ export const drawerStyles = css`
   /* Bottom sheet: the grabber strip sits above the header, so the dismiss drops by its height (12 + 8) to
      share the title row instead of floating in the grabber strip. */
   :host([side="bottom"]) .close-button {
-    inset-block-start: calc(var(--vu-space-3) + var(--vu-space-2) + var(--drawer-header-pad));
+    inset-block-start: calc(var(--vu-space-5) + var(--drawer-close-top));
   }
 
   :host([side="bottom"]) .snaps .close-button {
-    inset-block-start: var(--vu-target-min);
-  }
-
-  @media (hover: hover) {
-    .close-button:hover {
-      --icon-button-fg: currentColor;
-    }
+    inset-block-start: calc(
+      var(--vu-target-min) + var(--vu-space-1) +
+        (var(--drawer-title-line) - var(--drawer-close-size)) / 2
+    );
   }
 
   ::slotted([slot="header"]) {
     font-size: var(--vu-font-size-md);
-    font-weight: var(--vu-font-weight-semibold);
-    letter-spacing: var(--vu-tracking-title);
+    line-height: var(--vu-line-height-normal);
+    font-weight: var(--vu-font-weight-medium);
     color: inherit;
     box-sizing: border-box;
   }

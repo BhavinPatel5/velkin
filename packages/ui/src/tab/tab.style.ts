@@ -18,25 +18,25 @@ export const tabStyles = css`
     --tab-thumb-bg: var(--vu-color-segment);
     --tab-active-fg: var(--vu-color-segment-foreground);
     --tab-thumb-border: var(--vu-border-width) solid transparent;
-    --tab-thumb-shadow: 0 3px 6px -2px var(--vu-shadow-key), 0 0 0 0.5px var(--vu-shadow-ambient);
+    --tab-thumb-shadow: var(--vu-shadow-surface);
     --tab-radius: var(--vu-radius-full);
     /* Opaque so the thumb never reads through it (see tests/visual/tab.spec.ts). */
-    --tab-bg: var(--vu-color-surface-tertiary);
-    --tab-pad: var(--vu-space-half);
-    --tab-shadow: var(--vu-shadow-field);
+    --tab-bg: var(--vu-color-default);
+    --tab-pad: var(--vu-space-1);
+    --tab-shadow: none;
     --tab-btn-gap: var(--vu-csm-action-gap);
-    /* Unselected segments get the family currentColor hover tint. */
-    --tab-hover-bg: var(--vu-color-hover-tint);
+    /* Unselected segments are muted and fade a little on hover; no fill under them. */
+    --tab-hover-bg: transparent;
     --segment-radius: var(--tab-radius);
     --segment-track-pad: var(--tab-pad);
     ${segmentTrackRadiusTokens}
     --tab-track-radius: var(--segment-track-radius);
     --tab-segment-radius: var(--segment-item-radius);
-    /* Size contract: the track is the Role A action height (28 / 34 / 44, like vu-button and
-       pagination items); segments fill it minus the track inset. Default size is md. */
-    --tab-track-block-size: var(--vu-csm-action-min-block-size);
+    /* Size contract: the track is one 4px step taller than a button (36 / 40 / 44); segments
+       fill it minus the track inset. Default size is md. */
+    --tab-track-block-size: calc(var(--vu-csm-action-min-block-size) + var(--vu-space-1));
     --tab-font-size: var(--vu-csm-action-font-size);
-    --tab-item-pad: 0 var(--vu-space-3-5);
+    --tab-item-pad: 0 var(--vu-space-4);
     --tab-item-min-w: var(--vu-control-height-md);
     --tab-item-min-h: calc(var(--tab-track-block-size) - 2 * var(--tab-pad));
   }
@@ -52,17 +52,17 @@ export const tabStyles = css`
 
   /* Vertical stacks are tall/narrow — full outer pill caps look oversized vs inner thumb. */
   :host([radius="full"][orientation="vertical"]) {
-    --tab-track-radius: var(--vu-control-radius-lg);
+    --tab-track-radius: calc(var(--vu-radius) * 2.5);
     --tab-segment-radius: var(--vu-radius-full);
   }
 
   :host([size="sm"]) {
-    --tab-item-pad: 0 var(--vu-space-2-5);
+    --tab-item-pad: 0 var(--vu-space-3);
     --tab-item-min-w: var(--vu-control-height-sm);
   }
 
   :host([size="md"]) {
-    --tab-item-pad: 0 var(--vu-space-3-5);
+    --tab-item-pad: 0 var(--vu-space-4);
     --tab-item-min-w: var(--vu-control-height-md);
   }
 
@@ -85,20 +85,6 @@ export const tabStyles = css`
     --tab-indicator-w: var(--vu-space-0);
     --tab-indicator-h: var(--vu-space-0);
     --tab-indicator-opacity: 0;
-  }
-
-  /* Equal segments, as UISegmentedControl: every segment is as wide as the widest label (a
-     content-sized row read as uneven buttons). Block and vertical keep their own layout. */
-  :host(:not([block]):not([orientation="vertical"])) .wrap {
-    display: inline-grid;
-    grid-auto-flow: column;
-    grid-auto-columns: 1fr;
-  }
-  /* ::slotted() cannot sit inside :is(), so the two selectors stay separate. */
-  :host(:not([block]):not([orientation="vertical"])) .btn,
-  :host(:not([block]):not([orientation="vertical"])) ::slotted(vu-tab-item) {
-    inline-size: 100%;
-    min-inline-size: 0;
   }
 
   :host([orientation="vertical"]) .wrap {

@@ -43,8 +43,9 @@ export const colorSwatchPickerStyles = css`
   /* Same ring as a selected swatch; it travels between two of them. */
   .gliding-ring {
     border-radius: var(--vu-radius-full);
-    outline: var(--vu-border-width-emphasis) solid var(--vu-color-foreground);
-    outline-offset: var(--vu-space-half);
+    outline: var(--vu-border-width-emphasis) solid
+      var(--gliding-ring-color, var(--vu-color-foreground));
+    outline-offset: calc(-1 * var(--vu-border-width-emphasis));
   }
   :host([shape="square"]) .gliding-ring {
     border-radius: var(--vu-radius-sm);

@@ -25,9 +25,9 @@ export const navPanelStyles = css`
     --np-row-gap: var(--vu-space-2-5);
     --np-font: var(--vu-csm-chrome-font-size);
     --np-desc-font: var(--vu-font-size-xs);
-    /* Selected must out-weigh hover (surface-hover, 8%): opaque surface-active (16%) plus an
-       inline-start edge. Opaque, so reduced transparency keeps it. */
-    --np-active-bg: var(--vu-color-surface-active);
+    /* The current row: the neutral fill and a medium label. Opaque, so reduced transparency
+       keeps it. */
+    --np-active-bg: var(--vu-color-default);
     --np-active-fg: var(--vu-color-foreground);
     --np-active-edge: var(--vu-color-foreground);
     /* rowStates knobs follow the panel's colour props. */
@@ -198,16 +198,8 @@ export const navPanelStyles = css`
     font-size: var(--np-desc-font);
   }
 
-  /* Sidebar: the current row is a gray pill; while the sidebar holds keyboard focus it turns
-     to the accent fill with white text (the active-selection colour). */
-  :host(:focus-within) {
-    --np-active-bg: var(--vu-color-accent);
-    --np-active-fg: var(--vu-color-accent-foreground);
-  }
-  /* On the accent fill, secondary text (badge, description) follows the row's white at reduced
-     strength instead of staying gray on blue. */
-  :host(:focus-within) [part="row"][data-active] :is([part="badge"], [part="description"]) {
-    color: color-mix(in oklab, var(--np-active-fg) 80%, transparent);
+  [part="row"][data-active] {
+    font-weight: var(--vu-font-weight-medium);
   }
 
   :host([collapsed]) [part="row"] {

@@ -23,10 +23,9 @@ export const popoverStyles = css`
     --overlay-surface-fg: var(--menu-overlay-fg);
     --overlay-surface-border: var(--menu-overlay-border);
     --overlay-surface-shadow: var(--menu-overlay-shadow);
-    --overlay-surface-radius: var(--menu-overlay-radius);
+    --overlay-surface-radius: var(--vu-radius-overlay);
     --overlay-surface-backdrop-filter: var(--menu-overlay-backdrop-filter);
-    /* Same inset as menu panels so slotted content lines up across popovers; 0 opts out. */
-    --popover-padding: var(--overlay-surface-pad);
+    --popover-padding: var(--vu-space-4);
 
     position: fixed;
     left: var(--popover-left, 0);
@@ -42,7 +41,6 @@ export const popoverStyles = css`
     padding: var(--popover-padding);
     overflow: visible;
     text-align: start;
-    /* Visible stroke like Role E fields — white overlay on white page needs an edge. */
     border: var(--overlay-surface-border);
     border-radius: var(--overlay-surface-radius);
     background: var(--overlay-surface-bg);

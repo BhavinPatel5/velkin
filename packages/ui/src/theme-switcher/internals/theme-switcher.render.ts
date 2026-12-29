@@ -109,7 +109,7 @@ export function renderThemeSwitcher(host: ThemeSwitcherRenderHost): TemplateResu
       <vu-button
         part="button"
         .variant=${"ghost"}
-        .radius=${"md"}
+        .radius=${"full"}
         .size=${host.size}
         .label=${buttonLabel}
         ?iconOnly=${true}

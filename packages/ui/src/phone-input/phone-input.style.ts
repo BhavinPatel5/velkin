@@ -192,10 +192,11 @@ export const phoneInputStyles = css`
     font-size: var(--vu-font-size-md);
   }
   /* One highlight at a time, as in the vu-combobox list: the row the keys or the pointer are on. */
-  .option.active,
+  .option.active {
+    background: var(--vu-color-default);
+  }
   .option.active .dial {
-    background: var(--vu-color-accent);
-    color: var(--vu-color-accent-foreground);
+    color: inherit;
   }
   .divider {
     block-size: var(--vu-border-width);

@@ -35,6 +35,7 @@ export const carouselStyles = css`
     --loader-size: var(--carousel-spinner-size);
     --loader-color: var(--vu-color-accent);
 
+    border-radius: var(--vu-radius-2xl);
     --carousel-index: 0;
     --carousel-slides-per-view: 1;
 
@@ -59,6 +60,7 @@ export const carouselStyles = css`
 
   [part="base"] {
     position: relative;
+    border-radius: inherit;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
@@ -198,7 +200,6 @@ export const carouselStyles = css`
   [part="next"]:active:not(:is([disabled], [aria-disabled="true"])),
   [part="rotation"]:active {
     background-color: var(--vu-color-overlay-hover);
-    background-image: linear-gradient(var(--vu-color-active-tint), var(--vu-color-active-tint));
   }
   [part="viewport"]:focus-visible {
     outline: none;
@@ -263,16 +264,16 @@ export const carouselStyles = css`
     background-color: var(--carousel-dot-rest);
     transition: background-color var(--vu-duration-normal) var(--vu-ease-out-cubic);
   }
-  /* Page control: the current page is a solid dot in the label colour (not tinted), same size. */
+  /* Page control: the current page is a solid accent dot, same size. */
   [part~="dot-active"]::before {
-    background-color: currentColor;
+    background-color: var(--vu-color-accent);
   }
   @media (hover: hover) {
     [part~="dot"]:hover::before {
       background-color: var(--carousel-dot-hover);
     }
     [part~="dot-active"]:hover::before {
-      background-color: currentColor;
+      background-color: var(--vu-color-accent);
     }
   }
   [part~="dot"]:focus-visible {
@@ -284,7 +285,7 @@ export const carouselStyles = css`
     position: absolute;
     inset: 0;
     visibility: hidden;
-    background: currentColor;
+    background: var(--vu-color-accent);
     pointer-events: none;
   }
   @media not (forced-colors: active) {

@@ -14,8 +14,8 @@ export const meterStyles = css`
     font-family: var(--vu-font-sans);
     color: var(--vu-color-foreground);
     --meter-track-size: var(--vu-space-2);
-    --meter-radius: var(--vu-radius-full);
-    --meter-track-bg: var(--vu-color-surface-tertiary);
+    --meter-radius: var(--vu-radius-sm);
+    --meter-track-bg: var(--vu-color-default);
     --meter-font-size: var(--vu-font-size-sm);
     --progress-radius: var(--meter-radius);
   }
@@ -25,12 +25,13 @@ export const meterStyles = css`
   }
 
   :host([size="sm"]) {
-    --meter-track-size: var(--vu-space-1-5);
+    --meter-track-size: var(--vu-space-1);
     --meter-font-size: var(--vu-font-size-xs);
   }
 
   :host([size="lg"]) {
     --meter-track-size: var(--vu-space-3);
+    --meter-radius: calc(var(--vu-radius) * 0.75);
     --meter-font-size: var(--vu-font-size-md);
   }
 
@@ -77,7 +78,7 @@ export const meterStyles = css`
     align-items: baseline;
     gap: var(--vu-space-1);
     margin-inline-start: auto;
-    color: var(--vu-color-muted);
+    font-weight: var(--vu-font-weight-medium);
     font-variant-numeric: tabular-nums;
   }
 

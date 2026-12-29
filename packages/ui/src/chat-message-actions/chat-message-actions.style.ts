@@ -1,6 +1,5 @@
 import { css } from "lit";
 import { drawnMarkStyles } from "../internals/styles/drawn-mark.css.js";
-import { softToolbar } from "../internals/styles/soft-toolbar.css.js";
 
 export const chatMessageActionsStyles = css`
   :host {
@@ -15,7 +14,9 @@ export const chatMessageActionsStyles = css`
     align-items: center;
   }
 
-  ${softToolbar('[part="base"]')}
+  [part="base"] > :not(:hover, [pressed]) vu-icon {
+    color: var(--vu-color-muted);
+  }
 
   ${drawnMarkStyles}
 

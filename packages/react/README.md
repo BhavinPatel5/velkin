@@ -1,6 +1,6 @@
 # @velkin/react
 
-React wrappers for `@velkin/ui`. Version **0.1.0**.
+React wrappers for `@velkin/ui`. Version **0.4.0**.
 
 ## Install
 

@@ -13,9 +13,7 @@ export const tooltipStyles = css`
   ${overlaySurfaceTokens}
 
   :host {
-    /* Help tag: a small panel whose corner scales with its size (~6px at md), not the
-       large overlay radius, which turned a one-line tag into a capsule. */
-    --tooltip-radius: calc(var(--vu-radius) * 0.6);
+    --tooltip-radius: var(--vu-radius-lg);
     display: inline-block;
     position: relative;
     font-family: var(--vu-font-sans);
@@ -23,17 +21,15 @@ export const tooltipStyles = css`
 
     --tooltip-panel-bg: var(--vu-color-overlay);
     --tooltip-panel-fg: var(--vu-color-overlay-foreground);
-    /* Same hairline overlay edge as menus; the shadow carries separation. */
     --tooltip-border-color: var(--vu-color-overlay-edge);
-    /* Help tags carry a subtle shadow, lighter than menus / popovers. */
-    --tooltip-shadow: var(--vu-shadow-2);
+    --tooltip-shadow: var(--vu-shadow-overlay);
     /* Arrow silhouette shadow: shadow palette only (rule 30 — never tint with the foreground). */
     /* Same weight as the arrowless bubble's shadow (a 12px blur read as a halo around the tag). */
     --tooltip-drop-shadow: 0 var(--vu-space-half) var(--vu-space-1-5) var(--vu-shadow-key);
-    --tooltip-pad-block: var(--vu-space-1);
+    --tooltip-pad-block: var(--vu-space-2);
     --tooltip-pad-inline: var(--vu-space-2);
     --tooltip-font-size: var(--vu-font-size-xs);
-    --tooltip-max-width: calc(var(--vu-spacing) * 75);
+    --tooltip-max-width: calc(var(--vu-spacing) * 80);
     --tooltip-fill: var(--vu-overlay-fill);
     --tooltip-arrow-box: var(--vu-space-2);
     --tooltip-arrow-inset: var(--vu-border-width);
@@ -61,19 +57,18 @@ export const tooltipStyles = css`
   }
 
   :host([size="sm"]) {
-    --tooltip-pad-block: var(--vu-space-half);
+    --tooltip-pad-block: var(--vu-space-1);
     --tooltip-pad-inline: var(--vu-space-1-5);
     --tooltip-font-size: var(--vu-font-size-2xs);
     --tooltip-arrow-box: var(--vu-space-1-5);
-    --tooltip-radius: var(--vu-radius-sm);
+    --tooltip-radius: var(--vu-radius-md);
   }
 
   :host([size="lg"]) {
-    --tooltip-pad-block: var(--vu-space-1-5);
-    --tooltip-pad-inline: var(--vu-space-2-5);
+    --tooltip-pad-block: var(--vu-space-2-5);
+    --tooltip-pad-inline: var(--vu-space-3);
     --tooltip-font-size: var(--vu-font-size-sm);
     --tooltip-arrow-box: var(--vu-space-2-5);
-    --tooltip-radius: calc(var(--vu-radius) * 0.8);
   }
 
   [part="trigger"] {

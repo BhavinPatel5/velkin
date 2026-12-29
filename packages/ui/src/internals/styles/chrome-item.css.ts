@@ -15,8 +15,7 @@ export const chromeItemTokens = css`
     --chrome-item-gap: var(--vu-space-1-5);
     --chrome-item-radius: var(--vu-control-radius-sm);
     --chrome-item-hover-bg: var(--vu-color-hover-tint);
-    --chrome-item-active-bg: var(--vu-color-active-tint);
-    --chrome-item-press-nudge: 1px;
+    --chrome-item-press-scale: var(--vu-press-scale, 0.97);
     --chrome-item-focus-ring: var(--vu-focus-ring);
     /* Room for the outer 2px focus ring (with slack) inside a clipping scroller. */
     --chrome-focus-room: var(--vu-space-1);
@@ -24,7 +23,7 @@ export const chromeItemTokens = css`
       background-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
       color var(--vu-duration-normal) var(--vu-ease-out-cubic),
       box-shadow var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      translate var(--vu-duration-fast) var(--vu-ease-out-cubic);
+      scale var(--vu-duration-press) var(--vu-ease-out-fluid);
   }
 
   :host([size="sm"]) {
@@ -73,11 +72,11 @@ export function chromeItem(selectors: ChromeItemSelectors): CSSResult {
 
     ${open},
     ${item}:active {
-      background-color: var(--chrome-item-active-bg);
+      background-color: var(--chrome-item-active-bg, var(--chrome-item-hover-bg));
     }
 
     ${item}:active {
-      translate: 0 var(--chrome-item-press-nudge);
+      scale: var(--chrome-item-press-scale);
     }
 
     ${item}:focus-visible {
@@ -87,7 +86,7 @@ export function chromeItem(selectors: ChromeItemSelectors): CSSResult {
 
     ${disabled} {
       background-color: transparent;
-      translate: none;
+      scale: none;
       opacity: var(--vu-opacity-disabled-control);
       cursor: var(--vu-cursor-disabled, not-allowed);
     }
@@ -98,7 +97,7 @@ export function chromeItem(selectors: ChromeItemSelectors): CSSResult {
       }
 
       ${item}:active {
-        translate: none;
+        scale: none;
       }
     }
 

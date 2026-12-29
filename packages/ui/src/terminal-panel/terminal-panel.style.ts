@@ -1,7 +1,9 @@
 import { css } from "lit";
 import { forcedColorsFocusRing } from "../internals/styles/forced-colors.css.js";
+import { pressFeedback, pressFeedbackTokens } from "../internals/styles/press-feedback.css.js";
 
 export const terminalPanelStyles = css`
+  ${pressFeedbackTokens}
   :host {
     display: block;
     min-block-size: 0;
@@ -107,7 +109,7 @@ export const terminalPanelStyles = css`
     block-size: 1.5rem;
     padding: 0;
     border: 0;
-    border-radius: var(--vu-radius-sm);
+    border-radius: var(--vu-radius-full);
     background: transparent;
     color: var(--vu-color-muted);
     cursor: pointer;
@@ -118,11 +120,16 @@ export const terminalPanelStyles = css`
     color: var(--vu-color-foreground);
   }
 
-  [role="tab"]:focus-visible,
-  .tool:focus-visible,
-  [part="output"]:focus-visible {
+  .tool:focus-visible {
     outline: none;
     box-shadow: var(--vu-focus-ring);
+  }
+
+  /* Both sit in a box that clips, so their ring is drawn inside. */
+  [role="tab"]:focus-visible,
+  [part="output"]:focus-visible {
+    outline: none;
+    box-shadow: var(--vu-focus-ring-inset);
   }
 
   ${forcedColorsFocusRing('[role="tab"]:focus-visible, .tool:focus-visible, [part="output"]:focus-visible')}
@@ -212,4 +219,6 @@ export const terminalPanelStyles = css`
     direction: ltr;
     text-align: left;
   }
+
+  ${pressFeedback(".tool")}
 `;

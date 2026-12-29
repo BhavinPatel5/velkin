@@ -46,7 +46,9 @@ export const agentSessionsStyles = css`
 
   .run-mark {
     display: inline-flex;
-    margin-block-start: 1px;
+    align-items: center;
+    /* One line of the title, so the mark is centred on it. */
+    block-size: 1lh;
   }
 
   .body {
@@ -93,8 +95,10 @@ export const agentSessionsStyles = css`
     color: color-mix(in oklab, var(--vu-color-success-text) 80%, var(--vu-color-foreground));
   }
 
+  /* Level with the stop button, which is centred on the row. */
   .elapsed {
     flex: 0 0 auto;
+    align-self: center;
     font-size: var(--vu-font-size-2xs);
     font-variant-numeric: tabular-nums;
   }

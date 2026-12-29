@@ -24,7 +24,7 @@ export const planReviewStyles = css`
     gap: var(--vu-space-2);
     padding: var(--vu-space-3);
     border: var(--vu-border-width) solid var(--vu-color-border);
-    border-radius: var(--vu-radius-lg);
+    border-radius: var(--vu-radius-xl);
     background: var(--vu-color-surface);
   }
 

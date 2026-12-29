@@ -12,7 +12,7 @@ export const audioPlayerStyles = css`
     color: var(--vu-color-foreground);
     --audio-player-pad: var(--vu-space-2);
     --audio-player-radius: var(--vu-radius-surface);
-    --audio-player-color: var(--vu-color-accent-text);
+    --audio-player-color: var(--vu-color-accent);
   }
   :host([layout="card"]) {
     --audio-player-pad: var(--vu-space-4);
@@ -170,7 +170,7 @@ export const audioPlayerStyles = css`
   }
   [part="volume"] {
     flex: 0 1 5rem;
-    --waveform-color: var(--vu-color-foreground);
+    --waveform-color: var(--audio-player-color);
   }
   /* Touch devices have volume keys, and some ignore a volume set by the page. */
   @media (hover: none) {

@@ -97,7 +97,7 @@ export type {
  * @cssproperty --btn-edge - Border color used by `outline`.
  * @cssproperty --btn-radius - Corner radius applied to the base button.
  * @cssproperty --btn-py - Icon-only inline padding (overridden per `[size]`). Height comes from `--btn-min-block-size`.
- * @cssproperty --btn-min-block-size - Rendered height; defaults to `--vu-csm-action-min-block-size` (28 / 34 / 44px).
+ * @cssproperty --btn-min-block-size - Rendered height; defaults to `--vu-csm-action-min-block-size` (32 / 36 / 40px).
  * @cssproperty --btn-seam - Hairline between attached solid / soft members of a `vu-button-group`.
  * @cssproperty --btn-px - Inline padding (overridden per `[size]`).
  * @cssproperty --btn-hold-fill - Colour of the hold progress fill.

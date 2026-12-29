@@ -19,8 +19,7 @@ export const ratingStyles = css`
     --rating-size: 1.25rem;
     --rating-gap: var(--vu-space-half);
     --rating-fill: var(--vu-color-warning);
-    /* The 3:1 control edge, so unfilled icons stay visible. */
-    --rating-empty: var(--vu-color-control-border);
+    --rating-empty: var(--vu-color-default-strong);
   }
 
   :host([hidden]) {
@@ -133,7 +132,7 @@ export const ratingStyles = css`
     }
   }
   label:active input:not(:disabled) + .glyph {
-    scale: 0.96;
+    scale: 0.8;
   }
 
   .glyph vu-icon {

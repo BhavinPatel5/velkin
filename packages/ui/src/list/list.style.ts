@@ -37,7 +37,7 @@ export const listStyles = css`
     margin: 0;
     padding: 0;
     list-style: none;
-    border: var(--vu-border-width) solid var(--vu-color-border);
+    border: 0;
     border-radius: var(--vu-radius-surface);
     /* Same resting elevation as the other bordered panels (accordion solid, card). */
     box-shadow: var(--vu-shadow-surface);

@@ -478,6 +478,7 @@ export class VuColorSwatchPicker extends FormControlBase {
     if (!this._base || !old || !from?.width || !to) return;
     const land = () => swatches.forEach((s) => s.removeAttribute("data-ring-away"));
     land();
+    this._base.style.setProperty("--gliding-ring-color", next.color);
     if (!glideMark(this._base, "gliding-ring", from, to, land)) return;
     old.setAttribute("data-ring-away", "");
     next.setAttribute("data-ring-away", "");

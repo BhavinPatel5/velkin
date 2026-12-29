@@ -1,4 +1,5 @@
 import { css } from "lit";
+import { collapseWhenSlotMissing } from "../internals/styles/slot-collapse.css.js";
 import { overlaySurfaceGuard } from "../internals/styles/overlay-surface-guard.css.js";
 import {
   glassOverlayHost,
@@ -31,24 +32,27 @@ export const dialogStyles = css`
     /* Resolved surface pair (overlay material). */
     --dialog-surface-bg: var(--dialog-panel-bg);
     --dialog-surface-fg: var(--dialog-panel-fg);
-    /* Material: nearly opaque, so the dark scrim never greys the panel. It ignores the lower
-       glass fill on purpose; reduced transparency goes fully opaque (module). */
-    --dialog-fill: 96%;
+    --dialog-fill: 100%;
 
-    --dialog-pad-sm: var(--vu-space-2);
-    --dialog-pad-md: var(--vu-space-3-5);
-    --dialog-pad-lg: var(--vu-space-5);
+    --dialog-pad-sm: var(--vu-space-4);
+    --dialog-pad-md: var(--vu-space-6);
+    --dialog-pad-lg: var(--vu-space-8);
 
     --dialog-header-pad: var(--dialog-pad-md);
     --dialog-body-pad: var(--dialog-pad-md);
     --dialog-footer-pad: var(--dialog-pad-md);
-    --dialog-max-width: 32rem;
+    --dialog-max-width: 28rem;
     /* Must be a real length: "auto" is not a valid max-height and would remove the cap. */
     --dialog-max-height: calc(100dvh - var(--vu-space-8));
     --dialog-backdrop-color: var(--vu-color-backdrop);
     /* Dense overlay dismiss — below Role A sm hit targets so chrome doesn't dominate the panel. */
-    --dialog-close-size: var(--vu-space-7);
-    --dialog-close-icon-size: var(--vu-font-size-sm);
+    --dialog-close-size: var(--vu-space-6);
+    --dialog-close-icon-size: var(--vu-font-size-md);
+    /* First line of the title; the dismiss button is centred on it at every size. */
+    --dialog-title-line: calc(var(--vu-font-size-md) * var(--vu-line-height-normal));
+    --dialog-close-top: calc(
+      var(--dialog-header-pad) + (var(--dialog-title-line) - var(--dialog-close-size)) / 2
+    );
 
     /* Role C′ overlay surface (shared module), one elevation step up for modals. */
     ${overlaySurfaceModal}
@@ -72,23 +76,23 @@ export const dialogStyles = css`
     --dialog-header-pad: var(--dialog-pad-sm);
     --dialog-body-pad: var(--dialog-pad-sm);
     --dialog-footer-pad: var(--dialog-pad-sm);
-    --dialog-close-size: var(--vu-space-6);
-    --dialog-close-icon-size: var(--vu-font-size-xs);
+    --dialog-close-size: var(--vu-space-5);
+    --dialog-close-icon-size: var(--vu-font-size-sm);
   }
 
   :host([size="md"]) {
     --dialog-header-pad: var(--dialog-pad-md);
     --dialog-body-pad: var(--dialog-pad-md);
     --dialog-footer-pad: var(--dialog-pad-md);
-    --dialog-close-size: var(--vu-space-7);
-    --dialog-close-icon-size: var(--vu-font-size-sm);
+    --dialog-close-size: var(--vu-space-6);
+    --dialog-close-icon-size: var(--vu-font-size-md);
   }
 
   :host([size="lg"]) {
     --dialog-header-pad: var(--dialog-pad-lg);
     --dialog-body-pad: var(--dialog-pad-lg);
     --dialog-footer-pad: var(--dialog-pad-lg);
-    --dialog-close-size: var(--vu-space-8);
+    --dialog-close-size: var(--vu-space-7);
     --dialog-close-icon-size: var(--vu-font-size-md);
   }
 
@@ -147,6 +151,9 @@ export const dialogStyles = css`
   .header {
     display: block;
     padding: var(--dialog-header-pad);
+    padding-block-end: 0;
+    font-size: var(--vu-font-size-md);
+    line-height: var(--vu-line-height-normal);
     box-sizing: border-box;
   }
 
@@ -155,7 +162,14 @@ export const dialogStyles = css`
       var(--dialog-close-size) + var(--dialog-header-pad) + var(--vu-space-2)
     );
     /* Keep dismiss fully inside the header row (not over body). */
-    min-block-size: calc(var(--dialog-close-size) + var(--dialog-header-pad));
+    min-block-size: calc(
+      max(var(--dialog-close-size), var(--dialog-title-line)) + var(--dialog-header-pad)
+    );
+  }
+
+  /* The title row keeps clear of a divider below it. */
+  .header:has(+ [part="header-divider"]:not([hidden])) {
+    padding-block-end: var(--vu-space-4);
   }
 
   .header[hidden] {
@@ -176,6 +190,7 @@ export const dialogStyles = css`
     flex: 1 1 auto;
     min-block-size: 0;
     padding: var(--dialog-body-pad);
+    color: var(--vu-color-muted);
     font-size: var(--vu-font-size-sm);
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -205,15 +220,28 @@ export const dialogStyles = css`
     padding: var(--dialog-footer-pad);
   }
 
+  /* One inset around the panel: 8px from title to body and 20px down to the actions, unless a
+     divider separates them. */
+  .header:not([hidden]) + [hidden] + .body {
+    padding-block-start: var(--vu-space-2);
+  }
+  .body + [hidden] + .footer {
+    padding-block-start: var(--vu-space-5);
+  }
+  :host([data-vu-slots~="footer"]) .body:has(+ [hidden]) {
+    padding-block-end: 0;
+  }
+
   /* Actions keep a gap, alone or in a wrapper: JSX drops the white space between two buttons. */
-  :host(:not([alert])) .footer slot,
-  :host(:not([alert])) .footer ::slotted(div) {
+  .footer slot,
+  .footer ::slotted(div) {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: flex-end;
     gap: var(--vu-space-2);
   }
-  :host(:not([alert])) .footer ::slotted(:not(vu-button)) {
+  .footer ::slotted(:not(vu-button)) {
     flex: 1 1 auto;
   }
 
@@ -237,97 +265,44 @@ export const dialogStyles = css`
 
   /* Dismiss: a small filled circle in the neutral fill scale with a muted glyph. */
   .close-button {
-    background: var(--vu-color-fill);
-    --icon-button-hover-bg: color-mix(in oklab, var(--vu-color-foreground) 18%, transparent);
+    background: var(--vu-color-default);
+    --icon-button-hover-bg: var(--vu-color-default-strong-hover);
     position: absolute;
-    inset-block-start: var(--dialog-header-pad);
+    inset-block-start: var(--dialog-close-top);
     inset-inline-end: var(--dialog-header-pad);
     z-index: 1;
     line-height: 0;
     -webkit-tap-highlight-color: transparent;
   }
 
-  @media (hover: hover) {
-    .close-button:hover {
-      --icon-button-fg: currentColor;
-    }
-  }
-
-  /* ── Alert: narrow panel, centred copy, equal-width actions (stacked from three) ── */
+  /* ── Alert: a compact panel that asks one question ── */
   :host([alert]) {
-    --dialog-max-width: 17.5rem;
-  }
-
-  :host([alert]) .header,
-  :host([alert]) .body {
-    text-align: center;
+    --dialog-max-width: 25rem;
   }
 
   :host([alert]) .body {
-    color: color-mix(in oklab, currentColor 78%, transparent);
+    color: var(--vu-color-muted);
   }
 
-  /* Alerts set the message right under the title (about 4px), not a full section gap. */
-  :host([alert]) [part="dialog"][aria-labelledby] .header {
-    padding-block-end: 0;
+  /* Icon above the title, on a soft disc of its own colour. */
+  [part="icon"] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--vu-space-10);
+    block-size: var(--vu-space-10);
+    margin-block-end: var(--vu-space-3);
+    border-radius: var(--vu-radius-full);
+    background: color-mix(in oklab, currentColor 15%, transparent);
+    color: var(--dialog-icon-color, var(--vu-color-danger-text));
+    font-size: var(--vu-font-size-xl);
   }
-  :host([alert]) [part="dialog"][aria-labelledby] .body {
-    padding-block-start: var(--vu-space-1);
-  }
-
-  /* Alert actions: full-bleed cells under a hairline, divided by hairlines (a centre line
-     for a pair, one per row when stacked). The lines are backgrounds on the slotted wrapper, so they
-     read through text-style (ghost) actions and sit under filled ones. Wins over the author's own
-     flex styles on the wrapper so every alert lays out alike. */
-  :host([alert]) {
-    --dialog-alert-action-h: var(--vu-control-height-lg);
-    --dialog-alert-rule: var(--vu-color-separator);
-  }
-
-  :host([alert]) .footer {
-    padding: 0;
-    margin-block-start: var(--dialog-body-pad);
-    border-block-start: var(--vu-border-width) solid var(--dialog-alert-rule);
-  }
-
-  :host([alert]) .footer ::slotted([slot="footer"]) {
-    display: grid !important;
-    grid-auto-flow: column !important;
-    grid-auto-columns: minmax(0, 1fr) !important;
-    grid-auto-rows: var(--dialog-alert-action-h) !important;
-    gap: 0 !important;
-    justify-content: stretch !important;
-    align-items: center !important;
-    justify-items: stretch !important;
-    padding: 0 !important;
-  }
-
-  :host([alert]) .footer.pair ::slotted([slot="footer"]) {
-    background: linear-gradient(var(--dialog-alert-rule), var(--dialog-alert-rule)) 50% 0 /
-      var(--vu-border-width) 100% no-repeat !important;
-  }
-
-  /* Stacked: a rule on top of every row; the footer's own top rule would double the first. */
-  :host([alert]) .footer.stack {
-    border-block-start-color: transparent;
-  }
-
-  :host([alert]) .footer.stack ::slotted([slot="footer"]) {
-    grid-auto-flow: row !important;
-    grid-auto-columns: auto !important;
-    background: repeating-linear-gradient(
-      to bottom,
-      var(--dialog-alert-rule) 0,
-      var(--dialog-alert-rule) var(--vu-border-width),
-      transparent var(--vu-border-width),
-      transparent var(--dialog-alert-action-h)
-    ) !important;
-  }
+  ${collapseWhenSlotMissing("icon", '[part="icon"]')}
 
   ::slotted([slot="header"]) {
     font-size: var(--vu-font-size-md);
-    font-weight: var(--vu-font-weight-semibold);
-    letter-spacing: var(--vu-tracking-title);
+    line-height: var(--vu-line-height-normal);
+    font-weight: var(--vu-font-weight-medium);
     color: inherit;
     box-sizing: border-box;
   }

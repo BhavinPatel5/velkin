@@ -75,7 +75,7 @@ const SCROLL_IDLE_MS = 150;
  *
  * @cssproperty --toc-indent - Extra indent per level.
  * @cssproperty --toc-inset - Distance of the floating bars from the window edge.
- * @cssproperty --toc-panel-width - Width of the floating list.
+ * @cssproperty --toc-panel-width - Largest width of the floating list.
  */
 @customElement("vu-toc")
 @localized()

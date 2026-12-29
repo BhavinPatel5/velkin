@@ -14,8 +14,7 @@ export const iconButtonTokens = css`
     --icon-button-radius: var(--vu-radius-full);
     --icon-button-fg: currentColor;
     --icon-button-hover-bg: var(--vu-color-hover-tint);
-    --icon-button-active-bg: var(--vu-color-active-tint);
-    --icon-button-press-scale: 0.96;
+    --icon-button-press-scale: 0.93;
     --icon-button-focus-ring: var(--vu-focus-ring);
     --icon-button-transition:
       background-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
@@ -86,7 +85,7 @@ export function iconButton(button: string, options: IconButtonOptions = {}): CSS
     }
 
     ${btn}:active {
-      background-color: var(--icon-button-active-bg);
+      background-color: var(--icon-button-active-bg, var(--icon-button-hover-bg));
       scale: var(--icon-button-press-scale);
     }
 

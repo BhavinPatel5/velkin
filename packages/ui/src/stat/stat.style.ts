@@ -87,7 +87,17 @@ export const statStyles = css`
   }
   ${collapseWhenSlotMissing("actions", '[part="actions"]')}
 
+  .figures {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--vu-space-1) var(--vu-space-2);
+    min-inline-size: 0;
+  }
+
   [part="value"] {
+    min-inline-size: 0;
     overflow-wrap: anywhere;
     font-size: var(--stat-value-size);
     font-weight: var(--vu-font-weight-semibold);
@@ -112,6 +122,8 @@ export const statStyles = css`
     gap: var(--vu-space-half);
     padding: var(--vu-space-half) var(--vu-space-1-5);
     border-radius: var(--vu-radius-full);
+    font-size: var(--vu-font-size-xs);
+    line-height: var(--vu-line-height-snug);
     font-weight: var(--vu-font-weight-medium);
     font-variant-numeric: tabular-nums;
     --stat-change-bg: var(--vu-color-fill-secondary);

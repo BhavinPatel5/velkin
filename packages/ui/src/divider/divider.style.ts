@@ -15,8 +15,8 @@ export const dividerStyles = css`
     /* --divider-length is intentionally not declared: unset, a vertical divider is block-size:auto
        and stretches to its flex / grid row. A percentage only resolves against a definite height
        (a stretched flex item never gets one), which collapsed the line to 0px. */
-    /* Lines up with row / panel text: list rows relay --li-pad-x, panels use 14px. */
-    --divider-inset: var(--li-pad-x, var(--vu-space-3-5));
+    /* Lines up with row / panel text: list rows relay --li-pad-x, panels use 16px. */
+    --divider-inset: var(--li-pad-x, var(--vu-space-4));
   }
 
   :host([orientation="vertical"]) {
@@ -39,8 +39,6 @@ export const dividerStyles = css`
     color: inherit;
   }
 
-  /* Painted as a fill, not a border: browsers round borders under 1px up to 1px, but a half-pixel box
-     paints one device pixel on a 2x screen (hairline). */
   :host(:not([orientation="vertical"])) [part="divider"] {
     inline-size: 100%;
     block-size: var(--divider-thickness);
@@ -63,19 +61,6 @@ export const dividerStyles = css`
 
   :host([inset][orientation="vertical"]) {
     padding-block: var(--divider-inset);
-  }
-
-  /* Separators are a one-device-pixel hairline: the 1px line is divided by the pixel ratio
-     on dense screens (1x keeps 1px, which is already one device pixel). */
-  @media (min-resolution: 2dppx) {
-    :host {
-      --divider-thickness: calc(var(--vu-border-width) / 2);
-    }
-  }
-  @media (min-resolution: 3dppx) {
-    :host {
-      --divider-thickness: calc(var(--vu-border-width) / 3);
-    }
   }
 
   @media (prefers-contrast: more) {

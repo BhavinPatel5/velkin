@@ -33,7 +33,7 @@ export type { VuLinkColor, VuLinkSize, VuLinkUnderline } from "./link.types.js";
  * @property {string} rel - Anchor `rel`. Default: `noopener noreferrer` when it opens a new tab.
  * @property {string | boolean | undefined} download - Downloads instead of opening; a string is the file name.
  * @property {boolean} external - Adds the external-link icon and opens a new tab unless `target` says otherwise. Default: `false`.
- * @property {VuLinkUnderline} underline - When the underline shows. Default: `"always"`.
+ * @property {VuLinkUnderline} underline - When the underline shows. Default: `"hover"`.
  * @property {VuLinkColor} color - Text colour; `default` takes the surrounding colour. Default: `"primary"`.
  * @property {VuLinkSize} size - Sets the text size of a link on its own; empty takes the surrounding size and flows with the text. Default: `""`.
  * @property {boolean} disabled - Not a link target any more: no address, no focus. Default: `false`.
@@ -70,7 +70,7 @@ export class VuLink extends LitElement {
   /** Adds the external-link icon and opens a new tab unless `target` says otherwise. */
   @property({ type: Boolean, reflect: true }) external = false;
   /** When the underline shows. */
-  @property({ type: String, reflect: true }) underline: VuLinkUnderline = "always";
+  @property({ type: String, reflect: true }) underline: VuLinkUnderline = "hover";
   /** Text colour; `default` takes the surrounding colour. */
   @property({ type: String, reflect: true }) color: VuLinkColor = "primary";
   /** Text size for a link on its own; empty takes the surrounding size. */

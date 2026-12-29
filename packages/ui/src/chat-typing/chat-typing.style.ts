@@ -10,11 +10,8 @@ export const chatTypingStyles = css`
     display: inline-flex;
     gap: var(--vu-space-1);
     align-items: center;
-    padding: var(--vu-space-2) var(--vu-space-3);
-    /* Same filled bubble as a message, with no outline. */
-    background: var(--vu-color-fill-secondary);
-    border-radius: var(--vu-radius-lg);
-    border-start-start-radius: var(--vu-radius-sm);
+    /* Bare dots: a reply has no bubble either. */
+    padding-block: var(--vu-space-2);
   }
 
   [part="dots"] i {

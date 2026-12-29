@@ -68,6 +68,7 @@ export type InputRenderHost = {
   isInvalid: boolean;
   isFileInput: boolean;
   isTextarea: boolean;
+  isSearch: boolean;
   isPassword: boolean;
   isNumberInput: boolean;
   isPickerType: boolean;
@@ -119,7 +120,12 @@ export function renderInput(host: InputRenderHost): TemplateResult {
             @click=${(event: Event) => host.onAffixActivate("start", event)}
             @keydown=${(event: KeyboardEvent) => host.onAffixKeydown("start", event)}
           >
-            <slot name="start"></slot>
+            <slot name="start"
+              >${when(
+                host.isSearch,
+                () => html`<vu-icon .icon=${ICONS.search} aria-hidden="true"></vu-icon>`,
+              )}</slot
+            >
           </span>
 
           ${

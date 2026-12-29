@@ -195,7 +195,7 @@ export class VuModelSelector extends LitElement {
           part="model-trigger"
           variant="ghost"
           size=${this.size}
-          radius="md"
+          radius="full"
           label=${current ? `${modelName}: ${current.label}` : modelName}
           ?disabled=${this.disabled || !this.models.length}
         >
@@ -225,7 +225,7 @@ export class VuModelSelector extends LitElement {
                 part="effort-trigger"
                 variant="ghost"
                 size=${this.size}
-                radius="md"
+                radius="full"
                 label=${`${effortName}: ${effort.label}`}
                 ?disabled=${this.disabled}
               >

@@ -483,14 +483,20 @@ export class VuChatComposer extends LitElement {
                     ${
                       menu.trigger === "@"
                         ? html`<vu-icon
-                              class="option-icon"
-                              icon=${CONTEXT_KIND_ICON[o.kind ?? "file"]}
-                              aria-hidden="true"
-                            ></vu-icon
-                            ><span class="option-label">${o.label}</span>`
-                        : html`<span class="option-command">/${o.value}</span>`
+                            class="option-icon"
+                            icon=${CONTEXT_KIND_ICON[o.kind ?? "file"]}
+                            aria-hidden="true"
+                          ></vu-icon>`
+                        : nothing
                     }
-                    ${o.detail ? html`<span class="option-detail">${o.detail}</span>` : nothing}
+                    <span class="option-text">
+                      ${
+                        menu.trigger === "@"
+                          ? html`<span class="option-label">${o.label}</span>`
+                          : html`<span class="option-command">/${o.value}</span>`
+                      }
+                      ${o.detail ? html`<span class="option-detail">${o.detail}</span>` : nothing}
+                    </span>
                   </li>`,
               )}
             </ul>`
@@ -606,7 +612,7 @@ export class VuChatComposer extends LitElement {
                       ?disabled=${this.disabled || !this._draft.trim()}
                       @click=${this._onSendClick}
                     >
-                      <vu-icon class="send-glyph" icon=${ICONS.send}></vu-icon>
+                      <vu-icon class="send-glyph" icon=${ICONS.arrowUp}></vu-icon>
                     </vu-button>`
               }</span
             >

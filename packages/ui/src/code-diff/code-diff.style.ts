@@ -39,7 +39,7 @@ export const codeDiffStyles = [
     [part="base"] {
       background: var(--vu-color-surface);
       border: var(--vu-border-width) solid var(--vu-color-border);
-      border-radius: var(--vu-radius-lg);
+      border-radius: var(--vu-radius-xl);
       overflow: hidden;
     }
 

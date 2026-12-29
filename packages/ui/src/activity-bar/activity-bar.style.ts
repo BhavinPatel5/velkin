@@ -52,17 +52,17 @@ export const activityBarStyles = css`
       color var(--vu-duration-fast) var(--vu-ease-out-cubic);
   }
 
-  /* The shown view: soft accent tile with an accent icon, as a sidebar selection. */
+  /* The shown view: the neutral fill, as a sidebar selection. */
   [part="item"].pressed {
-    background: var(--vu-color-accent-soft);
-    color: var(--vu-color-accent-soft-foreground);
+    background: var(--vu-color-fill);
+    color: var(--vu-color-foreground);
     transition-property: color;
   }
 
   /* The tile on its way to the pressed view; the views leave theirs out meanwhile. */
   .mark {
     border-radius: var(--vu-radius-md);
-    background: var(--vu-color-accent-soft);
+    background: var(--vu-color-fill);
   }
   [data-gliding] [part="item"] {
     transition-property: color;

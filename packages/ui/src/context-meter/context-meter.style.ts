@@ -27,7 +27,7 @@ export const contextMeterStyles = css`
     align-items: center;
     gap: var(--vu-space-1);
     padding: var(--vu-space-half) var(--vu-space-1);
-    border-radius: var(--vu-radius-sm);
+    border-radius: var(--vu-radius-full);
     color: var(--vu-color-muted);
     font-size: var(--vu-font-size-xs);
     font-weight: var(--vu-font-weight-normal);

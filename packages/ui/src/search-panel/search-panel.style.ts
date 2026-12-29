@@ -93,8 +93,7 @@ export const searchPanelStyles = css`
   ${targetHitBox(".opt")}
 
   .opt[aria-pressed="true"] {
-    border-color: var(--vu-color-accent);
-    background: color-mix(in oklab, var(--vu-color-accent) 14%, transparent);
+    background: var(--vu-color-accent-soft);
     color: var(--vu-color-accent-soft-foreground);
   }
 

@@ -20,15 +20,13 @@ export const chipStyles = css`
     line-height: var(--vu-line-height-snug);
     vertical-align: middle;
 
-    /* Neutral solid is one step stronger than neutral soft (surface-secondary), matching
-       vu-button, so solid and soft stay distinct with the default intent. */
     --chip-strong: var(--vu-color-default-strong);
     --chip-strong-fg: var(--vu-color-default-foreground);
     /* Gray style: translucent neutral fill (fill scale), same recipe as vu-button. */
-    --chip-soft: var(--vu-color-fill);
+    --chip-soft: var(--vu-color-default);
     --chip-soft-fg: var(--vu-color-foreground);
     --chip-strong-hover: var(--vu-color-default-strong-hover);
-    --chip-soft-hover: color-mix(in oklab, var(--vu-color-foreground) 16%, transparent);
+    --chip-soft-hover: var(--vu-color-default-strong-hover);
 
     --chip-bg: var(--chip-soft);
     --chip-fg: var(--chip-soft-fg);
@@ -36,20 +34,20 @@ export const chipStyles = css`
     --chip-border: var(--vu-border-width) solid transparent;
     --chip-shadow: none;
 
-    /* Compact control contract: 24 / 28 / 32px at sm / md / lg (one height per size; padding never
+    /* Compact control contract: 20 / 24 / 28px at sm / md / lg (one height per size; padding never
        grows it). */
     --chip-block-size: var(--vu-csm-compact-min-block-size);
     --chip-gap: var(--vu-space-1);
-    --chip-px: var(--vu-space-2);
-    --chip-font-size: var(--vu-font-size-sm);
-    --chip-icon-size: var(--vu-font-size-md);
+    --chip-px: var(--vu-space-2-5);
+    --chip-font-size: var(--vu-font-size-xs);
+    --chip-icon-size: var(--vu-font-size-sm);
     --chip-radius: var(--vu-radius-full);
-    --chip-spinner-size: var(--vu-font-size-md);
+    --chip-spinner-size: var(--vu-font-size-sm);
 
     /* Dismiss: a concentric circle one 4px inset inside the pill; the hit box reaches
        --vu-target-min through the shared icon-button module. */
     --chip-close-size: calc(var(--chip-block-size) - var(--vu-space-2));
-    --chip-close-icon: var(--vu-font-size-sm);
+    --chip-close-icon: var(--vu-font-size-xs);
 
     --icon-button-size: var(--chip-close-size);
     --icon-button-icon-size: var(--chip-close-icon);
@@ -59,27 +57,27 @@ export const chipStyles = css`
 
   :host([size="sm"]) {
     --chip-gap: var(--vu-space-1);
-    --chip-px: var(--vu-space-2);
+    --chip-px: var(--vu-space-1-5);
     --chip-font-size: var(--vu-font-size-xs);
-    --chip-icon-size: var(--vu-font-size-sm);
-    --chip-spinner-size: var(--vu-font-size-sm);
+    --chip-icon-size: var(--vu-font-size-xs);
+    --chip-spinner-size: var(--vu-font-size-xs);
     --chip-close-icon: var(--vu-font-size-xs);
   }
   :host([size="md"]) {
     --chip-gap: var(--vu-space-1);
     --chip-px: var(--vu-space-2-5);
+    --chip-font-size: var(--vu-font-size-xs);
+    --chip-icon-size: var(--vu-font-size-sm);
+    --chip-spinner-size: var(--vu-font-size-sm);
+    --chip-close-icon: var(--vu-font-size-xs);
+  }
+  :host([size="lg"]) {
+    --chip-gap: var(--vu-space-1);
+    --chip-px: var(--vu-space-3-5);
     --chip-font-size: var(--vu-font-size-sm);
     --chip-icon-size: var(--vu-font-size-md);
     --chip-spinner-size: var(--vu-font-size-md);
     --chip-close-icon: var(--vu-font-size-sm);
-  }
-  :host([size="lg"]) {
-    --chip-gap: var(--vu-space-1-5);
-    --chip-px: var(--vu-space-3);
-    --chip-font-size: var(--vu-font-size-md);
-    --chip-icon-size: var(--vu-font-size-lg);
-    --chip-spinner-size: var(--vu-font-size-lg);
-    --chip-close-icon: var(--vu-font-size-md);
   }
 
   :host([color="primary"]) {
@@ -198,15 +196,11 @@ export const chipStyles = css`
     justify-content: center;
   }
 
-  :host([selected]) .chip {
-    box-shadow: var(--vu-shadow-inset-pressed);
-  }
-
-  /* Selected (filter tokens): never a colour change alone — a leading checkmark and
-     semibold text come with it. A neutral chip turns accent-tinted; a coloured soft chip (already
+  /* Selected (filter tokens): never a colour change alone — a leading checkmark comes
+     with it. A neutral chip turns accent-tinted; a coloured soft chip (already
      tinted at rest) turns to its solid fill; a solid chip deepens. */
   :host([selected]) [part="control"] {
-    font-weight: var(--vu-font-weight-semibold);
+    font-weight: var(--vu-font-weight-medium);
   }
   :host([selected][variant="soft"]) .chip {
     background: var(--chip-strong);
@@ -221,11 +215,6 @@ export const chipStyles = css`
 
   :host([selected][variant="solid"]) .chip {
     background: var(--chip-strong-hover);
-  }
-
-  /* Press reads stronger than hover: the shared pressed tint over the current fill. */
-  .chip.interactive:active:not(:has([part="close"]:active)) {
-    background-image: linear-gradient(var(--vu-color-active-tint), var(--vu-color-active-tint));
   }
 
   [part="control"] {
@@ -273,7 +262,7 @@ export const chipStyles = css`
     box-shadow: var(--vu-focus-ring);
   }
   :host([selected]) .chip:has(> [part="control"]:focus-visible) {
-    box-shadow: var(--vu-shadow-inset-pressed), var(--vu-focus-ring);
+    box-shadow: var(--vu-focus-ring);
   }
 
   /* Press scales the pill surface, not the label inside it. */
@@ -310,17 +299,16 @@ export const chipStyles = css`
     :host([variant="soft"]:not([disabled]):not([loading]):not([selected])) .chip:hover {
       background: var(--chip-soft-hover);
     }
-    /* Selected + hover: the shared active tint layered over the selected fill. */
+    /* Selected + hover: the hover step of the selected fill. */
     :host([selected][variant="solid"]:not([disabled]):not([loading])) .chip:hover {
-      background:
-        linear-gradient(var(--vu-color-active-tint), var(--vu-color-active-tint)),
-        var(--chip-strong-hover);
+      background: var(--chip-strong-hover);
     }
     :host([selected][variant="soft"]:not([disabled]):not([loading])) .chip:hover {
-      background:
-        linear-gradient(var(--vu-color-active-tint), var(--vu-color-active-tint)),
-        var(--chip-soft-hover);
-      color: var(--chip-soft-fg);
+      background: var(--chip-strong-hover);
+    }
+    :host([selected][variant="soft"]:not([color]):not([disabled]):not([loading])) .chip:hover,
+    :host([selected][variant="soft"][color="default"]:not([disabled]):not([loading])) .chip:hover {
+      background: var(--vu-color-accent-soft-hover);
     }
     :host(:not([selected])) .chip.interactive:hover [part="control"] {
       text-decoration: none;

@@ -4,7 +4,7 @@ export const linkStyles = css`
   /* Inline and without a line height of its own, so a paragraph keeps its lines. */
   :host {
     display: inline;
-    --link-color: var(--vu-color-accent-text);
+    --link-color: var(--vu-color-foreground);
     --link-gap: 0.25em;
   }
 
@@ -37,12 +37,21 @@ export const linkStyles = css`
 
   [part="base"] {
     color: var(--link-color);
+    font-weight: var(--vu-font-weight-medium);
     border-radius: var(--vu-radius-sm);
     text-decoration-line: underline;
     text-decoration-thickness: from-font;
     text-decoration-color: color-mix(in oklab, currentColor 50%, transparent);
-    text-underline-offset: 0.2em;
+    text-underline-offset: 0.25em;
     transition: text-decoration-color var(--vu-duration-fast) var(--vu-ease-out-cubic);
+    --link-line: currentColor;
+  }
+  /* A link that is plain at rest gets a quiet line on hover and a firmer one while pressed. */
+  :host([underline="hover"]) [part="base"] {
+    --link-line: color-mix(in oklab, var(--vu-color-muted) 50%, transparent);
+  }
+  :host([underline="hover"]) [part="base"]:active {
+    --link-line: var(--vu-color-muted);
   }
 
   :host([color="default"]) [part="base"] {
@@ -76,7 +85,7 @@ export const linkStyles = css`
       /* Room for a line below the text box, without changing the layout. */
       padding-block-end: 0.15em;
       margin-block-end: -0.15em;
-      background: linear-gradient(currentColor, currentColor) no-repeat 0 100% / 0 0.45em;
+      background: linear-gradient(var(--link-line), var(--link-line)) no-repeat 0 100% / 0 0.45em;
       -webkit-background-clip: text;
       background-clip: text;
       transition: background-size var(--vu-duration-fast) var(--vu-ease-out-cubic);
@@ -88,7 +97,7 @@ export const linkStyles = css`
 
   @media (hover: hover) {
     :host(:not([underline="none"])) [part="base"][href]:hover {
-      text-decoration-color: currentColor;
+      text-decoration-color: var(--link-line);
       /* Takes over when the line is drawn; browsers that do not cut it out get it from here. */
       transition-delay: var(--vu-duration-normal);
     }
@@ -97,13 +106,9 @@ export const linkStyles = css`
       transition-duration: var(--vu-duration-slow);
     }
   }
-  :host(:not([underline="none"])) [part="base"][href]:focus-visible {
+  :host([underline="always"]) [part="base"][href]:focus-visible {
     text-decoration-color: currentColor;
     transition: none;
-  }
-
-  [part="base"][href]:active {
-    opacity: var(--vu-opacity-subtle);
   }
 
   [part="base"]:focus-visible {
@@ -134,6 +139,8 @@ export const linkStyles = css`
   [part="icon"] {
     margin-inline-start: var(--link-gap);
     font-size: 0.875em;
+    /* Smaller than the text, so it needs less than the icon's own drop to sit level with it. */
+    vertical-align: -0.1em;
   }
 
   /* Keeps the hidden text in the scroll box of the link; against the page it would lengthen it. */

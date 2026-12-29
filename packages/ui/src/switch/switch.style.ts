@@ -12,9 +12,6 @@ import { surfaceToneInteractionHost } from "../internals/styles/surface-tone-int
  * Track paint comes from `selectionToggle` (hover matrix, press, focus, invalid edge, 24px hit
  * box, hint indent under the label, PRM, contrast and forced colours). This file keeps track /
  * thumb geometry, thumb travel and the intent → `--toggle-*` mapping.
- *
- * Unchecked thumb uses the 3:1 control border so the off state is perceivable on any surface
- *; checked thumb uses the intent foreground on the filled track.
  */
 export const switchStyles = css`
   ${fieldValidationStyles}
@@ -28,43 +25,41 @@ export const switchStyles = css`
     position: relative;
     font-family: var(--vu-font-sans);
     font-size: var(--vu-csm-action-font-size);
-    font-weight: var(--vu-font-weight-normal);
+    font-weight: var(--vu-font-weight-medium);
     line-height: var(--vu-line-height-snug);
     letter-spacing: var(--vu-letter-spacing-normal);
     -webkit-tap-highlight-color: transparent;
 
-    /* On = system green. */
-    --sw-strong: var(--vu-color-success);
+    --sw-strong: var(--vu-color-accent);
     --sw-strong-fg: var(--vu-white);
-    --sw-strong-hover: var(--vu-color-success-hover);
+    --sw-strong-hover: var(--vu-color-accent-hover);
 
-    /* Geometry at md: 43 × 26 track, 22 thumb, 2px inset (1px padding + 1px transparent border).
-       The thumb is always white with a soft shadow, on and off. */
-    --switch-track-h: calc(var(--vu-spacing) * 6.5);
+    /* Geometry at md: 40 × 20 track, 22 × 16 pill thumb, 2px inset (1px padding + 1px transparent
+       border). The thumb is always white with a soft shadow, on and off. */
+    --switch-track-h: var(--vu-space-5);
     --switch-inset: var(--vu-border-width);
-    /* Label-to-track gap 8 (6 / 10 at sm / lg), as vu-checkbox / vu-radio. */
-    --switch-gap: var(--vu-space-2);
+    --switch-gap: var(--vu-space-3);
     --switch-thumb: calc(
       var(--switch-track-h) - (var(--switch-inset) * 2) - (var(--vu-border-width) * 2)
     );
-    --switch-track-w: calc(var(--switch-track-h) * 1.645);
+    --switch-thumb-w: calc(var(--switch-thumb) * 1.375);
+    --switch-track-w: calc(var(--switch-track-h) * 2);
     --switch-travel: calc(
-      var(--switch-track-w) - var(--switch-thumb) - (var(--switch-inset) * 2) -
+      var(--switch-track-w) - var(--switch-thumb-w) - (var(--switch-inset) * 2) -
         (var(--vu-border-width) * 2)
     );
     --switch-thumb-bg: var(--vu-white);
     --switch-thumb-checked-bg: var(--vu-white);
-    /* Falls straight down with a negative spread so it never haloes past the track edge. */
-    --switch-thumb-shadow: 0 3px 4px -2px var(--vu-shadow-key);
+    --switch-thumb-shadow: 0 1px 2px 0 var(--vu-shadow-key);
     --switch-thumb-checked-shadow: var(--switch-thumb-shadow);
 
     /* selectionToggle knobs */
     --toggle-accent: var(--sw-strong);
     --toggle-accent-hover: var(--sw-strong-hover);
     --toggle-accent-fg: var(--sw-strong-fg);
-    /* Off track: translucent neutral, no stroke. */
-    --toggle-bg: color-mix(in oklab, var(--vu-color-foreground) 16%, transparent);
-    --toggle-bg-hover: color-mix(in oklab, var(--vu-color-foreground) 22%, transparent);
+    /* Off track: the neutral fill, no stroke. */
+    --toggle-bg: var(--vu-color-default);
+    --toggle-bg-hover: color-mix(in oklab, var(--vu-color-default) 80%, transparent);
     --toggle-border-color: transparent;
     --toggle-border-color-hover: transparent;
     --toggle-checked-border-color: transparent;
@@ -75,15 +70,13 @@ export const switchStyles = css`
     --toggle-glyph-duration: var(--vu-duration-enter);
   }
 
-  /* sm = compact (≈ 33 × 20); lg = the 51 × 31 touch size. */
+  /* 32 × 16 and 48 × 24. */
   :host([size="sm"]) {
-    --switch-track-h: calc(var(--vu-spacing) * 5);
-    --switch-gap: var(--vu-space-1-5);
+    --switch-track-h: var(--vu-space-4);
   }
 
   :host([size="lg"]) {
-    --switch-track-h: calc(var(--vu-spacing) * 7.75);
-    --switch-gap: var(--vu-space-2-5);
+    --switch-track-h: var(--vu-space-6);
   }
 
   :host([disabled]) {
@@ -130,12 +123,10 @@ export const switchStyles = css`
     line-height: var(--vu-line-height-snug);
   }
 
-  /* Order: label leads, the switch trails. Given a width (a settings row), the track sits at
-     the trailing edge; shrink-wrapped, it follows the label at the gap. DOM order is unchanged. */
+  /* The track leads and the label follows it, as in vu-checkbox and vu-radio. */
   .swx {
     display: inline-flex;
     flex: 1 1 auto;
-    justify-content: space-between;
     align-items: center;
     gap: var(--switch-gap);
     margin: 0;
@@ -165,7 +156,6 @@ export const switchStyles = css`
 
   /* Geometry only; fill and edge colours come from selectionToggle. */
   .track {
-    order: 1;
     position: relative;
     display: inline-flex;
     flex-shrink: 0;
@@ -184,7 +174,7 @@ export const switchStyles = css`
   .thumb {
     flex-shrink: 0;
     box-sizing: border-box;
-    inline-size: var(--switch-thumb);
+    inline-size: var(--switch-thumb-w);
     block-size: var(--switch-thumb);
     border-radius: var(--vu-radius-full);
     background-color: var(--switch-thumb-bg);
@@ -211,12 +201,6 @@ export const switchStyles = css`
     glyph: ".thumb",
     hint: ".switch-hint, .error-message",
   })}
-
-  /* The label leads, so hint / error line up with it: no indent past the track. */
-  .switch-hint,
-  .error-message {
-    padding-inline-start: 0;
-  }
 
   /* Thumb paint changes with its travel (the module only lists transforms for the glyph). */
   .swx .thumb {

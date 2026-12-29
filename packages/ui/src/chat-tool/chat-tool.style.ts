@@ -33,12 +33,12 @@ export const chatToolStyles = [
       display: none !important;
     }
 
-    /* A quiet card: the surface fill with a hairline, one radius step below panels. */
+    /* A quiet outline on the page itself, no fill. */
     [part="base"] {
       position: relative;
-      background: var(--vu-color-surface);
+      background: transparent;
       border: var(--vu-border-width) solid var(--vu-color-border);
-      border-radius: var(--vu-radius-lg);
+      border-radius: var(--vu-radius-xl);
       overflow: hidden;
     }
 
@@ -72,6 +72,13 @@ export const chatToolStyles = [
 
     ${forcedColorsFocusRing('[part="header"]:focus-visible', "calc(-1 * var(--vu-border-width-emphasis))")}
 
+    /* Done is a green outline check, so a finished call stays quiet. */
+    .run-mark .mark[data-mark="complete"] {
+      border: 1.5px solid currentColor;
+      background: transparent;
+      color: var(--vu-color-success-text);
+    }
+
     .run-mark {
       display: grid;
       place-items: center;
@@ -102,6 +109,8 @@ export const chatToolStyles = [
       white-space: nowrap;
       font-family: var(--vu-font-mono);
       font-size: 0.92em;
+      /* Shorter than the verb's line, so the mono font does not push the row off centre. */
+      line-height: 1.25;
       color: var(--vu-color-foreground);
       direction: ltr;
     }

@@ -1,8 +1,10 @@
 import { css } from "lit";
 import { forcedColorsFocusRing } from "../internals/styles/forced-colors.css.js";
 import { targetHitBox } from "../internals/styles/icon-button.css.js";
+import { pressFeedback, pressFeedbackTokens } from "../internals/styles/press-feedback.css.js";
 
 export const chatHistoryStyles = css`
+  ${pressFeedbackTokens}
   :host {
     display: block;
     font-family: var(--vu-font-sans);
@@ -140,7 +142,7 @@ export const chatHistoryStyles = css`
     margin-inline-end: var(--vu-space-1);
     padding: 0;
     border: 0;
-    border-radius: calc(var(--vu-radius) * 0.8);
+    border-radius: var(--vu-radius-full);
     background: transparent;
     color: var(--vu-color-muted);
     cursor: pointer;
@@ -188,4 +190,6 @@ export const chatHistoryStyles = css`
     margin: var(--vu-space-3) var(--vu-space-2);
     color: var(--vu-color-muted);
   }
+
+  ${pressFeedback(".delete")}
 `;

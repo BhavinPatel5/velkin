@@ -74,18 +74,19 @@ export const breadcrumbStyles = css`
   }
 
   :host([size="sm"]) {
-    --breadcrumb-item-gap: var(--vu-spacing);
+    --breadcrumb-item-gap: 0px;
     --bc-ellipsis-size: var(--vu-target-min);
     --breadcrumb-size-icon: 1em;
     font-size: var(--vu-font-size-xs);
   }
 
   :host([size="md"]) {
+    --breadcrumb-item-gap: 1px;
     font-size: var(--vu-font-size-sm);
   }
 
   :host([size="lg"]) {
-    --breadcrumb-item-gap: calc(var(--vu-spacing) * 2);
+    --breadcrumb-item-gap: var(--vu-space-half);
     --bc-ellipsis-size: calc(var(--vu-spacing) * 7);
     font-size: var(--vu-font-size-md);
   }

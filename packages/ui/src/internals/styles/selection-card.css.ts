@@ -97,11 +97,10 @@ export function selectionCard(control: string): CSSResult {
       grid-column: 2;
       min-inline-size: 0;
       margin-block-start: var(--vu-space-half);
-      font-size: var(--vu-font-size-sm);
-      overflow-wrap: anywhere;
-    }
-    :host([size="sm"]) .card [part="description"] {
+      color: var(--vu-color-muted);
       font-size: var(--vu-font-size-xs);
+      font-weight: var(--vu-font-weight-normal);
+      overflow-wrap: anywhere;
     }
 
     @media (hover: hover) {

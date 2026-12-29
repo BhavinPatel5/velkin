@@ -14,7 +14,9 @@ export const iconStyles = css`
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    vertical-align: middle;
+    /* In a line of text: the middle of the icon on the middle of the capitals ('middle' uses the
+       small letters and sits too low). No effect in a flex or grid row. */
+    vertical-align: -0.15em;
     line-height: 0;
   }
 

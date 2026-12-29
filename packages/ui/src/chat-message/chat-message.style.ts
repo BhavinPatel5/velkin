@@ -65,7 +65,7 @@ export const chatMessageStyles = css`
 
   [part="base"] {
     display: flex;
-    align-items: flex-end;
+    align-items: flex-start;
     gap: var(--chat-msg-gap);
     max-inline-size: 100%;
   }
@@ -80,7 +80,6 @@ export const chatMessageStyles = css`
 
   [part="avatar"] {
     flex: none;
-    margin-block-end: var(--vu-space-half);
   }
 
   /* In a very narrow panel the text gets the whole width; the name above still says who wrote it. */
@@ -158,6 +157,20 @@ export const chatMessageStyles = css`
     font-size: var(--vu-font-size-xs);
     line-height: var(--vu-line-height-sm, 1.35);
     color: var(--chat-msg-meta);
+  }
+
+  /* Beside an avatar the name line is as tall as the avatar, so the two share one centre. */
+  [part="base"]:not(.narrow) > [part="avatar"].has-fallback + [part="stack"],
+  :host([data-vu-slots~="avatar"]) [part="base"]:not(.narrow) > [part="stack"] {
+    --chat-msg-header-size: 2rem;
+    --chat-msg-header-pull: var(--vu-space-1);
+  }
+
+  [part="header"] {
+    align-content: center;
+    min-block-size: var(--chat-msg-header-size, auto);
+    /* The taller line already holds the space below the name. */
+    margin-block-end: calc(-1 * var(--chat-msg-header-pull, 0px));
   }
 
   [part="header"] > span {

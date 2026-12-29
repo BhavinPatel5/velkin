@@ -23,7 +23,7 @@ export const listItemStyles = css`
     --li-gap: var(--vu-space-3);
     /* (row height - line box) / 2, so padding never makes a one-line row taller than its token. */
     --li-pad-y: var(--vu-space-2);
-    --li-pad-x: var(--vu-space-3-5);
+    --li-pad-x: var(--vu-space-4);
     --li-fs: var(--vu-font-size-sm);
     --li-hint-fs: var(--vu-font-size-xs);
     --li-line: var(--vu-line-height-sm);
@@ -35,8 +35,8 @@ export const listItemStyles = css`
     /* Trailing disclosure chevron on link rows: the tertiary label (lighter than muted). */
     --li-chevron-fg: color-mix(in oklab, var(--vu-color-muted) 60%, transparent);
     --li-hover-bg: var(--surface-tone-hover, var(--vu-color-surface-hover));
-    --li-selected-bg: var(--vu-color-accent-soft);
-    --li-selected-fg: var(--vu-color-accent-soft-foreground);
+    --li-selected-bg: transparent;
+    --li-selected-fg: var(--li-fg);
     --li-selected-edge: var(--vu-color-accent);
     --li-focus-shadow: var(--vu-focus-ring-inset);
     --li-avatar-size: var(--vu-csm-action-min-block-size);
@@ -45,6 +45,8 @@ export const listItemStyles = css`
     --row-hover-bg: var(--li-hover-bg);
     --row-selected-bg: var(--li-selected-bg);
     --row-selected-fg: var(--li-selected-fg);
+    --row-selected-hover-bg: var(--li-hover-bg);
+    --row-press-scale: 0.98;
     --row-indicator-color: var(--li-selected-edge);
     --row-focus-ring: var(--li-focus-shadow);
   }
@@ -88,26 +90,23 @@ export const listItemStyles = css`
   [part="subheader"] {
     display: block;
     font-size: var(--vu-font-size-xs);
-    font-weight: var(--vu-font-weight-semibold);
+    font-weight: var(--vu-font-weight-medium);
     line-height: var(--vu-line-height-xs);
-    letter-spacing: var(--vu-letter-spacing-wide);
-    text-transform: uppercase;
     text-align: start;
     color: var(--vu-color-muted);
-    padding: var(--vu-space-2) var(--li-pad-x);
-    background: var(--vu-color-surface-secondary);
-    /* Hairline rules above and below the band (inset shadows: borders cannot go under 1px). The top
-       one closes the group above and paints over the previous row's inset separator. */
-    box-shadow:
-      inset 0 calc(-1 * var(--li-hairline)) 0 var(--li-border),
-      0 calc(-1 * var(--li-hairline)) 0 var(--li-border);
+    padding: var(--vu-space-2) var(--li-pad-x) var(--vu-space-1);
+    /* Rows scroll under the heading while it sticks. */
+    background: var(--vu-color-surface);
+    /* A hairline closes the group above (an inset shadow: borders cannot go under 1px) and paints
+       over the previous row's inset separator. */
+    box-shadow: 0 calc(-1 * var(--li-hairline)) 0 var(--li-border);
     position: sticky;
     top: 0;
     z-index: 1;
   }
 
   :host(:first-child) [part="subheader"] {
-    box-shadow: inset 0 calc(-1 * var(--li-hairline)) 0 var(--li-border);
+    box-shadow: none;
   }
 
   @media (min-resolution: 2dppx) {
@@ -240,13 +239,13 @@ export const listItemStyles = css`
     display: none;
   }
 
-  /* A selected option ends with an accent checkmark (choice lists), so selection is never
+  /* A selected option ends with a checkmark (choice lists), so selection is never
      shown by colour alone. */
   .check {
     flex-shrink: 0;
     margin-inline-start: auto;
     font-size: var(--li-fs);
-    color: var(--vu-color-accent-text);
+    color: currentColor;
   }
 
   /* Rows that navigate (href) end with a tertiary disclosure chevron, as in lists. */

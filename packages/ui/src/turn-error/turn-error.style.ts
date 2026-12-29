@@ -20,7 +20,7 @@ export const turnErrorStyles = css`
     padding: var(--vu-space-3);
     /* Soft fill, no stroke (as vu-alert); the transparent edge shows in forced colours. */
     border: var(--vu-border-width) solid transparent;
-    border-radius: var(--vu-radius-lg);
+    border-radius: var(--vu-radius-xl);
     background: var(--vu-color-danger-soft);
   }
 
@@ -30,9 +30,16 @@ export const turnErrorStyles = css`
 
   .lead {
     flex: 0 0 auto;
-    margin-block-start: 1px;
+    /* As tall as one line of the text beside it, so the icon is centred on the first line. */
+    block-size: 1lh;
     color: var(--vu-color-danger-text);
-    font-size: 1.1rem;
+    font-size: inherit;
+    line-height: inherit;
+  }
+
+  .lead::part(icon) {
+    inline-size: 1.1rem;
+    block-size: 1.1rem;
   }
 
   :host([kind="rate-limit"]) .lead {

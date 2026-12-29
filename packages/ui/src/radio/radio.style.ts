@@ -29,37 +29,36 @@ export const radioStyles = css`
     position: relative;
     font-family: var(--vu-font-sans);
     font-size: var(--vu-csm-action-font-size);
-    font-weight: var(--vu-font-weight-normal);
+    font-weight: var(--vu-font-weight-medium);
     line-height: var(--vu-line-height-snug);
     letter-spacing: var(--vu-letter-spacing-normal);
     -webkit-tap-highlight-color: transparent;
 
-    --radio-ring: var(--vu-space-5);
-    /* Ring-to-label gap 8 (6 / 10 at sm / lg), same as vu-checkbox. */
-    --radio-gap: var(--vu-space-2);
-    --radio-dot: var(--vu-space-2-5);
+    --radio-ring: var(--vu-space-4);
+    --radio-gap: var(--vu-space-3);
+    --radio-dot: calc(var(--radio-ring) * 0.43);
 
     /* selectionToggle knobs */
     --toggle-accent: var(--rd-strong);
     --toggle-accent-hover: var(--rd-strong-hover);
     --toggle-accent-fg: var(--rd-strong-fg);
     --toggle-bg: var(--host-surface-bg);
-    --toggle-bg-hover: var(--surface-tone-hover);
+    --toggle-bg-hover: var(--vu-color-field-hover);
+    /* A chosen radio only answers to the press. */
+    --toggle-checked-bg-hover: var(--toggle-accent);
+    --toggle-press-scale: 0.95;
     --toggle-size: var(--radio-ring);
     --toggle-gap: var(--radio-gap);
     --toggle-glyph-duration: var(--vu-duration-normal);
   }
 
   :host([size="sm"]) {
-    --radio-ring: var(--vu-space-4);
-    --radio-gap: var(--vu-space-1-5);
-    --radio-dot: var(--vu-space-2);
+    --radio-ring: var(--vu-space-3-5);
+    --radio-gap: var(--vu-space-2);
   }
 
   :host([size="lg"]) {
-    --radio-ring: var(--vu-space-6);
-    --radio-gap: var(--vu-space-2-5);
-    --radio-dot: var(--vu-space-3);
+    --radio-ring: var(--vu-space-5);
   }
 
   :host([disabled]) {
@@ -135,10 +134,7 @@ export const radioStyles = css`
   }
 
   .radio-wrapper:not(.no-text) .ring {
-    margin-block-start: max(
-      var(--vu-space-0),
-      calc((var(--vu-line-height-snug) * 1em - var(--radio-ring)) / 2)
-    );
+    margin-block-start: max(0px, calc((var(--vu-line-height-snug) * 1em - var(--radio-ring)) / 2));
   }
 
   /* Geometry only; fill and edge colours come from selectionToggle. */

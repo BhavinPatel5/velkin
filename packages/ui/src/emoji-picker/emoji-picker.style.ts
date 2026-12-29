@@ -155,7 +155,7 @@ export const emojiPickerStyles = css`
     align-items: center;
     justify-content: center;
     block-size: 100%;
-    border-radius: var(--vu-radius-sm);
+    border-radius: var(--vu-radius-md);
     font-family: ${unsafeCSS(EMOJI_FONT)};
     font-size: var(--emoji-picker-glyph);
     line-height: 1;
@@ -167,6 +167,9 @@ export const emojiPickerStyles = css`
     transition: scale var(--vu-duration-fast) var(--vu-ease-pop);
   }
   @media (hover: hover) {
+    [part="emoji"]:hover {
+      background: var(--vu-color-default);
+    }
     [part="emoji"]:hover .glyph {
       scale: 1.2;
     }

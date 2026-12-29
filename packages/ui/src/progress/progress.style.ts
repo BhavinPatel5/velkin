@@ -49,10 +49,10 @@ export const progressStyles = css`
     font-family: var(--vu-font-sans);
     -webkit-tap-highlight-color: transparent;
 
-    /* Bars are thin: 4 / 6 / 8px. */
-    --progress-track-size: var(--vu-space-1-5);
-    --progress-radius: var(--vu-radius-full);
-    --progress-track-bg: var(--vu-color-surface-tertiary);
+    /* 4 / 8 / 12px. */
+    --progress-track-size: var(--vu-space-2);
+    --progress-radius: var(--vu-radius-sm);
+    --progress-track-bg: var(--vu-color-default);
     --progress-buffer-bg: color-mix(
       in oklab,
       var(--vu-color-foreground) 10%,
@@ -112,8 +112,9 @@ export const progressStyles = css`
     min-inline-size: 4.5ch;
     font-size: var(--vu-font-size-sm);
     font-variant-numeric: tabular-nums;
+    font-weight: var(--vu-font-weight-medium);
     line-height: var(--vu-line-height-snug);
-    color: var(--vu-color-muted);
+    color: var(--vu-color-foreground);
   }
 
   [part="mark"] {
@@ -135,7 +136,8 @@ export const progressStyles = css`
   }
 
   :host([size="lg"]) {
-    --progress-track-size: var(--vu-space-2);
+    --progress-track-size: var(--vu-space-3);
+    --progress-radius: calc(var(--vu-radius) * 0.75);
   }
 
   /* Neutral fill: the default intent text colour (>= 4.5:1 on background, both modes). */

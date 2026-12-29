@@ -35,8 +35,7 @@ export const inputStyles = css`
     --inp-min-block-size: var(--vu-csm-field-min-block-size);
     --inp-font-size: var(--vu-csm-field-font-size);
     --inp-icon-size: var(--vu-csm-field-icon-size);
-    --inp-field-gap: var(--vu-csm-field-gap);
-    --inp-rows: 6;
+    --inp-field-gap: var(--vu-space-1);
 
     --inp-bg: var(--fc-bg);
     --inp-fg: var(--fc-fg);
@@ -51,7 +50,7 @@ export const inputStyles = css`
     --field-shell-radius: var(--inp-radius);
     --field-shell-block-size: var(--inp-min-block-size);
     --field-shell-px: var(--inp-px);
-    --field-shell-gap: var(--inp-field-gap);
+    --field-shell-gap: var(--vu-csm-field-gap);
     --field-shell-icon-size: var(--inp-icon-size);
     --icon-button-icon-size: var(--inp-icon-size);
     --icon-button-fg: var(--inp-muted);
@@ -75,7 +74,7 @@ export const inputStyles = css`
   .input-label {
     display: block;
     color: var(--vu-color-foreground);
-    font-weight: var(--vu-font-weight-normal);
+    font-weight: var(--vu-font-weight-medium);
     font-size: inherit;
     cursor: default;
   }
@@ -119,10 +118,11 @@ export const inputStyles = css`
     display: none;
   }
 
-  :host:not(:has([slot="start"])) [part="start"] {
+  /* A search field starts with a magnifier unless the slot replaces it. */
+  :host(:not([type="search"])):not(:has([slot="start"])) [part="start"] {
     display: none;
   }
-  :host([data-vu-slots]:not([data-vu-slots~="start"])) [part="start"] {
+  :host([data-vu-slots]:not([data-vu-slots~="start"]):not([type="search"])) [part="start"] {
     display: none;
   }
 
@@ -148,6 +148,26 @@ export const inputStyles = css`
 
   /* The ✕ fades/grows in with the first character and out when cleared; siblings glide. */
   ${partPresence('[part="clear-button"]', { axis: "inline" })}
+
+  /* The clear button is a small filled disc. */
+  [part="clear-button"] vu-icon[part][part],
+  [part="clear-button"][part][part] vu-icon {
+    box-sizing: border-box;
+    inline-size: var(--vu-space-5);
+    block-size: var(--vu-space-5);
+    padding: var(--vu-space-0-75);
+    border-radius: var(--vu-radius-full);
+    background: var(--vu-color-default);
+    color: var(--vu-color-muted);
+  }
+  [part="clear-button"][part][part] {
+    background: transparent;
+  }
+  @media (hover: hover) {
+    [part="clear-button"][part][part]:hover vu-icon {
+      background: var(--vu-color-default-strong-hover);
+    }
+  }
 
   .container {
     position: relative;
@@ -199,7 +219,8 @@ export const inputStyles = css`
   textarea {
     line-height: var(--vu-line-height-normal);
     resize: vertical;
-    min-block-size: calc(var(--inp-rows) * 1lh);
+    /* The rows attribute sets the height; the floor keeps one line when it is dragged smaller. */
+    min-block-size: 1lh;
   }
 
   textarea[readonly] {

@@ -1,7 +1,10 @@
 import { css } from "lit";
 import { forcedColorsFocusRing } from "../internals/styles/forced-colors.css.js";
+import { pressFeedback, pressFeedbackTokens } from "../internals/styles/press-feedback.css.js";
 
 export const previewPanelStyles = css`
+  ${pressFeedbackTokens}
+
   :host {
     display: block;
     min-block-size: 0;
@@ -28,7 +31,7 @@ export const previewPanelStyles = css`
     min-block-size: 0;
     overflow: hidden;
     border: var(--vu-border-width) solid var(--vu-color-border);
-    border-radius: var(--vu-radius-lg);
+    border-radius: var(--vu-radius-xl);
     background: var(--vu-color-surface);
   }
 
@@ -49,7 +52,7 @@ export const previewPanelStyles = css`
     block-size: calc(var(--vu-spacing) * 7);
     padding: 0;
     border: 0;
-    border-radius: var(--vu-radius-sm);
+    border-radius: var(--vu-radius-full);
     background: transparent;
     color: var(--vu-color-muted);
     font-size: 0.9375rem;
@@ -79,6 +82,8 @@ export const previewPanelStyles = css`
       color: var(--vu-color-foreground);
     }
   }
+
+  ${pressFeedback(".tool:not(:disabled)")}
 
   .address-form {
     display: flex;

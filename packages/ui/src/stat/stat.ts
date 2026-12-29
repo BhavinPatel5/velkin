@@ -166,20 +166,19 @@ export class VuStat extends LitElement {
           <span part="label" id=${this._labelId}>${this.label}</span>
           <span part="actions"><slot name="actions"></slot></span>
         </div>
-        <div part="value">
-          <slot name="value"
-            ><span class="figure" ?data-rolling=${this._roll.active}
-              >${digits}${this.value}</span
-            ></slot
-          >
+        <div class="figures">
+          <div part="value">
+            <slot name="value"
+              ><span class="figure" ?data-rolling=${this._roll.active}
+                >${digits}${this.value}</span
+              ></slot
+            >
+          </div>
+          ${when(hasChange, () => this._renderChange())}
         </div>
         ${when(
-          hasChange || description,
-          () =>
-            html`<div class="trend">
-              ${when(hasChange, () => this._renderChange())}
-              ${when(description, () => html`<span part="description">${this.description}</span>`)}
-            </div>`,
+          description,
+          () => html`<div class="trend"><span part="description">${this.description}</span></div>`,
         )}
         ${when(
           showProgress,

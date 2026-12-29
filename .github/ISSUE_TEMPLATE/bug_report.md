@@ -27,7 +27,7 @@ A minimal reproduction (repository or online sandbox) is appreciated when the is
 
 - OS:
 - Browser / version:
-- `@velkin/ui` version (stable: 0.1.0):
+- `@velkin/ui` version (stable: 0.4.0):
 - Framework (Lit / React / Vue / Next.js) + version:
 
 ### Additional information

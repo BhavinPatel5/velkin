@@ -104,7 +104,7 @@ const TAB_RADII: readonly VuTabRadius[] = ["full", "md"];
  * @cssproperty --tab-item-pad - Segment button padding; overridden per `size`.
  * @cssproperty --tab-item-min-w - Segment minimum width; overridden per `size`.
  * @cssproperty --tab-item-min-h - Segment minimum height; derived from the track height.
- * @cssproperty --tab-track-block-size - Track height; follows `size` (28 / 34 / 44px at sm / md / lg).
+ * @cssproperty --tab-track-block-size - Track height; follows `size` (36 / 40 / 44px at sm / md / lg).
  * @cssproperty --tab-hover-bg - Unselected segment hover tint.
  *
  * @property {VuTabStateItem[]} states - Segment list when the default slot is empty. Default: `[]`.
@@ -112,7 +112,7 @@ const TAB_RADII: readonly VuTabRadius[] = ["full", "md"];
  * @property {string} defaultValue - Initial selection when uncontrolled. Default: `""`.
  * @property {boolean} disabled - Disables every segment. Default: `false`.
  * @property {string} label - Accessible name when no visible group label exists. Default: `""`.
- * @property {VuTabSize} size - Track height + type preset: `sm`|`md`|`lg` = 28 / 34 / 44px (same as vu-button). Default: `"md"`.
+ * @property {VuTabSize} size - Track height + type preset: `sm`|`md`|`lg` = 36 / 40 / 44px. Default: `"md"`.
  * @property {VuTabOrientation} orientation - Horizontal row or vertical stack. Default: `"horizontal"`.
  * @property {boolean} block - Fills container width; horizontal segments share space equally. Default: `false`.
  * @property {VuTabRadius} radius - Corner preset: `full` (capsule) or `md` (rounded rectangle). Default: `"full"`.
@@ -151,7 +151,7 @@ export class VuTab extends LitElement {
   /** Accessible name when no visible group label exists. */
   @property({ type: String }) label = "";
 
-  /** Track height and typography preset (28 / 34 / 44px at sm / md / lg, like vu-button). */
+  /** Track height and typography preset (36 / 40 / 44px at sm / md / lg). */
   @property({ type: String, reflect: true }) size: VuTabSize = "md";
 
   /** Horizontal row or vertical stack. */

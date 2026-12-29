@@ -40,10 +40,10 @@ export const toolbarStyles = css`
     flex-flow: column nowrap;
   }
   :host([variant="elevated"]) [part="base"] {
-    border: var(--vu-border-width) solid var(--vu-color-border);
+    border: var(--vu-border-width) solid transparent;
     background: var(--vu-color-surface);
     color: var(--vu-color-surface-foreground);
-    box-shadow: var(--vu-shadow-surface);
+    box-shadow: var(--vu-shadow-overlay);
   }
   :host([variant="soft"]) [part="base"] {
     border: var(--vu-border-width) solid transparent;

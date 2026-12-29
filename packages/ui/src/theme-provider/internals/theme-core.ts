@@ -119,7 +119,7 @@ export const LAYOUT_DEFAULT = {
   borderWidth: "1px",
   cursorInteractive: "pointer",
   cursorDisabled: "not-allowed",
-  radius: "0.625rem",
+  radius: "0.5rem",
   tooltipDelay: "600ms",
   tooltipCloseDelay: "500ms",
 } as const;
@@ -134,11 +134,17 @@ const SCROLLBAR_DERIVED: Record<string, string> = {
 /** Per-mode derived tokens: soft intent variants plus the elevation palette. */
 const VU_DERIVED_MODE_LIGHT: Record<string, string> = {
   /** Close contact shadow. */
-  "shadow-ambient": "rgba(0, 0, 0, 0.06)",
+  "shadow-ambient": "rgba(0, 0, 0, 0.04)",
   /** Cast shadow for lifted layers (overlays, menus, popovers). */
   "shadow-key": "rgba(0, 0, 0, 0.1)",
-  /** Hairline edge that separates a layer from its backdrop; unused in light mode. */
-  "shadow-rim": "transparent",
+  /** Hairline edge that separates a card or field from its backdrop. */
+  "shadow-rim": "rgba(0, 0, 0, 0.04)",
+  /** Floating layers: a soft cast on every side, no edge line. */
+  "shadow-3":
+    "0 2px 8px 0 rgba(0, 0, 0, 0.06), 0 -6px 12px 0 rgba(0, 0, 0, 0.03), 0 14px 28px 0 rgba(0, 0, 0, 0.08)",
+  /** Translucent neutral fills: work on any backdrop. */
+  "color-fill": "color-mix(in oklab, var(--vu-color-foreground) 9%, transparent)",
+  "color-fill-secondary": "color-mix(in oklab, var(--vu-color-foreground) 5%, transparent)",
   "color-accent-soft": "color-mix(in oklab, var(--vu-color-accent) 15%, transparent)",
   "color-accent-soft-foreground":
     "color-mix(in oklab, var(--vu-color-accent) 70%, var(--vu-color-foreground) 30%)",
@@ -161,7 +167,7 @@ const VU_DERIVED_MODE_LIGHT: Record<string, string> = {
    * for colour-blind separation on the light surface; slots 2–5 sit under 3:1, so charts always
    * ship a legend and a data table view. See docs/design/charts-plan.md.
    */
-  "chart-1": "#257de0",
+  "chart-1": "#0485f7",
   "chart-2": "#f47230",
   "chart-3": "#00b894",
   "chart-4": "#f2a600",
@@ -182,11 +188,15 @@ const VU_DERIVED_MODE_LIGHT: Record<string, string> = {
   "chart-seq-7": "#0e3d7e",
 };
 
-/** Dark elevation reads through deeper black casts plus a faint light rim — never a white glow. */
+/** Dark elevation reads through a thin light rim — never a white glow. */
 const VU_DERIVED_MODE_DARK: Record<string, string> = {
-  "shadow-ambient": "rgba(0, 0, 0, 0.45)",
+  "shadow-ambient": "rgba(0, 0, 0, 0.4)",
   "shadow-key": "rgba(0, 0, 0, 0.6)",
-  "shadow-rim": "rgba(255, 255, 255, 0.06)",
+  "shadow-rim": "rgba(255, 255, 255, 0.14)",
+  /** Floating layers: a lit inner edge; the dark page swallows any cast. */
+  "shadow-3": "inset 0 0 1px 0 rgba(255, 255, 255, 0.3)",
+  "color-fill": "color-mix(in oklab, var(--vu-color-foreground) 12%, transparent)",
+  "color-fill-secondary": "color-mix(in oklab, var(--vu-color-foreground) 7%, transparent)",
   "color-accent-soft": "color-mix(in oklab, var(--vu-color-accent) 12%, transparent)",
   "color-accent-soft-foreground":
     "color-mix(in oklab, var(--vu-color-accent-text) 90%, var(--vu-color-foreground) 10%)",
@@ -205,7 +215,7 @@ const VU_DERIVED_MODE_DARK: Record<string, string> = {
   "color-success-soft-hover": "color-mix(in oklab, var(--vu-color-success) 16%, transparent)",
   "color-default-soft": "color-mix(in oklab, var(--vu-color-default) 50%, transparent)",
   /** Chart series colours, the same eight hues stepped for dark surfaces (all ≥ 3:1). */
-  "chart-1": "#338ced",
+  "chart-1": "#0485f7",
   "chart-2": "#e76624",
   "chart-3": "#00a888",
   "chart-4": "#d28e05",
@@ -224,20 +234,19 @@ const VU_DERIVED_MODE_DARK: Record<string, string> = {
 };
 
 const VU_DERIVED: Record<string, string> = {
-  "color-hover-tint": "color-mix(in oklab, currentColor 5%, transparent)",
+  "color-hover-tint": "color-mix(in oklab, currentColor 8%, transparent)",
   "color-active-tint": "color-mix(in oklab, currentColor 8%, transparent)",
-  /** Neutral solid fill: one step stronger than surface-secondary so solid vs soft stays distinct. */
-  "color-default-strong":
-    "color-mix(in oklab, var(--vu-color-default) 88%, var(--vu-color-default-foreground) 12%)",
+  /** Neutral solid fill and its hover. */
+  "color-default-strong": "var(--vu-color-default)",
   "color-default-strong-hover":
-    "color-mix(in oklab, var(--vu-color-default) 82%, var(--vu-color-default-foreground) 18%)",
+    "color-mix(in oklab, var(--vu-color-default) 96%, var(--vu-color-default-foreground) 4%)",
   "color-surface-hover":
     "color-mix(in oklab, var(--vu-color-surface) 92%, var(--vu-color-surface-foreground) 8%)",
 
   "color-surface-active":
     "color-mix(in oklab, var(--vu-color-surface) 84%, var(--vu-color-surface-foreground) 16%)",
   "color-field-hover":
-    "color-mix(in oklab, var(--vu-color-field) 96%, var(--vu-color-field-foreground) 4%)",
+    "color-mix(in oklab, var(--vu-color-field) 97%, var(--vu-color-field-foreground) 3%)",
 
   "color-field-active":
     "color-mix(in oklab, var(--vu-color-field) 86%, var(--vu-color-field-foreground) 14%)",
@@ -254,11 +263,8 @@ const VU_DERIVED: Record<string, string> = {
     "color-mix(in oklab, var(--vu-color-field-border) 75%, var(--vu-color-field-foreground) 25%)",
   "color-field-border-focus":
     "color-mix(in oklab, var(--vu-color-field-border) 60%, var(--vu-color-field-foreground) 40%)",
-  /** Hairline edge for floating panels (menus, popovers, tooltips): tinted from the overlay text, so it follows light/dark. Controls keep the stronger `--vu-color-control-border`. */
-  "color-overlay-edge": "color-mix(in oklab, var(--vu-color-overlay-foreground) 13%, transparent)",
-  /** Translucent neutral fills (fill scale): work on any backdrop, light or dark. */
-  "color-fill": "color-mix(in oklab, var(--vu-color-foreground) 12%, transparent)",
-  "color-fill-secondary": "color-mix(in oklab, var(--vu-color-foreground) 8%, transparent)",
+  /** Edge of floating panels (menus, popovers, tooltips): none, the overlay shadow separates them. */
+  "color-overlay-edge": "transparent",
   /** Chart chrome: hairline grid lines and the (slightly stronger) axis baseline. */
   "chart-grid": "color-mix(in oklab, var(--vu-color-foreground) 10%, transparent)",
   "chart-axis": "color-mix(in oklab, var(--vu-color-foreground) 26%, transparent)",
@@ -268,19 +274,21 @@ const VU_DERIVED: Record<string, string> = {
     "color-mix(in oklab, var(--vu-color-surface) 78%, var(--vu-color-surface-foreground) 22%)",
   "color-border-tertiary":
     "color-mix(in oklab, var(--vu-color-surface) 66%, var(--vu-color-surface-foreground) 34%)",
+  /** 2 / 4 / 8 / 12 / 16 / 24 at the default 8px base. */
   "radius-xs": "calc(var(--vu-radius) * 0.25)",
   "radius-sm": "calc(var(--vu-radius) * 0.5)",
   "radius-md": "calc(var(--vu-radius) * 1)",
-  "radius-lg": "calc(var(--vu-radius) * 1.25)",
-  "radius-xl": "calc(var(--vu-radius) * 1.5)",
-  "radius-2xl": "calc(var(--vu-radius) * 2)",
+  "radius-lg": "calc(var(--vu-radius) * 1.5)",
+  "radius-xl": "calc(var(--vu-radius) * 2)",
+  "radius-2xl": "calc(var(--vu-radius) * 3)",
   "radius-full": "9999px",
-  "radius-surface": "var(--vu-radius-xl)",
-  "radius-overlay": "var(--vu-radius-xl)",
-  /** Menus, pop-up lists and popovers (menus ≈ 10px, tighter than sheets and dialogs). */
-  "radius-menu": "calc(var(--vu-radius) * 1)",
-  "control-radius-sm": "var(--vu-radius-md)",
-  "control-radius-md": "calc(var(--vu-radius) * 1.2)",
+  "radius-surface": "min(32px, var(--vu-radius-2xl))",
+  "radius-overlay": "min(32px, var(--vu-radius-2xl))",
+  /** Menus and pop-up lists: a 16px row corner plus the panel padding (22px). */
+  "radius-menu": "min(32px, calc(var(--vu-radius) * 2.75))",
+  /** Fields and inline controls: one corner at every size (12px). */
+  "control-radius-sm": "calc(var(--vu-radius) * 1.5)",
+  "control-radius-md": "calc(var(--vu-radius) * 1.5)",
   "control-radius-lg": "calc(var(--vu-radius) * 1.5)",
   /** Capsule (buttons, segmented tracks, toggles, chips). */
   "control-radius-full": "var(--vu-radius-full)",
@@ -290,8 +298,6 @@ const VU_DERIVED: Record<string, string> = {
   /** Exits that leave the screen (accelerate out). */
   "ease-in-cubic": "cubic-bezier(0.55, 0.055, 0.675, 0.19)",
   "ease-linear": "linear",
-  /** Activity-indicator stepping: the eight-spoke spinner advances one spoke per step. */
-  "ease-ticks": "steps(8, end)",
   /** Under-damped spring (ζ≈0.78) as CSS linear(): only for motion that carried momentum (flicks, throws, drags). */
   "ease-spring":
     "linear(0, 0.0261, 0.0917, 0.1812, 0.2826, 0.3872, 0.4887, 0.5833, 0.6685, 0.743, 0.8065, 0.8595, 0.9027, 0.9369, 0.9635, 0.9834, 0.9979, 1.0079, 1.0143, 1.018, 1.0197, 1.0198, 1.019, 1.0175, 1.0156, 1.0135, 1.0114, 1.0094, 1.0076, 1.006, 1.0046, 1.0034, 1.0024, 1.0017, 1.001, 1.0006, 1.0002, 1, 0.9998, 0.9997, 1)",
@@ -308,7 +314,7 @@ const VU_DERIVED: Record<string, string> = {
   /** Pointer-down feedback scale (buttons, rows, chips). */
   "press-scale": "0.97",
   "tracking-title": "-0.021em",
-  "tracking-body": "-0.011em",
+  "tracking-body": "0em",
 
   /** Typography & motion (Lit components). */
   "font-sans": DEFAULT_FONT_SANS,
@@ -369,36 +375,35 @@ const VU_DERIVED: Record<string, string> = {
   "duration-slow": "300ms",
   "duration-spin": "1s",
   /** Idle loader period (skeleton pulse / shimmer, indeterminate progress). */
-  "duration-pulse": "1.8s",
+  "duration-pulse": "2s",
   /** Exits run faster than enters. */
   "duration-exit": "var(--vu-duration-fast)",
-  /** Ring flush with the control edge (no gap): use as box-shadow, or outline with offset 0. */
-  "focus-ring": "0 0 0 3px var(--vu-color-focus)",
+  /** 2px ring set off from the control by a 2px gap in the page colour: use as box-shadow. */
+  "focus-ring": "0 0 0 2px var(--vu-color-background), 0 0 0 4px var(--vu-color-focus)",
   /** Inner ring for parts inside `overflow: hidden/auto` containers (outer ring would clip). */
-  "focus-ring-inset": "inset 0 0 0 3px var(--vu-color-focus)",
+  "focus-ring-inset": "inset 0 0 0 2px var(--vu-color-focus)",
   /**
    * Elevation scale from the per-mode ambient / key / rim palette. Every level is a
-   * composable shadow list (level 0 is a transparent zero shadow, never `none`).
+   * composable shadow list (level 0 is a transparent zero shadow, never `none`). Level 3 is set
+   * per mode above.
    * 1 resting raised · 2 hover / raised card · 3 dropdown / popover · 4 dialog / drawer · 5 drag.
    */
   "shadow-0": "0 0 0 0 transparent",
-  "shadow-1": "0 1px 2px 0 var(--vu-shadow-ambient), 0 0 0 1px var(--vu-shadow-rim)",
+  "shadow-1": "0 0 0 1px var(--vu-shadow-rim), 0 1px 2px 0 var(--vu-shadow-ambient)",
   "shadow-2":
     "0 1px 2px 0 var(--vu-shadow-ambient), 0 2px 6px -1px var(--vu-shadow-key), 0 0 0 1px var(--vu-shadow-rim)",
-  "shadow-3":
-    "0 4px 12px -6px var(--vu-shadow-ambient), 0 12px 30px -12px var(--vu-shadow-key), 0 0 0 1px var(--vu-shadow-rim)",
   "shadow-4":
     "0 8px 16px -8px var(--vu-shadow-ambient), 0 24px 48px -12px var(--vu-shadow-key), 0 0 0 1px var(--vu-shadow-rim)",
   "shadow-5":
     "0 12px 24px -8px var(--vu-shadow-ambient), 0 32px 64px -16px var(--vu-shadow-key), 0 0 0 1px var(--vu-shadow-rim)",
   "shadow-raised": "var(--vu-shadow-1)",
-  "shadow-modal": "var(--vu-shadow-4)",
+  "shadow-modal": "var(--vu-shadow-3)",
   "shadow-drag": "var(--vu-shadow-5)",
   /** Bottom-edge cast for stuck bars. */
   "shadow-sticky": "0 1px 2px -1px var(--vu-shadow-ambient), 0 4px 8px -4px var(--vu-shadow-key)",
   /** Pressed / selected recess. */
   "shadow-inset-pressed": "inset 0 1px 3px 0 var(--vu-shadow-key)",
-  "opacity-disabled-control": "0.6",
+  "opacity-disabled-control": "0.5",
   "opacity-faint": "0.25",
   "opacity-muted": "0.45",
   "opacity-subtle": "0.75",
@@ -417,20 +422,20 @@ const VU_DERIVED: Record<string, string> = {
   /** Tutorial / top layer. */
   "z-max": "2147483000",
   /**
-   * Size contracts — one height per size (32/40/48, 24/28/32, … at 4px spacing).
+   * Size contracts — one height per size (32/36/40, 20/24/28, … at 4px spacing).
    * Heights are authoritative: shells use `block-size`, never padding, to reach them.
    */
-  "control-height-sm": "calc(var(--vu-spacing) * 7)",
-  "control-height-md": "calc(var(--vu-spacing) * 8.5)",
-  "control-height-lg": "calc(var(--vu-spacing) * 11)",
+  "control-height-sm": "calc(var(--vu-spacing) * 8)",
+  "control-height-md": "calc(var(--vu-spacing) * 9)",
+  "control-height-lg": "calc(var(--vu-spacing) * 10)",
   /** Chips, tags, compact toggles. */
-  "control-height-compact-sm": "calc(var(--vu-spacing) * 6)",
-  "control-height-compact-md": "calc(var(--vu-spacing) * 7)",
-  "control-height-compact-lg": "calc(var(--vu-spacing) * 8)",
+  "control-height-compact-sm": "calc(var(--vu-spacing) * 5)",
+  "control-height-compact-md": "calc(var(--vu-spacing) * 6)",
+  "control-height-compact-lg": "calc(var(--vu-spacing) * 7)",
   /** List / menu / tree / table / iterator rows. */
-  "row-height-sm": "calc(var(--vu-spacing) * 7)",
+  "row-height-sm": "calc(var(--vu-spacing) * 8)",
   "row-height-md": "calc(var(--vu-spacing) * 9)",
-  "row-height-lg": "calc(var(--vu-spacing) * 11)",
+  "row-height-lg": "calc(var(--vu-spacing) * 10)",
   /** Chrome shells (navbar, menubar, appbar, adaptive-bar); condensed = one step down. */
   "chrome-height-sm": "calc(var(--vu-spacing) * 12)",
   "chrome-height-md": "calc(var(--vu-spacing) * 13)", // 52px — toolbar height
@@ -462,9 +467,9 @@ const VU_DERIVED: Record<string, string> = {
     "blur(var(--vu-overlay-blur, var(--vu-blur-none))) saturate(var(--vu-glass-saturate))",
   /** Active surface/overlay glass switches — opaque when glass is off. */
   "surface-blur": "var(--vu-blur-none)",
-  "overlay-blur": "var(--vu-blur-lg)",
+  "overlay-blur": "var(--vu-blur-none)",
   "surface-fill": "100%",
-  "overlay-fill": "80%",
+  "overlay-fill": "100%",
   /** Opt-in page atmosphere token (`--vu-background-gradient`); theme-provider does not paint it — apps set `background-image` themselves. */
   "background-gradient": "none",
   "border-primary": "var(--vu-border-width) solid var(--vu-color-border)",
@@ -522,81 +527,79 @@ const SHARED_COLORS = {
   /* Aliases into the elevation scale (`--vu-shadow-0…5`). */
   surfaceShadow: "var(--vu-shadow-1)",
   overlayShadow: "var(--vu-shadow-3)",
-  fieldShadow: "var(--vu-shadow-0)",
+  fieldShadow: "var(--vu-shadow-1)",
 } as const;
 
 /**
- * Default theme (system colours): grouped grey page with white content, system blue
- * accent, translucent separators, secondary/tertiary fills for tinted controls.
- * Light accent is web blue #0071E3 (4.6:1 with white labels); dark reuses it so labels
- * stay white, with the lighter #2997FF as accent *text* on black. Every pair is gated by
- * `npm run check:theme`.
+ * Default theme: near-neutral grey page with white cards, a clear blue accent and borderless
+ * fields that read by fill and shadow. Muted text and the `*-text` twins are darker than the
+ * fills so small text stays ≥ 4.5:1. Every pair is gated by `npm run check:theme`.
  */
 const DEFAULT_LIGHT: ThemeModeConfig = {
   primitives: { ...PRIMITIVES_DEFAULT },
   ...LAYOUT_DEFAULT,
   ...SHARED_COLORS,
-  background: "oklch(0.9626 0.0066 286.27)", // #F2F2F7 grouped page
-  foreground: "oklch(0.2316 0.0038 286.1)", // #1D1D1F
+  background: "oklch(0.9702 0 0)", // #F5F5F5
+  foreground: "oklch(0.2103 0.0059 285.89)", // #18181B
   surface: "oklch(1 0 0)",
-  surfaceSecondary: "oklch(0.9626 0.0066 286.27)",
-  surfaceTertiary: "oklch(0.9233 0.0067 286.27)", // #E5E5EA
+  surfaceSecondary: "oklch(0.9524 0.0013 286.37)",
+  surfaceTertiary: "oklch(0.9373 0.0013 286.37)",
   overlay: "oklch(1 0 0)",
-  muted: "oklch(0.475 0.0077 286.13)", // #5C5C60, ≥ 4.5:1 also on grey fills
-  default: "oklch(0.9355 0.0067 286.27)", // neutral fill
-  accent: "oklch(0.5629 0.1933 256.16)", // #0071E3
+  muted: "oklch(0.498 0.0138 285.94)", // ≥ 4.5:1 also on grey fills
+  default: "oklch(0.94 0.001 286.375)", // neutral fill
+  accent: "oklch(0.6204 0.195 253.83)", // #0485F7
   fieldBackground: "oklch(1 0 0)",
-  fieldForeground: "oklch(0.2316 0.0038 286.1)",
-  /* Hairline: the field reads by fill + edge tint; hover / focus tint it toward the field text. */
-  fieldBorder: "color-mix(in oklab, var(--vu-color-field-foreground) 17%, transparent)",
-  controlBorder: "oklch(0.6 0.0073 286.19)", // ≥ 3:1 vs the grey page, white field and surface
-  success: "oklch(0.7303 0.1944 147.44)", // #34C759
-  warning: "oklch(0.7824 0.1711 67.22)", // #FF9F0A
-  danger: "oklch(0.5529 0.2255 27.27)", // #D70015 (white labels)
+  fieldForeground: "oklch(0.2103 0.0059 285.89)",
+  /* No idle edge: the field reads by fill + shadow; hover / focus tint one in. */
+  fieldBorder: "transparent",
+  controlBorder: "oklch(0.625 0.0073 286.19)", // ≥ 3:1 vs the grey page, white field and surface
+  success: "oklch(0.7329 0.1935 150.81)", // #17C964
+  warning: "oklch(0.7819 0.1585 72.33)", // #F5A524
+  danger: "oklch(0.6532 0.2328 25.74)", // #FF383C
   defaultText: "oklch(0.4416 0.0074 286.19)",
-  accentText: "oklch(0.522 0.1771 255.83)", // #0066CC
-  successText: "oklch(0.511 0.1337 147.44)",
-  warningText: "oklch(0.4991 0.1135 63.31)",
-  dangerText: "oklch(0.5164 0.2098 25.96)",
+  accentText: "oklch(0.53 0.175 253.83)",
+  successText: "oklch(0.51 0.1337 150.81)",
+  warningText: "oklch(0.4991 0.1135 66)",
+  dangerText: "oklch(0.54 0.2098 25.74)",
   segment: "oklch(1 0 0)",
-  segmentForeground: "oklch(0.2316 0.0038 286.1)",
-  border: "rgba(60, 60, 67, 0.18)",
-  separator: "rgba(60, 60, 67, 0.29)",
-  focus: "color-mix(in oklab, var(--vu-color-accent-text) 80%, transparent)",
-  backdrop: "rgba(0, 0, 0, 0.4)",
+  segmentForeground: "oklch(0.2103 0.0059 285.89)",
+  border: "oklch(0.9 0.004 286.32)",
+  separator: "oklch(0.92 0.004 286.32)",
+  focus: "var(--vu-color-accent)",
+  backdrop: "rgba(0, 0, 0, 0.5)",
 };
 
 const DEFAULT_DARK: ThemeModeConfig = {
   primitives: { ...PRIMITIVES_DEFAULT },
   ...LAYOUT_DEFAULT,
   ...SHARED_COLORS,
-  background: "oklch(0 0 0)", // true black base
-  foreground: "oklch(0.9707 0.0027 286.35)", // #F5F5F7
-  surface: "oklch(0.2273 0.0038 286.09)", // #1C1C1E
-  surfaceSecondary: "oklch(0.2939 0.0036 286.18)", // #2C2C2E
-  surfaceTertiary: "oklch(0.3492 0.0034 286.22)", // #3A3A3C
-  overlay: "oklch(0.2939 0.0036 286.18)",
-  muted: "oklch(0.785 0.0102 286.13)", // #B8B8BF, ≥ 4.5:1 also on grey fills
-  default: "oklch(0.2939 0.0036 286.18)",
-  accent: "oklch(0.5629 0.1933 256.16)", // #0071E3 (white labels)
-  fieldBackground: "oklch(0.2939 0.0036 286.18)",
-  fieldForeground: "oklch(0.9707 0.0027 286.35)",
-  fieldBorder: "color-mix(in oklab, var(--vu-color-field-foreground) 20%, transparent)",
-  controlBorder: "oklch(0.6 0.0073 286.19)",
-  success: "oklch(0.7556 0.2082 146.98)", // #30D158
-  warning: "oklch(0.7824 0.1711 67.22)", // #FF9F0A
-  danger: "oklch(0.5529 0.2255 27.27)",
+  background: "oklch(0.12 0.005 285.823)", // #060607
+  foreground: "oklch(0.9911 0 0)", // #FCFCFC
+  surface: "oklch(0.2103 0.0059 285.89)", // #18181B
+  surfaceSecondary: "oklch(0.257 0.0037 286.14)",
+  surfaceTertiary: "oklch(0.2721 0.0024 247.91)",
+  overlay: "oklch(0.2103 0.0059 285.89)",
+  muted: "oklch(0.705 0.015 286.067)", // #9F9FA9
+  default: "oklch(0.274 0.006 286.033)", // #27272A
+  accent: "oklch(0.6204 0.195 253.83)", // #0485F7
+  fieldBackground: "oklch(0.2103 0.0059 285.89)",
+  fieldForeground: "oklch(0.9911 0 0)",
+  fieldBorder: "transparent",
+  controlBorder: "oklch(0.54 0.0073 286.19)",
+  success: "oklch(0.7329 0.1935 150.81)", // #17C964
+  warning: "oklch(0.8203 0.1388 76.34)", // #F7B750
+  danger: "oklch(0.594 0.1967 24.63)", // #DB3B3E
   defaultText: "oklch(0.8707 0.0055 286.29)",
-  accentText: "oklch(0.669 0.1808 251.84)", // #2997FF
-  successText: "oklch(0.7556 0.2082 146.98)",
-  warningText: "oklch(0.8203 0.1524 73.25)",
-  dangerText: "oklch(0.7073 0.1847 25.94)",
-  segment: "oklch(0.5007 0.0047 286.23)", // #636366
+  accentText: "oklch(0.7 0.16 253.83)",
+  successText: "oklch(0.7329 0.1935 150.81)",
+  warningText: "oklch(0.8203 0.1388 76.34)",
+  dangerText: "oklch(0.7073 0.1847 24.63)",
+  segment: "oklch(0.3964 0.01 285.93)", // #46464C
   segmentForeground: "var(--vu-color-foreground)",
-  border: "rgba(84, 84, 88, 0.45)",
-  separator: "rgba(84, 84, 88, 0.65)",
-  focus: "color-mix(in oklab, var(--vu-color-accent-text) 75%, transparent)",
-  backdrop: "rgba(0, 0, 0, 0.55)",
+  border: "oklch(0.28 0.006 286.033)",
+  separator: "oklch(0.25 0.006 286.033)",
+  focus: "var(--vu-color-accent)",
+  backdrop: "rgba(0, 0, 0, 0.6)",
 };
 
 /** Built-in light/dark theme. */

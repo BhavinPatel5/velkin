@@ -34,33 +34,39 @@ export const sliderStyles = css`
     inline-size: 100%;
     font-family: var(--vu-font-sans);
     font-size: var(--vu-csm-field-font-size);
-    font-weight: var(--vu-font-weight-normal);
+    font-weight: var(--vu-font-weight-medium);
     line-height: var(--vu-line-height-snug);
     letter-spacing: var(--vu-letter-spacing-normal);
     -webkit-tap-highlight-color: transparent;
 
     --slider-fill-pct: 50%;
-    /* A 4px rail at every size; the thumb carries the size (20 / 24 / 28). */
-    --slider-track-size: var(--vu-space-1);
-    --value-thumb-size: var(--vu-space-6);
+    /* A 20px rail (16 / 24 at sm / lg) whose fill runs into a white pill inset by 2px: the thumb's
+       ring is the fill colour, so the two read as one shape. */
+    --slider-track-size: var(--vu-space-5);
+    --value-thumb-size: calc(var(--slider-track-size) * 1.4);
+    --value-thumb-ring-width: var(--vu-border-width-emphasis);
+    --value-thumb-ring-color: var(--slider-fill-bg);
+    --value-thumb-shadow: 0 0 0 0 transparent;
+    --value-thumb-hover-ring: 0 0 0 0 transparent;
+    --value-thumb-press-scale: 1;
     --slider-thumb-size: var(--value-thumb-size);
     /* Native thumb = pointer target: never under the 24px minimum, centred on the visual. */
     --slider-hit: max(var(--slider-thumb-size), var(--vu-target-min));
     --value-thumb-w: var(--slider-hit);
-    --slider-field-gap: var(--vu-csm-field-gap);
+    --slider-field-gap: var(--vu-space-1);
 
-    --slider-track-bg: var(--vu-color-surface-tertiary);
+    --slider-track-bg: var(--vu-color-default);
     --slider-fill-bg: var(--vu-color-accent);
     --slider-rail-radius: var(--vu-radius-full);
     --slider-rail-edge: transparent;
   }
 
   :host([size="sm"]) {
-    --value-thumb-size: var(--vu-space-5);
+    --slider-track-size: var(--vu-space-4);
   }
 
   :host([size="lg"]) {
-    --value-thumb-size: var(--vu-space-7);
+    --slider-track-size: var(--vu-space-6);
   }
 
   :host([disabled]) {
@@ -87,7 +93,7 @@ export const sliderStyles = css`
   .slider-label {
     display: block;
     color: var(--vu-color-foreground);
-    font-weight: var(--vu-font-weight-normal);
+    font-weight: var(--vu-font-weight-medium);
     font-size: inherit;
     line-height: var(--vu-line-height-snug);
     text-align: start;
@@ -119,7 +125,6 @@ export const sliderStyles = css`
   }
   /* Hidden only when it holds nothing: no label (string or slotted) and no value summary, so a
      string label stays visible with showvalue="false". */
-  :host(:not(:has([slot="label"]))) .slider-header:not(:has([part="text"], [part="value"])),
   :host([data-vu-slots]:not([data-vu-slots~="label"]))
     .slider-header:not(:has([part="text"], [part="value"])) {
     display: none;
@@ -168,21 +173,10 @@ export const sliderStyles = css`
     translate: 0 -50%;
     border-radius: var(--slider-rail-radius);
     background-color: var(--slider-track-bg);
-    transition: scale var(--vu-duration-normal) var(--vu-ease-pop);
     /* Outline edge drawn as an inset ring so the fill keeps the full track width. */
     box-shadow: inset 0 0 0 var(--vu-border-width) var(--slider-rail-edge);
     overflow: hidden;
     pointer-events: none;
-  }
-
-  /* Expressive motion only: the rail swells to twice its size while it is held. */
-  :host([dragging]) .slider-rail {
-    scale: 1 calc(1 + var(--vu-motion-amount, 0));
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .slider-rail {
-      transition-duration: var(--vu-duration-instant);
-    }
   }
 
   .slider-highlight {
@@ -315,6 +309,7 @@ export const sliderStyles = css`
   })}
 
   .slider-thumb-visual {
+    block-size: var(--slider-track-size);
     pointer-events: none;
   }
 

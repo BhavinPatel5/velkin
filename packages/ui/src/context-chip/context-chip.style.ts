@@ -1,7 +1,9 @@
 import { css } from "lit";
 import { forcedColorsFocusRing } from "../internals/styles/forced-colors.css.js";
+import { pressFeedback, pressFeedbackTokens } from "../internals/styles/press-feedback.css.js";
 
 export const contextChipStyles = css`
+  ${pressFeedbackTokens}
   :host {
     display: inline-flex;
     max-inline-size: 100%;
@@ -105,7 +107,7 @@ export const contextChipStyles = css`
     block-size: calc(var(--context-chip-height) - 6px);
     padding: 0;
     border: 0;
-    border-radius: var(--vu-radius-xs);
+    border-radius: var(--vu-radius-full);
     background: transparent;
     color: var(--vu-color-muted);
     font-size: 0.95em;
@@ -144,4 +146,6 @@ export const contextChipStyles = css`
     clip-path: inset(50%);
     white-space: nowrap;
   }
+
+  ${pressFeedback('[part="remove"]')}
 `;

@@ -24,13 +24,13 @@ export const cardStyles = css`
     /* Translucent system fill, so a soft card still reads on the grey page. */
     --card-soft-bg: var(--vu-color-fill-secondary);
     --card-soft-fg: var(--vu-color-foreground);
-    --card-edge: var(--vu-color-border);
+    --card-edge: transparent;
     --card-surface-bg: var(--vu-color-surface);
     --card-surface-fg: var(--vu-color-surface-foreground);
     --host-surface-bg: var(--card-surface-bg);
 
-    --card-pad: var(--vu-space-3-5);
-    --card-gap: var(--vu-space-2);
+    --card-pad: var(--vu-space-4);
+    --card-gap: var(--vu-space-3);
 
     --card-media-size: 33%;
 
@@ -46,12 +46,12 @@ export const cardStyles = css`
   }
 
   :host([size="sm"]) {
-    --card-pad: var(--vu-space-2-5);
-    --card-gap: var(--vu-space-1-5);
+    --card-pad: var(--vu-space-3);
+    --card-gap: var(--vu-space-2);
   }
   :host([size="md"]) {
-    --card-pad: var(--vu-space-3-5);
-    --card-gap: var(--vu-space-2);
+    --card-pad: var(--vu-space-4);
+    --card-gap: var(--vu-space-3);
   }
   :host([size="lg"]) {
     --card-pad: var(--vu-space-5);
@@ -131,7 +131,7 @@ export const cardStyles = css`
   }
 
   :host([variant="elevated"]) [part="base"] {
-    /* Card = border + shadow on same-color page/card fills */
+    /* The surface shadow draws the hairline; the border only keeps the box size. */
     border-color: var(--card-edge);
     box-shadow: var(--card-shadow);
   }
@@ -321,14 +321,6 @@ export const cardStyles = css`
     }
     :host([interactive][variant="ghost"]:not([disabled]):not([selected])) [part="base"]:hover {
       background: var(--surface-tone-hover);
-    }
-
-    :host([interactive][selected]:not([disabled])) [part="base"]:hover {
-      box-shadow:
-        0 0 0 var(--vu-border-width-emphasis) var(--vu-color-accent),
-        0 0 0 calc(var(--vu-border-width-emphasis) + var(--vu-border-width))
-          color-mix(in oklab, var(--vu-color-accent) 35%, transparent),
-        var(--card-hover-wash);
     }
   }
 

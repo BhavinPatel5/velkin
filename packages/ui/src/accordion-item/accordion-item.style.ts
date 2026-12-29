@@ -32,14 +32,14 @@ export const accordionItemStyles = css`
   }
 
   /* Row separator, switched on by vu-accordion (--acc-item-separator) for every row but the last:
-     a one-device-pixel line inset from the leading edge (--acc-hairline / --acc-sep-inset). */
+     a one-device-pixel line inset from both edges (--acc-hairline / --acc-sep-inset). */
   :host {
     position: relative;
   }
   :host::after {
     content: "";
     position: absolute;
-    inset-inline: var(--acc-sep-inset, 0) 0;
+    inset-inline: var(--acc-sep-inset, 0);
     inset-block-end: 0;
     block-size: var(--acc-hairline, var(--vu-border-width));
     background: var(--acc-item-separator, transparent);
@@ -89,6 +89,14 @@ export const accordionItemStyles = css`
     disabled: ':host([disabled]) [part="header"]',
     indicator: false,
   })}
+
+  /* A closed row takes a faint wash under the pointer; an open one stays as it is. */
+  [part="header"] {
+    --row-hover-bg: color-mix(in oklab, var(--vu-color-foreground) 3%, transparent);
+  }
+  [part="header"][aria-expanded="true"] {
+    --row-hover-bg: transparent;
+  }
 
   [part="header"]:focus-visible {
     z-index: var(--vu-z-raised);
@@ -214,7 +222,7 @@ export const accordionItemStyles = css`
     font-family: var(--vu-font-sans);
     font-size: var(--acc-body-font-size, var(--vu-font-size-md));
     line-height: var(--vu-line-height-normal);
-    color: var(--vu-color-surface-foreground);
+    color: var(--vu-color-muted);
   }
   :host:not(:has([slot="start"])) [part="body"] {
     padding-inline-start: var(--acc-body-pad-inline, var(--vu-space-3-5));

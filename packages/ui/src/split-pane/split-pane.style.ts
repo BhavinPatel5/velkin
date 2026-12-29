@@ -7,6 +7,11 @@ export const splitPaneStyles = css`
     min-inline-size: 0;
     min-block-size: 0;
     --split-pane-divider-color: var(--vu-color-separator);
+    --divider-hover: color-mix(
+      in oklab,
+      var(--split-pane-divider-color),
+      var(--vu-color-foreground) 15%
+    );
     --split-hit: 8px;
   }
 
@@ -70,7 +75,8 @@ export const splitPaneStyles = css`
     inset-block: calc(var(--split-hit) / -2);
   }
 
-  /* Visible line: a hairline that thickens to the accent while hovered, dragged or focused. */
+  /* Visible line: a hairline that thickens and darkens under the pointer, turns soft accent while
+     dragged and accent on keyboard focus. */
   [part="divider"]::after {
     inset-block: 0;
     inset-inline-start: -0.5px;
@@ -92,15 +98,20 @@ export const splitPaneStyles = css`
   @media (hover: hover) {
     [part="divider"]:hover::after {
       transition-delay: var(--vu-duration-fast);
-      background: var(--vu-color-accent);
-      box-shadow: 0 0 0 0.5px var(--vu-color-accent);
+      background: var(--divider-hover);
+      box-shadow: 0 0 0 0.5px var(--divider-hover);
     }
   }
 
-  .dragging [part="divider"]::after,
   [part="divider"]:focus-visible::after {
     background: var(--vu-color-accent);
     box-shadow: 0 0 0 0.5px var(--vu-color-accent);
+  }
+
+  /* After focus: a drag also focuses the divider. */
+  .dragging [part="divider"]::after {
+    background: var(--vu-color-accent-soft-hover);
+    box-shadow: 0 0 0 0.5px var(--vu-color-accent-soft-hover);
   }
 
   .dragging {

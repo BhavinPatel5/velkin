@@ -10,11 +10,13 @@ export const chatThoughtStepStyles = [
       font-family: var(--vu-font-sans);
       --step-mark-size: 16px;
       --step-gap: var(--vu-space-2-5);
+      --step-line: 1.25rem;
     }
 
     :host([size="sm"]) {
       --step-mark-size: 14px;
       --step-gap: var(--vu-space-2);
+      --step-line: 1rem;
     }
 
     :host([size="lg"]) {
@@ -45,11 +47,20 @@ export const chatThoughtStepStyles = [
       transition-duration: var(--vu-duration-exit);
     }
 
+    /* Mark and first text line share one centre, whichever of the two is taller. */
+    .lane {
+      --mark-offset: max(0px, (var(--step-line) - var(--step-mark-size)) / 2);
+      padding-block-start: var(--mark-offset);
+    }
+
+    .lane::after {
+      margin-block-end: calc(var(--vu-space-1) - var(--mark-offset));
+    }
+
     [part="body"] {
       flex: 1 1 auto;
       min-inline-size: 0;
-      /* Optical centre of the first text line on the mark. */
-      padding-block-start: calc((var(--step-mark-size) - 1.25rem) / 2);
+      padding-block-start: max(0px, (var(--step-mark-size) - var(--step-line)) / 2);
       padding-block-end: var(--step-gap);
     }
 
@@ -61,14 +72,13 @@ export const chatThoughtStepStyles = [
     [part="title"] {
       display: block;
       font-size: var(--vu-font-size-sm);
-      line-height: 1.25rem;
+      line-height: var(--step-line);
       color: var(--vu-color-foreground);
       unicode-bidi: plaintext;
     }
 
     :host([size="sm"]) [part="title"] {
       font-size: var(--vu-font-size-xs);
-      line-height: 1rem;
     }
 
     :host([status="pending"]) [part="title"],

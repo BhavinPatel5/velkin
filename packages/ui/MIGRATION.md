@@ -1,4 +1,24 @@
-# Migration guide: from 0.1 to 0.2
+# Migration guide
+
+## From 0.3 to 0.4
+
+No prop is renamed or removed. The default look and a few default values change; set the old value to keep it.
+
+| Change                               | Before          | Now            | To keep the previous result                      |
+| ------------------------------------ | --------------- | -------------- | ------------------------------------------------ |
+| Control heights                      | `28 / 34 / 44`  | `32 / 36 / 40` | Set `--vu-control-height-{sm,md,lg}`             |
+| `vu-theme-provider` `glass`          | on              | off            | `glass`                                          |
+| `vu-accordion` `variant`             | `solid`         | `light`        | `variant="solid"`                                |
+| `vu-link` `underline`                | `always`        | `hover`        | `underline="always"`                             |
+| `vu-navbar` `indicator`              | `pill`          | `none`         | `indicator="pill"`                               |
+| `vu-table` `hover`                   | off             | on             | `hover="false"`, or the property `hover = false` |
+| Charts `yAxisPosition`               | `trailing`      | `leading`      | `yaxisposition="trailing"`                       |
+| `vu-drawer` corners                  | rounded         | square         | `--drawer-radius: var(--vu-radius-overlay)`      |
+| `vu-spinner` parts `ticks`, `tick`   | spokes          | removed        | Style `::part(arc)`                              |
+| `vu-date-calendar` part `nav-spacer` | empty space     | removed        | None                                             |
+| `--vu-ease-ticks`                    | `steps(8, end)` | removed        | Write `steps(8, end)`                            |
+
+# From 0.1 to 0.2
 
 This release replaces the default look with a native-feeling system and adds two
 overlay features.

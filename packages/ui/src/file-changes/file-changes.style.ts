@@ -32,7 +32,7 @@ export const fileChangesStyles = css`
   [part="base"] {
     background: var(--vu-color-surface);
     border: var(--vu-border-width) solid var(--vu-color-border);
-    border-radius: var(--vu-radius-lg);
+    border-radius: var(--vu-radius-xl);
     overflow: hidden;
   }
 
@@ -59,6 +59,9 @@ export const fileChangesStyles = css`
   [part="stats"],
   .counts {
     display: inline-flex;
+    /* The smaller mono digits stand on the baseline of the name beside them. */
+    position: relative;
+    inset-block-start: 1px;
     gap: var(--vu-space-1-5);
     font-family: var(--vu-font-mono);
     font-size: var(--vu-font-size-xs);
@@ -150,6 +153,7 @@ export const fileChangesStyles = css`
     font-family: var(--vu-font-mono);
     font-size: var(--vu-font-size-2xs);
     font-weight: var(--vu-font-weight-bold);
+    line-height: var(--vu-line-height-none);
     color: var(--vu-color-warning-soft-foreground);
     background: var(--vu-color-warning-soft);
   }
@@ -203,6 +207,8 @@ export const fileChangesStyles = css`
     text-overflow: ellipsis;
     color: var(--vu-color-muted);
     font-size: var(--vu-font-size-xs);
+    /* Shorter than the name's line, so the pair stays centred on the name. */
+    line-height: 1.25;
   }
 
   .file[data-kind="deleted"] .base {

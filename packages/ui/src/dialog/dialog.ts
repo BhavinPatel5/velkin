@@ -56,6 +56,7 @@ const focusAfterLayer = new WeakMap<HTMLDialogElement, HTMLElement>();
  *
  * @uiVModel open vu-close sync=constant:false cancelable=true
  *
+ * @slot icon - Icon above the title, drawn on a soft disc (alerts).
  * @slot header - Title or toolbar row at the top.
  * @slot body - Main content region.
  * @slot footer - Action buttons at the bottom.
@@ -66,7 +67,7 @@ const focusAfterLayer = new WeakMap<HTMLDialogElement, HTMLElement>();
  * @property {string} ariaLabel - Accessible name when the header slot is empty. Default: `""`.
  * @property {VuDialogSize} size - Padding scale for header, body, and footer (`sm`/`md`/`lg`). Default: `"md"`.
  * @property {boolean} divider - Hairlines between shown regions. Default: `false`.
- * @property {boolean} alert - alert layout: narrow panel, centred copy, `role="alertdialog"`, and footer actions laid out as equal-width cells (side by side for one or two, stacked from three). Default: `false`.
+ * @property {boolean} alert - alert layout: compact panel, muted copy and `role="alertdialog"`. Default: `false`.
  * @property {boolean} growFromTrigger - Grows out of the control that opened it (the one with focus, or just pressed) and shrinks back into it; plays the usual motion when that control is not on screen. Default: `false`.
  * @property {boolean} persistent - Blocks backdrop and Escape close. Default: `false`.
  * @property {boolean} closeOnEscape - Escape emits `vu-close` when topmost. Default: `true`.
@@ -84,6 +85,7 @@ const focusAfterLayer = new WeakMap<HTMLDialogElement, HTMLElement>();
  * @csspart dialog - Native `<dialog>` surface.
  * @csspart close-button - Dismiss control when `closable`.
  * @csspart header - Header slot wrapper.
+ * @csspart icon - Soft disc around the `icon` slot.
  * @csspart header-divider - Hairline below the header when `divider` is set.
  * @csspart body - Body slot wrapper.
  * @csspart footer-divider - Hairline above the footer when `divider` is set.
@@ -99,6 +101,7 @@ const focusAfterLayer = new WeakMap<HTMLDialogElement, HTMLElement>();
  * @cssproperty --dialog-max-width - Max inline size of the panel (default `32rem`, and never wider than the screen; set it on the `vu-dialog` element).
  * @cssproperty --dialog-max-height - Max block size of the panel (default: the viewport height minus a margin; set it on the `vu-dialog` element).
  * @cssproperty --dialog-backdrop-color - Backdrop fill (`var(--vu-color-backdrop)`); use `transparent` to undim.
+ * @cssproperty --dialog-icon-color - Colour of the `icon` slot and its disc. Default: `var(--vu-color-danger-text)`.
  * @cssproperty --dialog-close-size - Dismiss control hit box (defaults to dense overlay size).
  * @cssproperty --dialog-close-icon-size - Dismiss glyph scale inside the hit box.
  */
@@ -154,7 +157,7 @@ export class VuDialog extends LitElement {
   @property({ type: Boolean, reflect: true })
   divider = false;
 
-  /** alert layout (narrow, centred, equal-width actions; stacked from three). */
+  /** alert layout (compact panel, `role="alertdialog"`). */
   @property({ type: Boolean, reflect: true })
   alert = false;
 
@@ -578,29 +581,8 @@ export class VuDialog extends LitElement {
     this._emitCloseIntent("backdrop");
   };
 
-  /**
-   * Number of footer actions: the children of a single wrapper (`<div slot="footer">…`), else the
-   * slotted footer elements themselves. Drives the alert layout (stack from three).
-   */
-  private get _footerActionCount(): number {
-    /* SSR shims have no `children`; the count settles on the client after hydration. */
-    if (!this.children) return 0;
-    const slotted = [...this.children].filter((c) => c.getAttribute("slot") === "footer");
-    const only = slotted.length === 1 ? slotted[0] : undefined;
-    return only && only.children.length > 0 ? only.children.length : slotted.length;
-  }
-
   override render() {
     const scrolls = this._bodyScroll.active;
-    const actions = this._footerActionCount;
-    /* Alert action layout: one cell, a side-by-side pair, or a stack (three or more). */
-    const actionLayout = !this.alert
-      ? ""
-      : actions >= 3
-        ? "stack"
-        : actions === 2
-          ? "pair"
-          : "single";
     return html`
       <dialog
         part="dialog"
@@ -612,6 +594,7 @@ export class VuDialog extends LitElement {
         aria-describedby=${ifDefined(this._describedBy)}
       >
         <div part="header" id=${ifDefined(this._labelledBy)} class="header">
+          <div part="icon"><slot name="icon"></slot></div>
           <slot name="header" @slotchange=${this.onChromeSlotChange}></slot>
         </div>
         <vu-divider part="header-divider" ?hidden=${!this.divider}></vu-divider>
@@ -630,7 +613,7 @@ export class VuDialog extends LitElement {
         </div>
 
         <vu-divider part="footer-divider" ?hidden=${!this.divider}></vu-divider>
-        <div part="footer" class="footer ${actionLayout}">
+        <div part="footer" class="footer">
           <slot name="footer" @slotchange=${this.onChromeSlotChange}></slot>
         </div>
 

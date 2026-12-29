@@ -257,8 +257,8 @@ export const navbarStyles: CSSResult = css`
     display: inline-flex;
     border: none;
     background: transparent;
-    /* Inactive links sit at 68% (<a> links included). */
-    color: color-mix(in oklab, var(--navbar-fg) 68%, transparent);
+    /* Links are muted until hovered, open or current (<a> links included). */
+    color: color-mix(in oklab, var(--navbar-fg) 65%, transparent);
     font-size: var(--navbar-link-font);
     font-weight: var(--vu-font-weight-medium);
     font-family: var(--vu-font-sans);
@@ -303,12 +303,12 @@ export const navbarStyles: CSSResult = css`
     color: var(--navbar-fg);
   }
 
-  /* The current page and an open menu must not look alike: the current page keeps the 12% pill and
-     goes semibold; an open (or hovered) menu trigger only takes the light hover tint. */
-  .btn.active {
-    font-weight: var(--vu-font-weight-semibold);
+  /* Without the pill a link answers in its text alone. */
+  :host([indicator="none"]) .btn {
+    --chrome-item-hover-bg: transparent;
   }
-  :is(.btn, .m-btn):is(.open, [aria-expanded="true"]) {
+  .m-btn:is(.open, [aria-expanded="true"]),
+  :host(:not([indicator="none"])) .btn:is(.open, [aria-expanded="true"]) {
     --chrome-item-active-bg: var(--vu-color-hover-tint);
   }
 
@@ -467,20 +467,8 @@ export const navbarStyles: CSSResult = css`
   }
 
   .menu-row.active {
-    color: var(--vu-color-accent-text);
+    background: var(--menu-overlay-hover);
     font-weight: var(--vu-font-weight-medium);
-  }
-
-  @media (hover: hover) {
-    .menu-row.active:hover:not([aria-disabled="true"]) {
-      background: var(--menu-overlay-hover);
-      /* Plain accent text is too faint on the hover fill in the dark theme. */
-      color: color-mix(
-        in oklab,
-        var(--vu-color-accent-text) 80%,
-        var(--vu-color-overlay-foreground)
-      );
-    }
   }
 
   .menu-row[aria-disabled="true"] {
@@ -489,7 +477,7 @@ export const navbarStyles: CSSResult = css`
   }
 
   .menu-row:active:not([aria-disabled="true"]) {
-    background-image: linear-gradient(var(--vu-color-active-tint), var(--vu-color-active-tint));
+    scale: 0.98;
   }
 
   /* Rows sit in a clipping scroller: inset ring. */

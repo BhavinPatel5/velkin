@@ -57,7 +57,10 @@ export class RowInteractionController implements ReactiveController {
   };
 
   private onFocusIn = (event: FocusEvent): void => {
-    this.focused = this.eventRow(event);
+    /* A control that was clicked is focused too; only keyboard focus marks the row. */
+    const target = event.composedPath()[0];
+    const keyboard = target instanceof Element && target.matches(":focus-visible");
+    this.focused = keyboard ? this.eventRow(event) : null;
     this.sync();
   };
 

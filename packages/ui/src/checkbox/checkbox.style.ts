@@ -24,7 +24,7 @@ export const checkboxStyles = css`
     position: relative;
     font-family: var(--vu-font-sans);
     font-size: var(--vu-csm-action-font-size);
-    font-weight: var(--vu-font-weight-normal);
+    font-weight: var(--vu-font-weight-medium);
     line-height: var(--vu-line-height-snug);
     letter-spacing: var(--vu-letter-spacing-normal);
     -webkit-tap-highlight-color: transparent;
@@ -34,19 +34,17 @@ export const checkboxStyles = css`
     --cb-strong-fg: var(--vu-color-accent-foreground);
     --cb-strong-hover: var(--vu-color-accent-hover);
 
-    /* Box tracks size with label type — was space-4 (16px) and looked undersized vs text. */
-    --checkbox-box: var(--vu-space-5);
-    /* Box-to-label gap 8 (6 / 10 at sm / lg): the shared action gap (4–6) crowded the label. */
-    --checkbox-gap: var(--vu-space-2);
+    --checkbox-box: var(--vu-space-4);
+    --checkbox-gap: var(--vu-space-3);
     /* Small-box corners: --vu-control-radius-* is sized for buttons and looks circular here. */
-    --checkbox-radius: var(--vu-radius-sm);
+    --checkbox-radius: calc(var(--vu-radius) * 0.75);
 
     /* selectionToggle knobs */
     --toggle-accent: var(--cb-strong);
     --toggle-accent-hover: var(--cb-strong-hover);
     --toggle-accent-fg: var(--cb-strong-fg);
     --toggle-bg: var(--host-surface-bg);
-    --toggle-bg-hover: var(--surface-tone-hover);
+    --toggle-bg-hover: var(--toggle-bg);
     --toggle-size: var(--checkbox-box);
     --toggle-gap: var(--checkbox-gap);
     /* Fill and glyph land together. */
@@ -54,16 +52,15 @@ export const checkboxStyles = css`
   }
 
   :host([size="sm"]) {
-    --checkbox-box: var(--vu-space-4);
-    --checkbox-gap: var(--vu-space-1-5);
-    /* Corner scales with the box (≈ 0.25 × size) so every size keeps one shape. */
-    --checkbox-radius: calc(var(--vu-radius) * 0.4);
+    --checkbox-box: var(--vu-space-3-5);
+    --checkbox-gap: var(--vu-space-2);
+    /* Corner scales with the box so every size keeps one shape. */
+    --checkbox-radius: calc(var(--vu-radius) * 0.625);
   }
 
   :host([size="lg"]) {
-    --checkbox-box: var(--vu-space-6);
-    --checkbox-gap: var(--vu-space-2-5);
-    --checkbox-radius: calc(var(--vu-radius) * 0.6);
+    --checkbox-box: var(--vu-space-5);
+    --checkbox-radius: calc(var(--vu-radius) * 0.875);
   }
 
   :host([disabled]) {
@@ -141,7 +138,7 @@ export const checkboxStyles = css`
 
   .checkbox-wrapper:not(.no-text) .box {
     margin-block-start: max(
-      var(--vu-space-0),
+      0px,
       calc((var(--vu-line-height-snug) * 1em - var(--checkbox-box)) / 2)
     );
   }

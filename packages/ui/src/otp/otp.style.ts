@@ -28,10 +28,10 @@ export const otpStyles = css`
 
     --otp-soft: var(--fc-soft);
     --otp-soft-hover: var(--fc-soft-hover);
-    --otp-cell-size: var(--vu-csm-field-min-block-size);
-    --otp-cell-font: var(--vu-csm-field-font-size);
+    --otp-cell-size: var(--vu-space-10);
+    --otp-cell-font: var(--vu-font-size-lg);
     --otp-gap: var(--vu-space-2);
-    --otp-field-gap: var(--vu-csm-field-gap);
+    --otp-field-gap: var(--vu-space-1);
 
     --otp-bg: var(--fc-bg);
     --otp-fg: var(--fc-fg);
@@ -54,11 +54,14 @@ export const otpStyles = css`
   }
 
   :host([size="sm"]) {
+    --otp-cell-size: var(--vu-space-8);
+    --otp-cell-font: var(--vu-font-size-md);
     --otp-gap: var(--vu-space-1-5);
   }
 
   :host([size="lg"]) {
-    --otp-gap: var(--vu-space-2-5);
+    --otp-cell-size: var(--vu-space-12);
+    --otp-cell-font: var(--vu-font-size-xl);
   }
 
   .otp-field {
@@ -71,7 +74,7 @@ export const otpStyles = css`
   .otp-label {
     display: block;
     color: var(--vu-color-foreground);
-    font-weight: var(--vu-font-weight-normal);
+    font-weight: var(--vu-font-weight-medium);
     font-size: inherit;
     line-height: var(--vu-line-height-snug);
     text-align: start;
@@ -151,7 +154,7 @@ export const otpStyles = css`
   }
 
   .otp-cell {
-    inline-size: var(--otp-cell-size);
+    inline-size: calc(var(--otp-cell-size) * 0.95);
     /* Long codes shrink their cells in a narrow card, down to the smallest touch target. */
     min-inline-size: var(--vu-target-min);
     padding: 0;
@@ -159,7 +162,7 @@ export const otpStyles = css`
     text-align: center;
     font-family: var(--vu-font-sans);
     font-size: var(--otp-cell-font);
-    font-weight: var(--vu-font-weight-medium);
+    font-weight: var(--vu-font-weight-semibold);
     line-height: var(--vu-line-height-none);
     caret-color: var(--fc-interaction-color);
   }

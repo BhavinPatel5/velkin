@@ -151,12 +151,13 @@ export const stepMarkStyles = css`
     border: 1.5px solid color-mix(in oklab, var(--vu-color-muted) 55%, transparent);
   }
 
-  .mark[data-mark="interrupted"] {
+  .mark[data-mark="pending"] {
     border-style: dashed;
   }
 
   /* Active: an accent arc turning on a faint track. */
   .mark[data-mark="active"] {
+    background: var(--vu-color-accent-soft);
     border: 1.5px solid color-mix(in oklab, var(--vu-color-accent) 22%, transparent);
   }
 

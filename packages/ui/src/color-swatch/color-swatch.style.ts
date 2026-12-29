@@ -15,28 +15,30 @@ export const colorSwatchStyles = css`
     box-sizing: border-box;
     color: var(--vu-color-foreground);
     font-family: var(--vu-font-sans);
-    /* Same heights as buttons and fields (28 / 34 / 44). */
-    --color-swatch-size: var(--vu-control-height-md);
+    /* Same heights as buttons and fields (24 / 32 / 36). */
+    --color-swatch-size: var(--vu-space-8);
     --color-swatch-check: var(--vu-space-2);
     --color-swatch-inset: var(--vu-border-width);
     --color-swatch-radius: var(--vu-radius-full);
     --color-swatch-color: transparent;
-    --color-swatch-selected-ring: var(--vu-color-foreground);
+    --color-swatch-selected-ring: var(--color-swatch-color);
+    /* Selected: the disc shrinks inside a ring that takes the full size. */
+    --color-swatch-on-scale: 0.77;
     --color-swatch-hairline: color-mix(in oklab, currentColor 14%, transparent);
   }
 
   :host([size="sm"]) {
-    --color-swatch-size: var(--vu-control-height-sm);
+    --color-swatch-size: var(--vu-space-6);
     --color-swatch-check: var(--vu-space-1-5);
     --color-swatch-inset: var(--vu-border-width);
   }
   :host([size="md"]) {
-    --color-swatch-size: var(--vu-control-height-md);
+    --color-swatch-size: var(--vu-space-8);
     --color-swatch-check: var(--vu-space-2);
     --color-swatch-inset: var(--vu-border-width);
   }
   :host([size="lg"]) {
-    --color-swatch-size: var(--vu-control-height-lg);
+    --color-swatch-size: var(--vu-space-9);
     --color-swatch-check: var(--vu-space-2);
     --color-swatch-inset: var(--vu-border-width-emphasis);
   }
@@ -135,11 +137,13 @@ export const colorSwatchStyles = css`
   :host([selectable]) [part="base"] {
     cursor: pointer;
   }
-  /* Hover lift: elevation key shadow (never a currentColor glow in dark mode). */
+  /* A swatch grows a little under the pointer; the chosen one stays. */
   @media (hover: hover) {
     ${unsafeCSS(INTERACTIVE)} [part="base"]:hover {
-      translate: 0 calc(-1 * var(--press-lift));
-      --color-swatch-lift: var(--vu-shadow-raised);
+      scale: 1.1;
+    }
+    ${unsafeCSS(INTERACTIVE.replace(/\)$/, ":is([selected]))"))} [part="base"]:hover {
+      scale: var(--color-swatch-on-scale);
     }
   }
 
@@ -166,9 +170,20 @@ export const colorSwatchStyles = css`
     --color-swatch-focus-ring: var(--vu-focus-ring);
   }
 
-  /* Selected: foreground ring in the gap, readable on white, dark and transparent swatches. */
+  /* Selected: a ring in the swatch's own colour, with a gap. */
+  :host([selected]) {
+    --press-scale: var(--color-swatch-on-scale);
+  }
   :host([selected]) [part="base"] {
-    outline-offset: var(--vu-space-half);
+    scale: var(--color-swatch-on-scale);
+    outline-width: calc(var(--vu-border-width-emphasis) / var(--color-swatch-on-scale));
+    outline-offset: calc(
+      (
+          var(--color-swatch-size) * (1 - var(--color-swatch-on-scale)) /
+            2 - var(--vu-border-width-emphasis)
+        ) /
+        var(--color-swatch-on-scale)
+    );
     transition:
       box-shadow var(--vu-duration-fast) var(--vu-ease-out-cubic),
       outline-color var(--vu-duration-fast) var(--vu-ease-out-cubic),
@@ -211,16 +226,14 @@ export const colorSwatchStyles = css`
     /* White check on dark / saturated swatches, black on light ones (white, yellow, pastel). */
     background-color: var(--vu-white);
     background-color: oklch(from var(--color-swatch-color) clamp(0, (0.78 - l) * 1000, 1) 0 0);
-    filter: drop-shadow(0 0 1px color-mix(in oklab, var(--vu-black) 55%, transparent))
-      drop-shadow(0 1px 2px color-mix(in oklab, var(--vu-black) 35%, transparent));
     -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='5 12.5 10 17.5 19 7'/></svg>");
     mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='5 12.5 10 17.5 19 7'/></svg>");
     -webkit-mask-repeat: no-repeat;
     mask-repeat: no-repeat;
     -webkit-mask-position: center;
     mask-position: center;
-    -webkit-mask-size: 60% 60%;
-    mask-size: 60% 60%;
+    -webkit-mask-size: 46% 46%;
+    mask-size: 46% 46%;
   }
 
   @media (prefers-reduced-motion: reduce) {

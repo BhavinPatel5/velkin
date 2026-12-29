@@ -31,10 +31,20 @@ export const agentProgressTaskStyles = [
       animation: agent-task-enter var(--vu-duration-enter) var(--vu-ease-out-cubic) both;
     }
 
+    /* Mark and first text line share one centre, whichever of the two is taller. */
+    .lane {
+      --mark-offset: max(0px, (var(--task-line) - var(--step-mark-size)) / 2);
+      padding-block-start: var(--mark-offset);
+    }
+
+    .lane::after {
+      margin-block-end: calc(var(--vu-space-1) - var(--mark-offset));
+    }
+
     [part="body"] {
       flex: 1 1 auto;
       min-inline-size: 0;
-      padding-block-start: calc((var(--step-mark-size) - var(--task-line)) / 2);
+      padding-block-start: max(0px, (var(--step-mark-size) - var(--task-line)) / 2);
       padding-block-end: var(--task-gap);
     }
 

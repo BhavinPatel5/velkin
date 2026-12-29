@@ -1,8 +1,10 @@
 import { css } from "lit";
 import { forcedColorsFocusRing } from "../internals/styles/forced-colors.css.js";
 import { drawnMarkStyles } from "../internals/styles/drawn-mark.css.js";
+import { pressFeedback, pressFeedbackTokens } from "../internals/styles/press-feedback.css.js";
 
 export const checkpointStyles = css`
+  ${pressFeedbackTokens}
   ${drawnMarkStyles}
 
   :host {
@@ -59,7 +61,7 @@ export const checkpointStyles = css`
   [part="restore"] {
     padding: var(--vu-space-half) var(--vu-space-1-5);
     border: 0;
-    border-radius: var(--vu-radius-sm);
+    border-radius: var(--vu-radius-full);
     background: transparent;
     color: var(--vu-color-accent-text);
     font: inherit;
@@ -116,4 +118,6 @@ export const checkpointStyles = css`
     justify-content: center;
     gap: var(--vu-space-1);
   }
+
+  ${pressFeedback('[part="restore"]')}
 `;

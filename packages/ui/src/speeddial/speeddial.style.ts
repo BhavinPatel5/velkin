@@ -23,16 +23,12 @@ export const speeddialStyles = css`
     --speeddial-offset: var(--vu-space-2-5);
     --speeddial-fab-bg: var(--vu-color-accent);
     --speeddial-fab-fg: var(--vu-color-accent-foreground);
-    --speeddial-fab-hover: color-mix(
-      in oklab,
-      var(--vu-color-accent) 92%,
-      var(--vu-color-foreground) 8%
-    );
+    --speeddial-fab-hover: var(--vu-color-accent-hover);
     --speeddial-fab-shadow: var(--vu-shadow-overlay);
     --speeddial-action-bg: var(--vu-color-surface);
     --speeddial-action-fg: var(--vu-color-surface-foreground);
     --speeddial-action-hover-bg: var(--vu-color-surface-hover);
-    --speeddial-action-hover-fg: var(--vu-color-accent-text);
+    --speeddial-action-hover-fg: var(--vu-color-surface-foreground);
     --speeddial-action-shadow: var(--vu-shadow-raised);
     --speeddial-icon-transition:
       rotate var(--vu-duration-normal) var(--vu-ease-out-cubic),

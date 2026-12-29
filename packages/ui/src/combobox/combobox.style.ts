@@ -50,7 +50,7 @@ export const comboboxStyles = css`
     --cbx-min-block-size: var(--vu-csm-field-min-block-size);
     --cbx-font-size: var(--vu-csm-field-font-size);
     --cbx-icon-size: var(--vu-csm-field-icon-size);
-    --cbx-field-gap: var(--vu-csm-field-gap);
+    --cbx-field-gap: var(--vu-space-1);
     --cbx-gap: var(--vu-csm-field-gap);
     --cbx-input-min-inline: 5.5rem;
     --cbx-panel-max-height: calc(var(--vu-spacing) * 50);
@@ -88,8 +88,11 @@ export const comboboxStyles = css`
     --overlay-surface-pad: var(--cbx-dropdown-pad);
     --overlay-surface-backdrop-filter: var(--menu-overlay-backdrop-filter);
 
-    /* Shared listbox row recipe: hover = overlay hover, selected = accent-soft + check. */
+    /* Shared listbox row recipe: hover = overlay hover, selected = a check, no tint. */
     --row-hover-bg: var(--menu-overlay-hover);
+    --row-selected-bg: transparent;
+    --row-selected-fg: var(--menu-overlay-fg);
+    --row-selected-hover-bg: var(--menu-overlay-hover);
   }
 
   :host([block]) {
@@ -112,7 +115,7 @@ export const comboboxStyles = css`
   .combobox-label {
     display: block;
     color: var(--vu-color-foreground);
-    font-weight: var(--vu-font-weight-normal);
+    font-weight: var(--vu-font-weight-medium);
     font-size: inherit;
     cursor: default;
   }
@@ -173,6 +176,11 @@ export const comboboxStyles = css`
   }
 
   /* Read-only drops the chevron, clear, add and chip-remove affordances (rule 20). */
+  /* The shell draws the ring, also when the field itself has the focus. */
+  .container:focus-visible {
+    outline: none;
+  }
+
   ${fieldShell(".container", {
     affordances: ".dropdown-button, .clear-button, .new-option-btn, .remove-chip",
   })}
@@ -489,6 +497,7 @@ export const comboboxStyles = css`
   ${rowStates({ row: ".dropdown-item", indicator: false })}
 
   .dropdown-item {
+    --row-press-scale: 0.98;
     display: flex;
     align-items: center;
     gap: var(--vu-space-2);
@@ -500,23 +509,15 @@ export const comboboxStyles = css`
     margin: 0;
   }
 
-  /* Keyboard-active row (aria-activedescendant) paints like hover. */
-  .dropdown-item.active {
-    --row-bg: var(--row-hover-bg);
+  /* Keyboard-active row (aria-activedescendant): the ring alone, and only while keys are in use. */
+  .dropdown-scroller[data-keyboard] .dropdown-item.active {
+    --row-focus-shadow: var(--row-focus-ring);
   }
 
-  .dropdown-item.active[aria-selected="true"] {
-    --row-bg: var(--row-selected-hover-bg);
-  }
-
-  /* Single-select list = a pop-up menu: the highlighted row (keyboard-active, or the one under
-     the pointer) fills solid accent with the label in the accent foreground, one highlight at a
-     time. Multi-select keeps the tint, since a checked checkbox would vanish on an accent fill. */
-  :host(:not([multiple])) .dropdown-scroller:not(:has(.dropdown-item:hover)) .dropdown-item.active,
+  /* Single-select list = a pop-up menu: the row under the pointer takes the neutral fill. */
   :host(:not([multiple])) .dropdown-item:not([aria-disabled="true"]):hover {
-    --row-bg: var(--vu-color-accent);
-    background-color: var(--vu-color-accent);
-    color: var(--vu-color-accent-foreground);
+    --row-bg: var(--vu-color-default);
+    background-color: var(--vu-color-default);
   }
   @media (hover: none) {
     :host(:not([multiple])) .dropdown-item:not(.active):hover {
@@ -536,7 +537,7 @@ export const comboboxStyles = css`
     background: var(--row-hover-bg);
   }
   :host(:not([multiple])) .row-glide {
-    background: var(--vu-color-accent);
+    background: var(--vu-color-default);
   }
   .dropdown-scroller[data-gliding] .dropdown-item {
     transition-duration: var(--vu-duration-fast);

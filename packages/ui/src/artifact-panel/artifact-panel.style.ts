@@ -1,7 +1,10 @@
 import { css } from "lit";
 import { forcedColorsFocusRing } from "../internals/styles/forced-colors.css.js";
+import { pressFeedback, pressFeedbackTokens } from "../internals/styles/press-feedback.css.js";
 
 export const artifactPanelStyles = css`
+  ${pressFeedbackTokens}
+
   :host {
     display: block;
     min-block-size: 0;
@@ -21,7 +24,7 @@ export const artifactPanelStyles = css`
     min-block-size: 0;
     overflow: hidden;
     border: var(--vu-border-width) solid var(--vu-color-border);
-    border-radius: var(--vu-radius-lg);
+    border-radius: var(--vu-radius-xl);
     background: var(--vu-color-surface);
   }
 
@@ -64,7 +67,7 @@ export const artifactPanelStyles = css`
     block-size: 1.75rem;
     padding: 0;
     border: 0;
-    border-radius: var(--vu-radius-sm);
+    border-radius: var(--vu-radius-full);
     background: transparent;
     color: var(--vu-color-muted);
     cursor: pointer;
@@ -90,6 +93,8 @@ export const artifactPanelStyles = css`
     outline: none;
     box-shadow: var(--vu-focus-ring);
   }
+
+  ${pressFeedback(".icon-btn:not(:disabled)")}
 
   ${forcedColorsFocusRing(".icon-btn:focus-visible")}
 
@@ -156,7 +161,7 @@ export const artifactPanelStyles = css`
 
   .icon-btn[aria-pressed="true"] {
     background: var(--vu-color-fill-secondary);
-    color: var(--vu-color-accent-text);
+    color: var(--vu-color-foreground);
   }
 
   .screen {

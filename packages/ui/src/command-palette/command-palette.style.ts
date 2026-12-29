@@ -103,7 +103,7 @@ export const commandPaletteStyles = css`
   }
 
   .option {
-    --option-active-bg: var(--vu-color-accent);
+    --option-active-bg: var(--vu-color-default);
     position: relative;
     display: flex;
     align-items: center;
@@ -115,11 +115,10 @@ export const commandPaletteStyles = css`
     cursor: default;
   }
 
-  /* The shared menu highlight: accent fill, label flips. */
+  /* The shared menu highlight: neutral fill. */
   .option[aria-selected="true"] {
     z-index: 1;
     background: var(--option-active-bg);
-    color: var(--vu-color-accent-foreground);
   }
 
   /* Under the mouse one highlight moves from row to row; the rows only change their text. */
@@ -138,7 +137,7 @@ export const commandPaletteStyles = css`
   [part="list"][data-gliding] .option[aria-disabled="true"] {
     --option-active-bg: color-mix(
       in oklab,
-      var(--vu-color-accent) calc(var(--vu-opacity-disabled-control) * 100%),
+      var(--vu-color-default) calc(var(--vu-opacity-disabled-control) * 100%),
       transparent
     );
   }

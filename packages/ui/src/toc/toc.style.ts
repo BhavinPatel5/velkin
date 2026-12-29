@@ -23,7 +23,8 @@ export const tocStyles = css`
     --toc-panel-width: 16rem;
     --toc-panel-left: 0px;
     --toc-panel-top: 0px;
-    --overlay-surface-pad: var(--vu-space-3);
+    --overlay-surface-pad: var(--vu-space-1-5);
+    --overlay-surface-radius: var(--vu-radius-xl);
   }
 
   :host([hidden]) {
@@ -140,7 +141,7 @@ export const tocStyles = css`
 
   /* Rows share the height, so a long page packs its bars closer instead of growing. */
   .bar {
-    flex: 0 1 var(--vu-space-2-5);
+    flex: 0 1 var(--vu-space-3-5);
     min-block-size: 0;
     display: flex;
     align-items: center;
@@ -149,14 +150,15 @@ export const tocStyles = css`
   }
   .bar::before {
     content: "";
-    inline-size: max(25%, calc(100% - var(--_depth, 0) * 25%));
+    inline-size: max(25%, calc(66.667% - var(--_depth, 0) * 16.667%));
     block-size: 2px;
     border-radius: var(--vu-radius-full);
-    background: color-mix(in oklab, var(--vu-color-foreground) 45%, transparent);
+    background: var(--vu-color-border);
     transition: background-color var(--vu-duration-normal) var(--vu-ease-out-cubic);
   }
   .bar.current::before {
-    background: var(--vu-color-accent-text);
+    inline-size: 100%;
+    background: var(--vu-color-accent);
   }
 
   [part="surface"] {
@@ -167,7 +169,8 @@ export const tocStyles = css`
     right: auto;
     bottom: auto;
     z-index: var(--vu-z-popover);
-    inline-size: var(--toc-panel-width);
+    inline-size: max-content;
+    max-inline-size: var(--toc-panel-width);
     margin: 0;
     padding: 0;
     border: 0;
@@ -194,6 +197,33 @@ export const tocStyles = css`
     max-block-size: min(70vh, 32rem);
     overflow: auto;
     overscroll-behavior: contain;
+  }
+
+  /* The open list is a small menu: plain rows with the neutral hover fill, no side line. */
+  [part="panel"] [part="list"],
+  [part="panel"] .mark {
+    border-color: transparent;
+  }
+  [part="panel"] [part="list"] {
+    border-inline-start-width: 0;
+  }
+  [part="panel"] [part~="link"] {
+    margin-inline-start: 0;
+    padding: var(--vu-space-1-5) var(--vu-space-3);
+    padding-inline-start: calc(var(--vu-space-3) + var(--_depth, 0) * var(--toc-indent));
+    border-inline-start-width: 0;
+    border-radius: var(--vu-radius-md);
+    transition:
+      color var(--vu-duration-normal) var(--vu-ease-out-cubic),
+      background-color var(--vu-duration-normal) var(--vu-ease-out-cubic);
+  }
+  [part="panel"] [part~="link"][aria-current] {
+    font-weight: var(--vu-font-weight-normal);
+  }
+  @media (hover: hover) {
+    [part="panel"] [part~="link"]:hover {
+      background: var(--vu-color-default);
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

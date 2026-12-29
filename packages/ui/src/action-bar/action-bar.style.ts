@@ -69,7 +69,7 @@ export const actionBarStyles = css`
   /* In the flow it is a strip of the list, like the bulk bar of vu-data-table. */
   :host([placement="inline"]) [part="base"] {
     inline-size: auto;
-    background: color-mix(in oklab, var(--vu-color-accent) 6%, var(--vu-color-surface));
+    background: var(--vu-color-surface);
     color: var(--vu-color-surface-foreground);
     border-color: var(--vu-color-border);
     border-radius: var(--vu-radius-surface);
@@ -101,8 +101,11 @@ export const actionBarStyles = css`
 
   ${iconButton('[part="clear"]')}
 
-  /* Wide: a hairline separates the summary from the actions. */
+  /* Wide: a capsule, with a hairline between the summary and the actions. */
   @container (min-width: 24.01rem) {
+    [part="base"] {
+      border-radius: var(--vu-radius-full);
+    }
     [part="actions"] {
       padding-inline-start: var(--action-bar-gap);
       border-inline-start: var(--vu-border-width) solid var(--vu-color-separator);

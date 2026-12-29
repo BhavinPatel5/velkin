@@ -13,7 +13,7 @@ export const radioGroupStyles = css`
     font-size: var(--vu-csm-field-font-size);
     /* Shared with vu-checkbox-group: one selection-group rhythm. With the label
        line box, the row pitch stays at or above the 24px target at every size. */
-    --selection-group-gap: var(--vu-space-2);
+    --selection-group-gap: var(--vu-space-4);
     --selection-group-column-gap: var(--vu-space-4);
     --rbg-gap: var(--selection-group-gap);
     --rbg-column-gap: var(--selection-group-column-gap);
@@ -26,12 +26,12 @@ export const radioGroupStyles = css`
   }
 
   :host([size="sm"]) {
-    --selection-group-gap: var(--vu-space-1-5);
+    --selection-group-gap: var(--vu-space-3);
     --selection-group-column-gap: var(--vu-space-3);
   }
 
   :host([size="lg"]) {
-    --selection-group-gap: var(--vu-space-2-5);
+    --selection-group-gap: var(--vu-space-5);
     --selection-group-column-gap: var(--vu-space-5);
   }
 
@@ -46,14 +46,13 @@ export const radioGroupStyles = css`
     text-align: start;
     color: var(--vu-color-foreground);
     font-size: var(--vu-csm-field-font-size);
-    font-weight: var(--vu-font-weight-semibold);
+    font-weight: var(--vu-font-weight-medium);
     line-height: var(--vu-line-height-snug);
-    /* 6px to the first option, as a field label sits above its field (2px crowded it). */
-    margin-block-end: var(--vu-space-1-5);
+    margin-block-end: var(--vu-space-3);
   }
 
   .rbg-label-text {
-    font-weight: var(--vu-font-weight-semibold);
+    font-weight: var(--vu-font-weight-medium);
   }
 
   ::slotted(*) {

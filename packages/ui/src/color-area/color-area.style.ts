@@ -16,8 +16,8 @@ export const colorAreaStyles = css`
     flex-direction: column;
     align-items: stretch;
     box-sizing: border-box;
-    inline-size: var(--color-area-size, 16rem);
-    block-size: var(--color-area-size, 16rem);
+    inline-size: var(--color-area-size, 14rem);
+    block-size: var(--color-area-size, 14rem);
     color: var(--vu-color-foreground);
     font-family: var(--vu-font-sans);
     user-select: none;
@@ -32,8 +32,8 @@ export const colorAreaStyles = css`
     --color-area-thumb-x-pct: 100;
     --color-area-thumb-y-pct: 100;
 
-    --color-area-thumb-size: var(--vu-thumb-size-md);
-    --color-area-radius: var(--vu-radius-md);
+    --color-area-thumb-size: var(--vu-space-4);
+    --color-area-radius: var(--vu-radius-xl);
     --color-area-dot-color: color-mix(in oklab, var(--vu-white) 45%, transparent);
     --color-area-dot-size: var(--vu-space-0-75);
     --color-area-dot-gap: 16.6667%;
@@ -42,7 +42,7 @@ export const colorAreaStyles = css`
     --value-thumb-size: var(--color-area-thumb-size);
     --value-thumb-bg: var(--color-area-color);
     --value-thumb-ring-color: var(--vu-white);
-    --value-thumb-ring-width: var(--vu-border-width-emphasis);
+    --value-thumb-ring-width: 3px;
     --value-thumb-shadow:
       0 0 0 var(--vu-border-width) color-mix(in oklab, var(--vu-black) 40%, transparent),
       var(--vu-shadow-raised);

@@ -13,21 +13,20 @@ export const alertStyles = css`
     box-sizing: border-box;
 
     /* Intent-driven channels; overridden by [color="*"] selectors below.
-       Default intent uses 'surface' tokens (not the neutral '--vu-color-default')
-       so the alert reads as a visible card on the page bg instead of blending in.
+       Every intent sits on the same plain card: the symbol and the heading carry the colour.
        bg/fg are PAIRED tokens — keep them on the same family (see "Paired tokens" rule). */
-    /* Translucent system fill: reads on the grey grouped page, white cards and black alike. */
-    --alert-soft: var(--vu-color-fill-secondary);
+    --alert-soft: var(--vu-color-surface);
+    --alert-shadow: var(--vu-shadow-surface);
     --alert-soft-fg: var(--vu-color-foreground);
     --alert-edge: var(--vu-color-border);
 
     /* Size-driven metrics; pad/type local. Icons and dismiss follow the shared size
        metrics (same glyph size as accordion / menu icons; CSM dismiss hit target). */
-    --alert-py: var(--vu-space-2-5);
-    --alert-px: var(--vu-space-3-5);
-    --alert-gap: var(--vu-space-3);
+    --alert-py: var(--vu-space-3);
+    --alert-px: var(--vu-space-5);
+    --alert-gap: var(--vu-space-4);
     --alert-icon-size: var(--vu-csm-action-icon-size);
-    --alert-heading-size: var(--vu-font-size-md);
+    --alert-heading-size: var(--vu-font-size-sm);
     --alert-message-size: var(--vu-font-size-sm);
     --alert-close-size: var(--vu-csm-dismiss-size);
     --alert-close-icon-size: var(--vu-csm-action-icon-size);
@@ -44,52 +43,24 @@ export const alertStyles = css`
 
   /* Intent palettes — set the four channel vars from the global theme. */
   :host([color="primary"]) {
-    --alert-soft: var(--vu-color-accent-soft);
     --alert-soft-fg: var(--vu-color-accent-soft-foreground);
     --alert-edge: var(--vu-color-accent);
   }
   :host([color="success"]) {
-    --alert-soft: var(--vu-color-success-soft);
     --alert-soft-fg: var(--vu-color-success-soft-foreground);
     --alert-edge: var(--vu-color-success);
   }
   :host([color="warning"]) {
-    --alert-soft: var(--vu-color-warning-soft);
     --alert-soft-fg: var(--vu-color-warning-soft-foreground);
     --alert-edge: var(--vu-color-warning);
   }
   :host([color="danger"]) {
-    --alert-soft: var(--vu-color-danger-soft);
     --alert-soft-fg: var(--vu-color-danger-soft-foreground);
     --alert-edge: var(--vu-color-danger);
   }
 
-  /* A banner's text is neutral, so its surface carries the intent: in dark mode the shared 12%
-     soft tint all but vanished on black, so tinted alerts step up to 22% of the intent colour. */
-  @supports (color: light-dark(red, red)) {
-    :host(:is([color="primary"], [color="success"], [color="warning"], [color="danger"])) {
-      --alert-soft: light-dark(
-        var(--alert-soft-light),
-        color-mix(in oklab, var(--alert-edge) 22%, transparent)
-      );
-    }
-    :host([color="primary"]) {
-      --alert-soft-light: var(--vu-color-accent-soft);
-    }
-    :host([color="success"]) {
-      --alert-soft-light: var(--vu-color-success-soft);
-    }
-    :host([color="warning"]) {
-      --alert-soft-light: var(--vu-color-warning-soft);
-    }
-    :host([color="danger"]) {
-      --alert-soft-light: var(--vu-color-danger-soft);
-    }
-  }
-
   /* Variant treatments — pick which channels become bg/fg/border. */
-  /* Soft = inline status: tinted fill, no stroke (the leading symbol + tint carry the intent).
-     The transparent border keeps the box size identical to the stroked variants. */
+  /* Soft = the plain card. The transparent border keeps the box size identical to outline. */
   :host([variant="soft"]) {
     --alert-bg: var(--alert-soft);
     --alert-fg: var(--alert-soft-fg);
@@ -97,6 +68,7 @@ export const alertStyles = css`
   }
   :host([variant="outline"]) {
     --alert-bg: transparent;
+    --alert-shadow: none;
     --alert-fg: var(--alert-soft-fg);
     --alert-border: var(--vu-border-width) solid var(--alert-edge);
   }
@@ -117,16 +89,14 @@ export const alertStyles = css`
   /* Sizes — pad/type only; dismiss comes from controlSizeMetricsTokens. */
   :host([size="sm"]) {
     --alert-py: var(--vu-space-2);
-    --alert-px: var(--vu-space-3);
-    --alert-gap: var(--vu-space-2);
-    --alert-heading-size: var(--vu-font-size-sm);
+    --alert-px: var(--vu-space-4);
+    --alert-gap: var(--vu-space-3);
     --alert-message-size: var(--vu-font-size-xs);
   }
   :host([size="lg"]) {
     --alert-py: var(--vu-space-4);
-    --alert-px: var(--vu-space-5);
-    --alert-gap: var(--vu-space-3);
-    --alert-heading-size: var(--vu-font-size-lg);
+    --alert-px: var(--vu-space-6);
+    --alert-heading-size: var(--vu-font-size-md);
     --alert-message-size: var(--vu-font-size-md);
   }
 
@@ -143,8 +113,7 @@ export const alertStyles = css`
     border: var(--alert-border);
     border-radius: var(--vu-radius-surface);
     background: var(--alert-bg);
-    /* Tinted banners: the symbol carries the intent colour, heading and message stay in the
-       label colour (intent-coloured text on its own tint read poorly). */
+    box-shadow: var(--alert-shadow);
     color: var(--alert-text, var(--vu-color-foreground));
     opacity: 1;
     transform: scale(1);
@@ -201,10 +170,10 @@ export const alertStyles = css`
     display: block;
     font-family: var(--vu-font-sans);
     font-size: var(--alert-heading-size);
-    font-weight: var(--vu-font-weight-semibold);
+    font-weight: var(--vu-font-weight-medium);
     line-height: var(--vu-line-height-snug);
     letter-spacing: var(--vu-letter-spacing-normal);
-    color: inherit;
+    color: var(--alert-fg);
   }
   [part="heading"][hidden] {
     display: none;
@@ -221,7 +190,7 @@ export const alertStyles = css`
   [part="body"] {
     font-size: var(--alert-message-size);
     line-height: var(--vu-line-height-normal);
-    color: inherit;
+    color: var(--vu-color-muted);
   }
   [part="body"][hidden] {
     display: none;

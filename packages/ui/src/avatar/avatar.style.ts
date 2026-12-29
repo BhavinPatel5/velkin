@@ -14,21 +14,13 @@ export const avatarStyles = css`
     /* Surface — neutral default uses the surface stack (see 30-tokens-and-helpers).
        Intent overrides below switch to the matching '*-soft' tints.
        bg/fg are PAIRED tokens — keep them on the same family (see "Paired tokens" rule). */
-    /* Monogram: a top-lit mid-gray disc with white initials. The
-       control-border gray is the same mid tone in light and dark, so the disc reads on the grey
-       page, white cards, black and glass. */
-    --avatar-bg: linear-gradient(
-      180deg,
-      color-mix(in oklab, var(--vu-color-control-border) 62%, white),
-      var(--vu-color-control-border)
-    );
-    --avatar-fg: white;
+    --avatar-bg: var(--vu-color-default);
+    --avatar-fg: var(--vu-color-default-foreground);
     --avatar-ring: var(--vu-color-border);
 
-    /* Sized layout — from controlSizeMetricsTokens: the Role A height (32 / 40 / 48), so an avatar
-       lines up with buttons and icon buttons of the same size. */
-    --avatar-size: var(--vu-csm-action-min-block-size);
-    --avatar-font-size: calc(var(--avatar-size) * 0.4);
+    /* 32 / 40 / 48. */
+    --avatar-size: var(--vu-space-10);
+    --avatar-font-size: calc(var(--avatar-size) * 0.35);
     --avatar-icon-size: calc(var(--avatar-size) * 0.55);
     --avatar-ring-offset: var(--vu-space-half);
 
@@ -48,6 +40,13 @@ export const avatarStyles = css`
      tooltips (rule 20). */
   :host([disabled]) {
     opacity: var(--vu-opacity-disabled-control);
+  }
+
+  :host([size="sm"]) {
+    --avatar-size: var(--vu-space-8);
+  }
+  :host([size="lg"]) {
+    --avatar-size: var(--vu-space-12);
   }
 
   /* Radius — corners only, never sizing. 'full' (default) is the circle; 'md' is the
@@ -139,8 +138,7 @@ export const avatarStyles = css`
     inline-size: 100%;
     block-size: 100%;
     font-size: var(--avatar-font-size);
-    font-weight: var(--vu-font-weight-semibold);
-    letter-spacing: var(--vu-letter-spacing-tight);
+    font-weight: var(--vu-font-weight-medium);
     /* Override the host's collapsed line-height (set to 0 above to avoid
        affecting surrounding inline text); initials need a proper baseline. */
     line-height: 1;

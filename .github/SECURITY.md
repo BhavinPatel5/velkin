@@ -4,7 +4,7 @@
 
 | Version | Supported |
 | --- | --- |
-| `0.1.x` (`@velkin/ui`, `@velkin/react`, `@velkin/vue`, `@velkin/mcp`) | Yes |
+| `0.4.x` (`@velkin/ui`, `@velkin/react`, `@velkin/vue`, `@velkin/mcp`) | Yes |
 | Pre-release / untagged commits | Best effort |
 
 Commercial Pro packages (`@velkin/ui-pro`, `@velkin/react-pro`) are distributed separately — report Pro issues via the same channels below if they affect published npm packages.

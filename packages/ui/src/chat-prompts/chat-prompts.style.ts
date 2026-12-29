@@ -8,7 +8,7 @@ export const chatPromptsStyles = css`
     font-family: var(--vu-font-sans);
     --prompt-gap: var(--vu-space-2);
     --prompt-pad: var(--vu-space-2) var(--vu-space-3);
-    --prompt-radius: var(--vu-radius-md);
+    --prompt-radius: var(--vu-radius-xl);
     --prompt-bg: var(--vu-color-surface);
     --prompt-fg: var(--vu-color-surface-foreground);
     --prompt-edge: var(--vu-color-border);
@@ -60,8 +60,7 @@ export const chatPromptsStyles = css`
   }
 
   ::slotted(button:hover) {
-    border-color: color-mix(in oklab, var(--vu-color-accent) 45%, var(--prompt-edge));
-    background: color-mix(in oklab, var(--prompt-bg) 92%, var(--vu-color-accent) 8%);
+    background: var(--vu-color-default);
   }
 
   ::slotted(button:focus-visible) {

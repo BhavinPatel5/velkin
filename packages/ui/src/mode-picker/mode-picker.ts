@@ -132,7 +132,7 @@ export class VuModePicker extends LitElement {
           class="tone-${current?.tone ?? "default"}"
           variant="ghost"
           size="sm"
-          radius="md"
+          radius="full"
           label=${current ? `${name}: ${current.label}` : name}
           ?disabled=${this.disabled || !this.modes.length}
         >

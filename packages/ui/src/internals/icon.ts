@@ -35,8 +35,8 @@ export const ICONS = {
 
   /** Direction affordance — collapsed/down (accordion expand, dropdown). */
   chevronDown: "ion:chevron-down",
-  /** Pop-up / select trigger — the up/down chevron pair (combobox, pagination page picker). */
-  selectChevron: "ion:chevron-expand-outline",
+  /** Pop-up / select trigger — a down chevron (combobox, pagination page picker). */
+  selectChevron: "ion:chevron-down",
   /** Direction affordance — expanded/up (accordion collapse, dropdown reverse). */
   chevronUp: "ion:chevron-up",
   /** Direction affordance — start (RTL-aware via icon's flip prop, not the name). */
@@ -45,13 +45,13 @@ export const ICONS = {
   chevronRight: "ion:chevron-forward",
 
   /** Status / intent — informational (alert/notification "primary" intent). */
-  intentInfo: "ion:information-circle",
+  intentInfo: "ion:information-circle-outline",
   /** Status / intent — success / completed. */
-  intentSuccess: "ion:checkmark-circle",
+  intentSuccess: "ion:checkmark-circle-outline",
   /** Status / intent — warning (assertive but not destructive). */
-  intentWarning: "ion:warning",
+  intentWarning: "ion:warning-outline",
   /** Status / intent — danger / error / destructive. */
-  intentDanger: "ion:alert-circle",
+  intentDanger: "ion:alert-circle-outline",
 
   /** Generic person silhouette — used as the final fallback for avatars without name or image. */
   person: "ion:person",
@@ -104,7 +104,7 @@ export const ICONS = {
   treeFolderOpen: "ion:folder-open",
 
   /** Default empty dropzone glyph (`vu-file-picker`). */
-  cloudUpload: "ion:cloud-upload",
+  cloudUpload: "ion:cloud-upload-outline",
 
   /** Download action (`vu-file-viewer`). */
   download: "ion:download-outline",
@@ -190,7 +190,7 @@ export const ICONS = {
   /** Logic keyword (AND/OR) suggestion glyph (`vu-advanced-filter`). */
   filterLogic: "ion:git-merge-outline",
   /** Date/time field trigger (`vu-date-picker`). */
-  calendar: "ion:calendar",
+  calendar: "ion:calendar-outline",
 
   /** Canvas zoom-in control (`vu-flow`). */
   zoomIn: "ion:add-outline",
@@ -203,8 +203,6 @@ export const ICONS = {
   /** Unlock canvas interaction (`vu-flow`). */
   lockOpen: "ion:lock-open-outline",
 
-  /** Send message affordance (`vu-chat-composer`). */
-  send: "ion:send",
   /** Stop generation affordance (`vu-ai-chat`). */
   stop: "ion:stop",
   /** Attach file affordance (`vu-chat-attachment` / composer tools). */
@@ -250,8 +248,6 @@ export const ICONS = {
   mapLocate: "ion:locate-outline",
   keypadDelete: "ion:backspace-outline",
   rating: "ion:star",
-  /** Unfilled rating glyph (`vu-rating`). */
-  ratingEmpty: "ion:star-outline",
   checkpoint: "ion:git-commit-outline",
   deviceDesktop: "ion:desktop-outline",
   deviceTablet: "ion:tablet-portrait-outline",

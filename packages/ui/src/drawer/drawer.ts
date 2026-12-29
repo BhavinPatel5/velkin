@@ -123,7 +123,7 @@ export type {
  * @cssproperty --drawer-header-pad - Header padding.
  * @cssproperty --drawer-body-pad - Body padding.
  * @cssproperty --drawer-footer-pad - Footer padding.
- * @cssproperty --drawer-radius - Inner (content-side) corner radius. Default: `var(--vu-radius-overlay)`; the edge-attached corners stay square.
+ * @cssproperty --drawer-radius - Inner (content-side) corner radius. Default: `0px`, or `var(--vu-radius-overlay)` when `detached`; the edge-attached corners stay square.
  * @cssproperty --drawer-fill - Panel fill mix; `var(--vu-surface-fill)`: opaque unless the app opts into `[data-glass]`.
  * @cssproperty --drawer-width - Panel inline size.
  * @cssproperty --drawer-height - Panel block size.

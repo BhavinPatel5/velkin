@@ -38,10 +38,10 @@ export const counterStyles = css`
     --ctr-fg: var(--fc-fg);
     --ctr-radius: var(--fc-radius);
     --ctr-btn-icon: var(--vu-color-foreground);
-    --ctr-btn-hover-bg: var(--surface-tone-hover);
-    /* Press reads stronger than hover (rule 71). */
-    --ctr-btn-active-bg: var(--surface-tone-active);
-    --ctr-field-gap: var(--vu-csm-field-gap);
+    /* The whole field answers to hover; a stepper only to the press. */
+    --ctr-btn-active-bg: var(--vu-color-default);
+    --ctr-seam: color-mix(in oklab, var(--vu-color-field-placeholder) 15%, transparent);
+    --ctr-field-gap: var(--vu-space-1);
 
     /* One Role E shell (fieldShell): height is authoritative, ring on the shell. */
     --field-shell-bg: var(--ctr-bg);
@@ -77,7 +77,7 @@ export const counterStyles = css`
   .counter-label {
     display: block;
     color: var(--vu-color-foreground);
-    font-weight: var(--vu-font-weight-normal);
+    font-weight: var(--vu-font-weight-medium);
     font-size: inherit;
     cursor: default;
   }
@@ -188,22 +188,14 @@ export const counterStyles = css`
   }
 
   /* Inner radius = shell radius minus its border, so fills hug the rounded edge. */
-  :host(:not(:has([slot="start"]))) [part~="button--decrease"],
   :host([data-vu-slots]:not([data-vu-slots~="start"])) [part~="button--decrease"] {
     border-start-start-radius: calc(var(--field-shell-radius) - var(--field-shell-border-width));
     border-end-start-radius: calc(var(--field-shell-radius) - var(--field-shell-border-width));
   }
 
-  :host(:not(:has([slot="end"]))) [part~="button--increase"],
   :host([data-vu-slots]:not([data-vu-slots~="end"])) [part~="button--increase"] {
     border-start-end-radius: calc(var(--field-shell-radius) - var(--field-shell-border-width));
     border-end-end-radius: calc(var(--field-shell-radius) - var(--field-shell-border-width));
-  }
-
-  @media (hover: hover) {
-    button:not(:disabled):hover {
-      background: var(--ctr-btn-hover-bg);
-    }
   }
 
   button:not(:disabled):active {
@@ -240,16 +232,16 @@ export const counterStyles = css`
     block-size: 100%;
     margin: 0;
     padding-block: 0;
-    padding-inline: var(--vu-space-1);
+    padding-inline: var(--vu-space-3);
     border: 0;
     outline: none;
     background: transparent;
     color: inherit;
     font: inherit;
     font-size: var(--ctr-font-size);
-    font-weight: var(--vu-font-weight-medium);
+    font-weight: var(--vu-font-weight-normal);
     font-variant-numeric: tabular-nums;
-    text-align: center;
+    text-align: start;
     line-height: var(--vu-line-height-none);
   }
 
@@ -265,9 +257,10 @@ export const counterStyles = css`
     position: absolute;
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
+    padding-inline: var(--vu-space-3);
     overflow: clip;
-    font-weight: var(--vu-font-weight-medium);
+    font-weight: var(--vu-font-weight-normal);
     font-variant-numeric: tabular-nums;
     line-height: var(--vu-line-height-snug);
     white-space: pre;
@@ -310,98 +303,14 @@ export const counterStyles = css`
     }
   }
 
-  /* ── stepper anatomy ────────────────────────────────────────────────────────────
-     "a two-segment control … that sits next to a field that displays its current value,
-     because the stepper itself doesn't display a value". The shared shell stays (states, height)
-     but paints nothing; the value field draws its own frame and the − / + pair is one gray
-     two-segment control after it. DOM order is unchanged (buttons are not tab stops). */
-  .container {
-    --field-shell-bg: transparent;
-    --field-shell-border-color: transparent;
-    --field-shell-border-color-hover: transparent;
-    --field-shell-border-color-focus: transparent;
-    --field-shell-invalid-border-color: transparent;
-    --field-shell-readonly-bg: transparent;
-    --field-shell-focus-ring: none;
-    gap: var(--vu-space-2);
-  }
-
-  [part="start"] {
-    order: -2;
-  }
-  input {
-    order: -1;
-    border: var(--vu-border-width) solid var(--vu-color-field-border);
-    border-radius: var(--ctr-radius);
-    background: var(--ctr-bg);
-    color: var(--ctr-fg);
-    transition:
-      border-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      box-shadow var(--vu-duration-normal) var(--vu-ease-out-cubic);
-  }
-  [part~="button--decrease"] {
-    order: 1;
-  }
-  [part~="button--increase"] {
-    order: 2;
-  }
-  [part="end"] {
-    order: 3;
-  }
-
-  @media (hover: hover) {
-    input:hover:not(:disabled) {
-      border-color: var(--vu-color-field-border-hover);
-    }
-  }
-  input:focus-visible {
-    border-color: var(--vu-color-field-border-focus);
-    box-shadow: var(--vu-focus-ring);
-  }
-  :host([validationactive][showerrors]:is(:invalid, [invalid])) input {
-    border-color: var(--vu-color-danger);
-  }
-  /* Read-only: a filled well with a solid edge, as every field. */
-  :host([readonly]) input {
-    background: var(--vu-color-fill-secondary);
-  }
-
-  /* The two segments: one gray capsule-cornered control with a hairline between. */
+  /* − and + share the shell with the value; a faint line marks each off. */
   button {
-    min-inline-size: calc(var(--ctr-min-block-size) * 1.35);
-    background: var(--vu-color-fill-secondary);
-  }
-  /* The stepper fill is stronger in dark mode (tertiary fill 12% / 24%): one step up there,
-     so the pill does not sink into a black page. */
-  @supports (color: light-dark(red, red)) {
-    button {
-      background: light-dark(var(--vu-color-fill-secondary), var(--vu-color-fill));
-    }
+    min-inline-size: calc(var(--vu-spacing) * 10);
   }
   [part~="button--decrease"] {
-    border-start-start-radius: var(--ctr-radius);
-    border-end-start-radius: var(--ctr-radius);
-    border-start-end-radius: 0;
-    border-end-end-radius: 0;
+    border-inline-end: var(--vu-border-width) solid var(--ctr-seam);
   }
   [part~="button--increase"] {
-    border-start-start-radius: 0;
-    border-end-start-radius: 0;
-    border-start-end-radius: var(--ctr-radius);
-    border-end-end-radius: var(--ctr-radius);
-    /* Hairline on the inline-start (inner) edge: --vu-dir flips the x offset in RTL. */
-    box-shadow: inset calc(var(--vu-border-width) * var(--vu-dir, 1)) 0 0 var(--vu-color-separator);
-    margin-inline-start: calc(-1 * var(--vu-space-2));
-  }
-  @media (hover: hover) {
-    button:not(:disabled):hover {
-      background: var(--vu-color-fill);
-    }
-  }
-  button:not(:disabled):active {
-    background: color-mix(in oklab, var(--vu-color-foreground) 18%, transparent);
-  }
-  :host([readonly]) button {
-    display: none;
+    border-inline-start: var(--vu-border-width) solid var(--ctr-seam);
   }
 `;

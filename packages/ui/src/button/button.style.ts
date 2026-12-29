@@ -9,8 +9,8 @@ const dangerPalette = css`
   --btn-strong-fg: var(--vu-color-danger-foreground);
   --btn-strong-hover: color-mix(
     in oklab,
-    var(--vu-color-danger) 92%,
-    var(--vu-color-foreground) 8%
+    var(--vu-color-danger) 90%,
+    var(--vu-color-danger-foreground) 10%
   );
   --btn-soft: var(--vu-color-danger-soft);
   --btn-soft-fg: var(--vu-color-danger-soft-foreground);
@@ -35,26 +35,24 @@ export const buttonStyles = css`
     /* Intent channels — overridden by [color='*'] selectors below.
        'strong' is the fill used by [variant='solid']; 'strong-fg' is its paired text colour.
        'soft' / 'soft-fg' / 'soft-hover' drive [variant='soft'] and hover fills for ghost.
-       'edge' is the border for outline.
-       Neutral solid is one step stronger than neutral soft (surface-secondary) so the
-       solid / soft hierarchy survives with the default intent. */
+       'edge' is the border for outline. */
     --btn-strong: var(--vu-color-default-strong);
     --btn-strong-fg: var(--vu-color-default-foreground);
     --btn-strong-hover: var(--vu-color-default-strong-hover);
     /* Gray style: translucent neutral fill (fill scale) so it reads on the grey page,
        on white cards and on glass alike. */
-    --btn-soft: var(--vu-color-fill);
+    --btn-soft: var(--vu-color-default);
     --btn-soft-fg: var(--vu-color-foreground);
-    --btn-soft-hover: color-mix(in oklab, var(--vu-color-foreground) 16%, transparent);
-    --btn-edge: var(--vu-color-control-border);
+    --btn-soft-hover: var(--vu-color-default-strong-hover);
+    --btn-edge: var(--vu-color-border);
     /* Hairline between attached solid / soft members of a vu-button-group. */
-    --btn-seam: color-mix(in oklab, currentColor 22%, transparent);
+    --btn-seam: color-mix(in oklab, currentColor 15%, transparent);
 
-    /* Size metrics — from controlSizeMetricsTokens (Role A). One height per size: 28 / 34 / 44. */
+    /* Size metrics — from controlSizeMetricsTokens (Role A). One height per size: 32 / 36 / 40. */
     --btn-py: var(--vu-csm-action-py);
     --btn-px: var(--vu-csm-action-px);
-    /* Icon↔label gap 6 at every size. */
-    --btn-gap: var(--vu-space-1-5);
+    /* Icon↔label gap 8 at every size. */
+    --btn-gap: var(--vu-csm-action-gap);
     --btn-min-block-size: var(--vu-csm-action-min-block-size);
     --btn-font-size: var(--vu-csm-action-font-size);
     --btn-icon-size: var(--vu-csm-action-icon-size);
@@ -64,11 +62,6 @@ export const buttonStyles = css`
        at 37.5% of the height so a short button never half-reads as a pill. */
     --btn-radius: var(--vu-control-radius-full);
     --btn-radius-max: var(--vu-radius-full);
-  }
-
-  /* Horizontal inset never below 12 (the shared Role A sm inset is 10). */
-  :host([size="sm"]) {
-    --btn-px: var(--vu-space-3);
   }
 
   :host([disabled]),
@@ -103,11 +96,7 @@ export const buttonStyles = css`
   :host([color="primary"]) {
     --btn-strong: var(--vu-color-accent);
     --btn-strong-fg: var(--vu-color-accent-foreground);
-    --btn-strong-hover: color-mix(
-      in oklab,
-      var(--vu-color-accent) 92%,
-      var(--vu-color-foreground) 8%
-    );
+    --btn-strong-hover: var(--vu-color-accent-hover);
     --btn-soft: var(--vu-color-accent-soft);
     --btn-soft-fg: var(--vu-color-accent-soft-foreground);
     --btn-soft-hover: var(--vu-color-accent-soft-hover);
@@ -155,7 +144,7 @@ export const buttonStyles = css`
     font: inherit;
     font-family: var(--vu-font-sans);
     font-size: var(--btn-font-size);
-    font-weight: var(--vu-font-weight-semibold);
+    font-weight: var(--vu-font-weight-medium);
     line-height: var(--vu-line-height-none);
     letter-spacing: var(--vu-tracking-body);
     text-align: center;
@@ -199,7 +188,42 @@ export const buttonStyles = css`
   :host([variant="ghost"][color="default"]) {
     --btn-strong: var(--vu-color-foreground);
     --btn-soft-fg: var(--vu-color-foreground);
-    --btn-edge: var(--vu-color-control-border);
+    --btn-edge: var(--vu-color-border);
+  }
+  /* A pressed neutral toggle takes the accent tint, so on and off differ by more than shade. */
+  :host(
+    :is([variant="soft"], [variant="ghost"], [variant="outline"]):is(
+        :not([color]),
+        [color="default"]
+      )[pressed]:not([loading])
+  ) {
+    --btn-soft: var(--vu-color-accent-soft);
+    --btn-soft-hover: var(--vu-color-accent-soft);
+    --btn-soft-fg: var(--vu-color-accent-soft-foreground);
+  }
+  :host([variant="solid"]:is(:not([color]), [color="default"])[pressed]:not([loading])) {
+    --btn-strong-hover: var(--vu-color-accent-soft);
+    --vu-shadow-inset-pressed: 0 0 0 0 transparent;
+  }
+  :host([variant="solid"]:is(:not([color]), [color="default"])[pressed]:not([loading]))
+    [part="base"] {
+    color: var(--vu-color-accent-soft-foreground);
+  }
+  /* Neutral toggle, chosen: the tint deepens a step under the pointer. */
+  @media (hover: hover) {
+    :host([variant]:is(:not([color]), [color="default"])[pressed]:not([disabled]):not([loading]))
+      [part="base"][part][part]:hover {
+      background: var(--vu-color-accent-soft-hover);
+    }
+  }
+  /* A choice inside a joined group keeps its ring inside its own edges. */
+  :host([attached]) [part="base"][part][part]:is([role="radio"], [aria-pressed]):focus-visible {
+    box-shadow: var(--vu-focus-ring-inset);
+  }
+  @media (prefers-contrast: more) {
+    :host(:is(:not([color]), [color="default"])[variant="outline"]) {
+      --btn-edge: var(--vu-color-control-border);
+    }
   }
   :host([variant="outline"]:not([color]):not([color="primary"]):not([color="danger"]))
     [part="base"],
@@ -247,30 +271,24 @@ export const buttonStyles = css`
       [part="base"]:hover,
     :host([variant="outline"][color="default"]:not([disabled]):not([loading]):not([pressed]))
       [part="base"]:hover {
-      background: var(--vu-color-surface-hover);
+      background: color-mix(in oklab, var(--vu-color-default) 60%, transparent);
       color: var(--vu-color-foreground);
     }
     :host([variant="ghost"]:not([disabled]):not([loading]):not([pressed])) [part="base"]:hover {
       background: var(--btn-soft);
       color: var(--btn-soft-fg);
     }
-    /* Pressed + hover: one recipe — the shared active tint layered over the pressed fill. */
+    /* Pressed + hover: the hover step of the same fill. */
     :host([variant="solid"][pressed]:not([disabled]):not([loading])) [part="base"]:hover {
-      background:
-        linear-gradient(var(--vu-color-active-tint), var(--vu-color-active-tint)),
-        var(--btn-strong-hover);
+      background: var(--btn-strong-hover);
     }
     :host([variant="soft"][pressed]:not([disabled]):not([loading])) [part="base"]:hover,
     :host([variant="ghost"][pressed]:not([disabled]):not([loading])) [part="base"]:hover {
-      background:
-        linear-gradient(var(--vu-color-active-tint), var(--vu-color-active-tint)),
-        var(--btn-soft-hover);
+      background: var(--btn-soft-hover);
       color: var(--btn-soft-fg);
     }
     :host([variant="outline"][pressed]:not([disabled]):not([loading])) [part="base"]:hover {
-      background:
-        linear-gradient(var(--vu-color-active-tint), var(--vu-color-active-tint)),
-        color-mix(in oklab, var(--btn-strong) 24%, transparent);
+      background: color-mix(in oklab, var(--btn-strong) 28%, transparent);
       color: var(--btn-soft-fg);
     }
     :host(
@@ -281,10 +299,8 @@ export const buttonStyles = css`
       [part="base"]:hover,
     :host([variant="outline"][color="default"][pressed]:not([disabled]):not([loading]))
       [part="base"]:hover {
-      background:
-        linear-gradient(var(--vu-color-active-tint), var(--vu-color-active-tint)),
-        var(--vu-color-surface-active);
-      color: var(--vu-color-foreground);
+      background: var(--btn-soft-hover);
+      color: var(--btn-soft-fg);
     }
   }
 
@@ -316,41 +332,6 @@ export const buttonStyles = css`
     background: var(--btn-soft-hover);
     color: var(--btn-soft-fg);
   }
-  /* Neutral soft/ghost pressed — soft-hover blends into surface-secondary without a stroke. */
-  :host(
-      [variant="soft"][pressed]:not([loading]):not([color]):not([color="primary"]):not(
-          [color="danger"]
-        )
-    )
-    [part="base"],
-  :host([variant="soft"][color="default"][pressed]:not([loading])) [part="base"],
-  :host(
-      [variant="ghost"][pressed]:not([loading]):not([color]):not([color="primary"]):not(
-          [color="danger"]
-        )
-    )
-    [part="base"],
-  :host([variant="ghost"][color="default"][pressed]:not([loading])) [part="base"] {
-    box-shadow: inset 0 0 0 var(--vu-border-width) var(--vu-color-border);
-  }
-  :host([variant="soft"][color="default"][pressed]:not([loading])) [part="base"]:focus-visible,
-  :host(
-      [variant="soft"][pressed]:not([loading]):not([color]):not([color="primary"]):not(
-          [color="danger"]
-        )
-    )
-    [part="base"]:focus-visible,
-  :host([variant="ghost"][color="default"][pressed]:not([loading])) [part="base"]:focus-visible,
-  :host(
-      [variant="ghost"][pressed]:not([loading]):not([color]):not([color="primary"]):not(
-          [color="danger"]
-        )
-    )
-    [part="base"]:focus-visible {
-    box-shadow:
-      inset 0 0 0 var(--vu-border-width) var(--vu-color-border),
-      var(--vu-focus-ring);
-  }
   :host([variant="outline"][pressed]:not([loading])) [part="base"] {
     background: color-mix(in oklab, var(--btn-strong) 24%, transparent);
     color: var(--btn-soft-fg);
@@ -362,8 +343,8 @@ export const buttonStyles = css`
     )
     [part="base"],
   :host([variant="outline"][color="default"][pressed]:not([loading])) [part="base"] {
-    background: var(--vu-color-surface-active);
-    color: var(--vu-color-foreground);
+    background: var(--btn-soft);
+    color: var(--btn-soft-fg);
   }
 
   /* Focus-visible — replaces UA outline with our token ring. */
@@ -466,7 +447,7 @@ export const buttonStyles = css`
   :host([attached="last"][variant="soft"]) [part="base"]::before {
     content: "";
     position: absolute;
-    inset-block: 0;
+    inset-block: 25%;
     inset-inline-start: 0;
     inline-size: var(--vu-border-width);
     background: var(--btn-seam);
@@ -477,7 +458,7 @@ export const buttonStyles = css`
   :host([attached="middle"][axis="vertical"][variant="soft"]) [part="base"]::before,
   :host([attached="last"][axis="vertical"][variant="soft"]) [part="base"]::before {
     inset-block: 0 auto;
-    inset-inline: 0;
+    inset-inline: 25%;
     inline-size: auto;
     block-size: var(--vu-border-width);
   }

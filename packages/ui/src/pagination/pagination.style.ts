@@ -30,7 +30,7 @@ export const paginationStyles = css`
     display: block;
     max-inline-size: 100%;
     font-family: var(--vu-font-sans);
-    --pg-control-size: var(--vu-csm-action-min-block-size);
+    --pg-control-size: calc(var(--vu-csm-action-min-block-size) - var(--vu-space-1));
     --pg-picker-width: var(--vu-csm-chrome-min-block-size);
     --pg-picker-max-height: calc(var(--vu-spacing) * 62.5);
     --pg-radius: var(--vu-control-radius-md);
@@ -53,6 +53,7 @@ export const paginationStyles = css`
     --chrome-item-block-size: var(--pg-control-size);
     --chrome-item-px: var(--vu-space-0);
     --chrome-item-radius: var(--pg-radius);
+    --chrome-item-hover-bg: var(--vu-color-default-strong-hover);
   }
 
   ${menuOverlayCohesionSize}
@@ -281,7 +282,7 @@ export const paginationStyles = css`
     }
   }
 
-  ${pressFeedback('[part="jump-go"]', { mode: "both", transition: false, inert: '[part="jump-go"]:disabled' })}
+  ${pressFeedback('[part="jump-go"]', { mode: "scale", transition: false, inert: '[part="jump-go"]:disabled' })}
 
   [part="jump-go"]:disabled {
     opacity: var(--vu-opacity-disabled-control);
@@ -296,8 +297,7 @@ export const paginationStyles = css`
     flex-shrink: 0;
     background-color: transparent;
     font-size: var(--vu-csm-action-font-size);
-    /* Quiet numbers; only the current page is emphasised. */
-    font-weight: var(--vu-font-weight-normal);
+    font-weight: var(--vu-font-weight-medium);
     font-family: inherit;
     /* Page numbers keep one width per digit, so the row never shifts as pages change. */
     font-variant-numeric: tabular-nums;
@@ -317,25 +317,23 @@ export const paginationStyles = css`
       ':is([part="page"], [part="prev"], [part="next"]):is(:disabled, [aria-disabled="true"])',
   })}
 
-  /* RTL: mirror the arrow glyphs (not the button, so the press nudge stays downward). */
+  /* RTL: mirror the arrow glyphs (not the button, which shrinks on press). */
   :is([part="prev"], [part="next"]) vu-icon {
     scale: var(--vu-dir, 1) 1;
   }
 
   [part="page"][aria-current="page"] {
-    background-color: var(--vu-color-accent-soft);
-    color: var(--vu-color-accent-soft-foreground);
-    font-weight: var(--vu-font-weight-semibold);
-    transition-property: color, box-shadow, translate;
+    background-color: var(--vu-color-default);
+    transition-property: color, box-shadow, scale;
   }
 
   /* The fill on its way to the pressed page; the numbers leave theirs out meanwhile. */
   .mark {
     border-radius: var(--pg-radius);
-    background: var(--vu-color-accent-soft);
+    background: var(--vu-color-default);
   }
   [part="pages"][data-gliding] [part="page"] {
-    transition-property: color, box-shadow, translate;
+    transition-property: color, box-shadow, scale;
   }
   @media not (forced-colors: active) {
     [part="pages"][data-gliding] [part="page"][aria-current="page"]:not(:disabled) {
@@ -345,7 +343,7 @@ export const paginationStyles = css`
 
   @media (hover: hover) {
     [part="page"][aria-current="page"]:hover:not(:disabled) {
-      background-color: var(--vu-color-accent-soft-hover);
+      background-color: var(--vu-color-default-strong-hover);
     }
   }
 

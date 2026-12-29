@@ -1,7 +1,10 @@
 import { css } from "lit";
 import { forcedColorsFocusRing } from "../internals/styles/forced-colors.css.js";
+import { pressFeedback, pressFeedbackTokens } from "../internals/styles/press-feedback.css.js";
 
 export const regionSelectStyles = css`
+  ${pressFeedbackTokens}
+
   :host {
     position: relative;
     display: block;
@@ -98,6 +101,14 @@ export const regionSelectStyles = css`
     opacity: 0.4;
     cursor: default;
   }
+
+  @media (hover: hover) {
+    .send:not(:disabled):hover {
+      background: var(--vu-color-accent-hover);
+    }
+  }
+
+  ${pressFeedback(".send:not(:disabled)")}
 
   .send:focus-visible {
     outline: none;

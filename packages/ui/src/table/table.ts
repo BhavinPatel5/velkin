@@ -9,6 +9,7 @@ import { when } from "lit/directives/when.js";
 import { withComponentPresets } from "../internals/controllers/preset-controller.js";
 import { SlotPresenceController } from "../internals/controllers/slot-presence.js";
 import { ICONS } from "../internals/icon.js";
+import { defaultTruePresenceConverter } from "../internals/utils/boolean-attribute.js";
 import { canUseResizeObserver } from "../internals/utils/env.js";
 import { flipLayout } from "../internals/utils/flip-layout.js";
 import { originatesInInteractiveControl } from "../internals/utils/interactive-event.js";
@@ -111,7 +112,7 @@ const cellText = (column: VuTableColumn, row: VuTableRow): string => {
  * @property {boolean} stickyHeader - Keeps the header in view while the rows scroll; needs `--table-max-height`. Default: `false`.
  * @property {boolean} stacked - Shows each row as a list of labelled values when the table is under 30rem wide. Default: `false`.
  * @property {boolean} striped - Tints every second row. Default: `false`.
- * @property {boolean} hover - Highlights the row under the pointer; always on with `interactive`. Default: `false`.
+ * @property {boolean} hover - Highlights the row under the pointer; always on with `interactive`. Default: `true`.
  * @property {boolean} gridlines - Adds lines between columns. Default: `false`.
  * @property {boolean} flush - Removes the lines between rows. Default: `false`.
  * @property {VuTableVariant} variant - Surface, as on `vu-card`. Default: `"elevated"`.
@@ -180,7 +181,8 @@ export class VuTable extends LitElement {
   /** Tints every second row. */
   @property({ type: Boolean, reflect: true }) striped = false;
   /** Highlights the row under the pointer. */
-  @property({ type: Boolean, reflect: true }) hover = false;
+  @property({ type: Boolean, reflect: true, converter: defaultTruePresenceConverter })
+  hover = true;
   /** Adds lines between columns. */
   @property({ type: Boolean, reflect: true }) gridlines = false;
   /** Removes the lines between rows. */

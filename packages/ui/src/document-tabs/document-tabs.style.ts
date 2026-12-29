@@ -159,7 +159,7 @@ export const documentTabsStyles = css`
     margin-inline-end: var(--vu-space-1-5);
     padding: 0;
     border: 0;
-    border-radius: var(--vu-radius-xs);
+    border-radius: var(--vu-radius-full);
     background: transparent;
     color: inherit;
     cursor: pointer;

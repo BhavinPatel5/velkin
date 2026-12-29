@@ -13,9 +13,6 @@ import { withComponentPresets } from "../internals/controllers/preset-controller
 
 export type { VuSpinnerResult, VuSpinnerSize } from "./spinner.types.js";
 
-/** activity indicator: eight spokes. */
-const TICKS = [0, 1, 2, 3, 4, 5, 6, 7] as const;
-
 const RESULTS: readonly VuSpinnerResult[] = ["", "success", "error"];
 
 /**
@@ -29,8 +26,7 @@ const RESULTS: readonly VuSpinnerResult[] = ["", "success", "error"];
  * @documentation https://velkinui.com/docs/components/spinner
  *
  * @csspart spinner - Root flex container; becomes the overlay surface when `overlay` / `fullscreen`.
- * @csspart ticks - Spoke container (activity indicator).
- * @csspart tick - Individual spoke.
+ * @csspart arc - Spinning ring (activity indicator).
  * @csspart result - Tick or cross drawn once `result` is set.
  *
  * @cssproperty --spinner-speed - One full rotation period. Default: `var(--vu-duration-spin)`.
@@ -136,9 +132,7 @@ export class VuSpinner extends LitElement {
     return html`
       <div part="spinner" role="status" aria-live="polite" aria-label=${this._ariaLabel()}>
         <span class="live-text"></span>
-        <div part="ticks">
-          ${TICKS.map((i) => html`<span part="tick" style=${`--tick-i:${i}`}></span>`)}
-        </div>
+        <div part="arc"></div>
         ${when(
           this.result,
           () =>

@@ -16,11 +16,12 @@ export const hoverCardStyles = css`
     /* Inline, so a link in a sentence keeps wrapping with its text. */
     display: inline;
     --hover-card-width: 20rem;
-    --hover-card-padding: var(--vu-space-3-5);
+    --hover-card-padding: var(--vu-space-4);
     --hover-card-gap: 8px;
     --hover-card-left: 0px;
     --hover-card-top: 0px;
     --overlay-surface-pad: var(--hover-card-padding);
+    --overlay-surface-radius: var(--vu-radius-xl);
   }
 
   :host([hidden]) {

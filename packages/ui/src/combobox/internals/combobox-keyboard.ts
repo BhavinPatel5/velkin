@@ -19,6 +19,7 @@ export type ComboboxKeyboardHost = ComboboxSelectionHost & {
   addOption: boolean;
   searchable: boolean;
   activeIndex: number;
+  keyboardActive: boolean;
   headerRows: number;
   rowEls: NodeListOf<HTMLElement>;
   searchInputEl: HTMLInputElement | undefined;
@@ -103,6 +104,7 @@ export function handleComboboxKeydown(
     closeOnTab(host);
     return;
   }
+  host.keyboardActive = true;
   if (!host.open && (key === "ArrowDown" || key === "ArrowUp" || key === "Enter")) {
     host.dropdownPopover.openPopover();
     event.preventDefault();

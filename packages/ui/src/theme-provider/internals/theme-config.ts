@@ -4,7 +4,7 @@ import { intentForegroundForRole } from "../../internals/utils/intent-foreground
 import type { ThemeModeConfig } from "./theme-core.js";
 
 /** Hue of the shipped neutrals and accent family; used when no colour seed is given. */
-export const DEFAULT_BRAND_HUE = 286.27;
+export const DEFAULT_BRAND_HUE = 285.89;
 
 /** How much the neutral greys lean toward the brand (or `neutral`) hue. */
 export type VuThemeTint = "none" | "subtle";
@@ -47,9 +47,9 @@ export interface VuThemeConfig {
 
 /** Base corner radius per style (`--vu-radius`). */
 export const THEME_RADIUS: Record<VuThemeRadius, string> = {
-  sharp: "0.375rem",
-  default: "0.625rem",
-  round: "0.875rem",
+  sharp: "0.25rem",
+  default: "0.5rem",
+  round: "0.75rem",
 };
 
 /** Base spacing unit per density (`--vu-spacing`). */
@@ -88,42 +88,42 @@ type NeutralKey =
 type NeutralRamp = Record<NeutralKey, { l: number; tint: number }>;
 
 const NEUTRAL_LIGHT: NeutralRamp = {
-  background: { l: 0.9626, tint: 1 },
+  background: { l: 0.9702, tint: 0.22 },
   surface: { l: 1, tint: 0 },
-  surfaceSecondary: { l: 0.9626, tint: 1 },
-  surfaceTertiary: { l: 0.9233, tint: 1 },
+  surfaceSecondary: { l: 0.9524, tint: 0.22 },
+  surfaceTertiary: { l: 0.9373, tint: 0.22 },
   overlay: { l: 1, tint: 0 },
-  muted: { l: 0.475, tint: 1.15 },
-  default: { l: 0.9355, tint: 1 },
+  muted: { l: 0.498, tint: 2.34 },
+  default: { l: 0.94, tint: 0.22 },
   segment: { l: 1, tint: 0 },
   fieldBackground: { l: 1, tint: 0 },
-  controlBorder: { l: 0.6, tint: 1.09 },
-  foreground: { l: 0.2316, tint: 0.57 },
+  controlBorder: { l: 0.625, tint: 1.24 },
+  foreground: { l: 0.2103, tint: 1 },
 };
 
 const NEUTRAL_DARK: NeutralRamp = {
-  background: { l: 0, tint: 0 },
-  surface: { l: 0.2273, tint: 0.57 },
-  surfaceSecondary: { l: 0.2939, tint: 0.54 },
-  surfaceTertiary: { l: 0.3492, tint: 0.5 },
-  overlay: { l: 0.2939, tint: 0.54 },
-  muted: { l: 0.785, tint: 1.52 },
-  default: { l: 0.2939, tint: 0.54 },
-  segment: { l: 0.5007, tint: 0.7 },
-  fieldBackground: { l: 0.2939, tint: 0.54 },
-  controlBorder: { l: 0.6, tint: 1.09 },
-  foreground: { l: 0.9707, tint: 0.4 },
+  background: { l: 0.12, tint: 0.85 },
+  surface: { l: 0.2103, tint: 1 },
+  surfaceSecondary: { l: 0.257, tint: 0.63 },
+  surfaceTertiary: { l: 0.2721, tint: 0.41 },
+  overlay: { l: 0.2103, tint: 1 },
+  muted: { l: 0.705, tint: 2.54 },
+  default: { l: 0.274, tint: 1.02 },
+  segment: { l: 0.3964, tint: 1.69 },
+  fieldBackground: { l: 0.2103, tint: 1 },
+  controlBorder: { l: 0.54, tint: 1.24 },
+  foreground: { l: 0.9911, tint: 0 },
 };
 
 /** Chroma of the subtle tint (the shipped neutrals). */
-const SUBTLE_TINT_CHROMA = 0.0067;
+const SUBTLE_TINT_CHROMA = 0.0059;
 
 /** Status hues (success, warning, danger); a brand accent closer than 40° reads as a status. */
-const STATUS_HUES = { success: 147, warning: 67, danger: 27 } as const;
+const STATUS_HUES = { success: 151, warning: 72, danger: 26 } as const;
 const MIN_STATUS_HUE_DELTA = 40;
 
 /** Accent fill lightness band: white labels stay ≥ 3:1 on it in light and dark. */
-const ACCENT_L = { min: 0.45, max: 0.6 } as const;
+const ACCENT_L = { min: 0.45, max: 0.6204 } as const;
 /** Chroma cap so saturated seeds stay inside the displayable gamut and never glare. */
 const ACCENT_MAX_CHROMA = 0.2;
 
@@ -205,6 +205,8 @@ function accentPatch(primary: Oklch, mode: "light" | "dark"): ModePatch {
     accent: oklch(clamp(primary.l, ACCENT_L.min, ACCENT_L.max), c, primary.h),
     accentForeground: intentForegroundForRole("accent", mode),
     accentText: oklch(text.l, Math.min(c, text.maxChroma), primary.h),
+    /* A dark brand fill can vanish on a dark page; its text twin never does. */
+    focus: "var(--vu-color-accent-text)",
   };
 }
 

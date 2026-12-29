@@ -1,8 +1,10 @@
 import { css } from "lit";
 import { forcedColorsFocusRing } from "../internals/styles/forced-colors.css.js";
 import { targetHitBox } from "../internals/styles/icon-button.css.js";
+import { pressFeedback, pressFeedbackTokens } from "../internals/styles/press-feedback.css.js";
 
 export const messageQueueStyles = css`
+  ${pressFeedbackTokens}
   :host {
     position: relative;
     display: block;
@@ -37,7 +39,7 @@ export const messageQueueStyles = css`
   .pause {
     padding: 2px var(--vu-space-1-5);
     border: 0;
-    border-radius: var(--vu-radius-sm);
+    border-radius: var(--vu-radius-full);
     background: transparent;
     color: var(--vu-color-accent-text);
     font: inherit;
@@ -137,7 +139,7 @@ export const messageQueueStyles = css`
     block-size: 1.375rem;
     padding: 0;
     border: 0;
-    border-radius: var(--vu-radius-sm);
+    border-radius: var(--vu-radius-full);
     background: transparent;
     color: var(--vu-color-muted);
     cursor: pointer;
@@ -171,4 +173,6 @@ export const messageQueueStyles = css`
     color: inherit;
     font: inherit;
   }
+
+  ${pressFeedback(".pause, .btn")}
 `;

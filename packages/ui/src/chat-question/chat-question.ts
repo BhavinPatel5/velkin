@@ -425,7 +425,7 @@ export class VuChatQuestion extends LitElement {
       </span>
       ${when(
         index != null && index < 9,
-        () => html`<span class="key" aria-hidden="true">${index! + 1}</span>`,
+        () => html`<span class="key" aria-hidden="true"><span>${index! + 1}</span></span>`,
       )}
     </label>`;
   }

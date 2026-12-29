@@ -64,7 +64,7 @@ export const themeContext = createContext<ThemeContextValue>("vu/theme");
  * @property {boolean} broadcast - Emits global theme events when the active mode changes. Default: `true`.
  * @property {string} locale - BCP 47 locale for built-in `msg()` strings. Default: `"en"`.
  * @property {boolean} injectStyles - When false, skips injected token styles. Default: `true`.
- * @property {boolean} glass - App-wide glassmorphism for elevated surfaces and overlays. Does not paint a page background gradient — set your own. Default: `true`.
+ * @property {boolean} glass - App-wide glassmorphism for elevated surfaces and overlays. Does not paint a page background gradient — set your own. Default: `false`.
  *
  * @method setPreference - Sets preference, optionally persists, and emits theme events when broadcast is true.
  * @method togglePreference - Cycles preference light, dark, then system.
@@ -107,7 +107,7 @@ export class VuThemeProvider extends LitElement {
 
   /** App-wide glassmorphism for elevated surfaces, overlays, chrome, and fields (no page gradient injection). */
   @property({ type: Boolean, reflect: true, converter: defaultTruePresenceConverter })
-  glass = true;
+  glass = false;
 
   @provide({ context: themeContext })
   private _ctx!: ThemeContextValue;

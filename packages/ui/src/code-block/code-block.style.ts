@@ -32,11 +32,11 @@ export const codeBlockStyles = [
       display: none !important;
     }
 
-    /* Same quiet card as tool calls: surface fill, hairline, one radius step below panels. */
+    /* A soft grey block without an outline; the transparent edge is for forced colours. */
     [part="base"] {
-      background: var(--vu-color-surface);
-      border: var(--vu-border-width) solid var(--vu-color-border);
-      border-radius: var(--vu-radius-lg);
+      background: var(--vu-color-surface-secondary);
+      border: var(--vu-border-width) solid transparent;
+      border-radius: var(--vu-radius-xl);
       overflow: hidden;
     }
 
@@ -60,7 +60,6 @@ export const codeBlockStyles = [
       gap: var(--vu-space-2);
       min-block-size: calc(var(--vu-space-1) * 9);
       padding-inline: var(--cb-pad) var(--vu-space-1);
-      border-block-end: var(--vu-border-width) solid var(--vu-color-separator);
       font-size: var(--vu-font-size-xs);
       color: var(--vu-color-muted);
     }
@@ -93,6 +92,7 @@ export const codeBlockStyles = [
 
     [part="language"] {
       flex: 0 0 auto;
+      text-transform: uppercase;
     }
 
     [part="language"]:empty {

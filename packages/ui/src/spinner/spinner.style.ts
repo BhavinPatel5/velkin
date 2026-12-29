@@ -15,9 +15,9 @@ export const spinnerStyles = css`
     display: inline-block;
     box-sizing: border-box;
     font-family: var(--vu-font-sans);
-    /* The activity indicator is gray, not tinted; set 'color' on the element to tint it
-       (vu-button / vu-chip pass their label colour this way). */
-    color: var(--vu-color-muted);
+    /* Accent by default; set 'color' on the element to change it (vu-button / vu-chip pass
+       their label colour this way). */
+    color: var(--vu-color-accent);
     -webkit-tap-highlight-color: transparent;
 
     --spinner-speed: var(--vu-duration-spin);
@@ -100,52 +100,43 @@ export const spinnerStyles = css`
     -webkit-backdrop-filter: var(--vu-overlay-backdrop-filter);
   }
 
-  /* Activity indicator: eight rounded spokes with a fading tail; the whole glyph rotates
-     in eight discrete steps (one compositor animation, no per-spoke timers). */
-  [part="ticks"] {
+  /* Activity indicator: a ring that fades out behind its bright end. */
+  [part="arc"] {
     position: relative;
+    box-sizing: border-box;
     inline-size: var(--spinner-size);
     block-size: var(--spinner-size);
-    animation: spinner-ticks var(--loader-spin-period) var(--vu-ease-ticks) infinite;
-  }
-
-  [part="tick"] {
-    --tick-w: max(2px, calc(var(--spinner-size) * 0.1));
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline-start: calc(50% - var(--tick-w) / 2);
-    inline-size: var(--tick-w);
-    block-size: 30%;
     border-radius: var(--vu-radius-full);
-    background-color: currentColor;
-    /* Pivot on the glyph centre so every spoke points outward. */
-    transform-origin: 50% calc(var(--spinner-size) / 2);
-    /* Counter-clockwise, so the fading tail trails the bright spoke as the glyph turns clockwise. */
-    rotate: calc(var(--tick-i) * -45deg);
-    opacity: calc(1 - var(--tick-i) * 0.11);
+    background: conic-gradient(transparent 20%, currentColor);
+    mask: radial-gradient(
+      farthest-side,
+      transparent calc(100% - var(--spinner-thickness) - 0.5px),
+      black calc(100% - var(--spinner-thickness))
+    );
+    animation: spinner-spin var(--loader-spin-period) var(--vu-ease-linear) infinite;
   }
 
-  @keyframes spinner-ticks {
+  @keyframes spinner-spin {
     to {
       rotate: 360deg;
     }
   }
 
-  :host([paused]) [part="ticks"] {
+  :host([paused]) [part="arc"] {
     animation-play-state: paused;
   }
 
-  /* Finished: the spokes stop and fade while the tick or cross draws in their place. */
+  /* Finished: the ring stops and fades while the tick or cross draws in their place. */
   :host([result="success"]) {
     color: var(--vu-color-success-text);
   }
   :host([result="error"]) {
     color: var(--vu-color-danger-text);
   }
-  [part="ticks"] {
+  [part="arc"] {
     transition: opacity var(--vu-duration-exit) var(--vu-ease-in-out-cubic);
   }
-  :host([result]:not([result=""])) [part="ticks"] {
+  :host([result]:not([result=""])) [part="arc"] {
     animation-play-state: paused;
     opacity: 0;
   }
@@ -157,9 +148,9 @@ export const spinnerStyles = css`
     font-size: var(--spinner-size);
   }
 
-  /* No infinite animation under reduced motion: the spokes show a static glyph. */
+  /* No infinite animation under reduced motion: the ring is a static glyph. */
   @media (prefers-reduced-motion: reduce) {
-    [part="ticks"] {
+    [part="arc"] {
       animation: none;
     }
   }
@@ -189,9 +180,9 @@ export const spinnerStyles = css`
       color: CanvasText;
     }
 
-    [part="tick"] {
+    [part="arc"] {
       forced-color-adjust: none;
-      background-color: Highlight;
+      background: conic-gradient(transparent 20%, Highlight);
     }
   }
 `;

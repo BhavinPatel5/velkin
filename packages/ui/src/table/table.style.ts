@@ -17,18 +17,30 @@ export const tableStyles = css`
     font-size: var(--table-font-size);
     color: var(--vu-color-foreground);
     --table-font-size: var(--vu-font-size-sm);
-    --table-cell-pad-inline: var(--vu-space-3);
-    --table-cell-pad-block: var(--vu-space-1-5);
+    --table-cell-pad-inline: var(--vu-space-4);
+    --table-cell-pad-block: var(--vu-space-3);
+    --table-head-font-size: var(--vu-font-size-xs);
+    --table-body-radius: var(--vu-radius-xl);
+    --table-frame: var(--vu-space-1);
     --table-max-height: none;
     --table-bg: var(--vu-color-surface);
+    /* Row lines sit on the white / raised body, so they mix from it and stay visible in dark. */
     --table-line: var(--vu-border-width) solid
-      color-mix(in oklab, var(--vu-color-border) 72%, transparent);
-    --table-header-bg: color-mix(in oklab, var(--vu-color-foreground) 3%, var(--table-bg));
+      color-mix(
+        in oklab,
+        color-mix(in oklab, var(--vu-color-surface) 81%, var(--vu-color-foreground)) 50%,
+        transparent
+      );
+    --table-header-bg: var(--vu-color-surface-secondary);
     --table-stripe-bg: color-mix(in oklab, var(--vu-color-foreground) 3%, transparent);
     /* Selection tints the row; its text keeps the normal colour. */
     --row-selected-fg: currentColor;
-    --row-selected-bg: color-mix(in oklab, var(--vu-color-accent) 12%, transparent);
-    --row-selected-hover-bg: color-mix(in oklab, var(--vu-color-accent) 18%, transparent);
+    --row-selected-bg: color-mix(in oklab, var(--table-bg) 10%, var(--vu-color-default));
+    --row-selected-hover-bg: color-mix(
+      in oklab,
+      var(--vu-color-foreground) 4%,
+      var(--vu-color-default)
+    );
   }
 
   :host([hidden]) {
@@ -36,18 +48,19 @@ export const tableStyles = css`
   }
 
   :host([size="sm"]) {
-    --table-cell-pad-inline: var(--vu-space-2);
-    --table-cell-pad-block: var(--vu-space-1);
+    --table-cell-pad-inline: var(--vu-space-3);
+    --table-cell-pad-block: var(--vu-space-1-5);
   }
 
   :host([size="lg"]) {
     --table-font-size: var(--vu-font-size-md);
-    --table-cell-pad-inline: var(--vu-space-4);
-    --table-cell-pad-block: var(--vu-space-2);
+    --table-head-font-size: var(--vu-font-size-sm);
+    --table-cell-pad-inline: var(--vu-space-5);
+    --table-cell-pad-block: var(--vu-space-4);
   }
 
   :host([variant="soft"]) {
-    --table-bg: color-mix(in oklab, var(--vu-color-foreground) 4%, var(--vu-color-surface));
+    --table-bg: var(--vu-color-surface-secondary);
   }
 
   :host([variant="ghost"]) {
@@ -65,9 +78,11 @@ export const tableStyles = css`
     border-radius: var(--vu-radius-surface);
   }
   :host([variant="elevated"]) [part="base"] {
-    border-color: var(--vu-color-border);
-    background: var(--table-bg);
-    box-shadow: var(--vu-shadow-surface);
+    /* A grey frame holds the column names; the rows sit on a white sheet inside it. */
+    border: 0;
+    padding: 0 var(--table-frame) var(--table-frame);
+    border-radius: calc(var(--table-body-radius) + var(--table-frame));
+    background: var(--table-header-bg);
   }
   :host([variant="soft"]) [part="base"] {
     background: var(--table-bg);
@@ -111,7 +126,7 @@ export const tableStyles = css`
 
   [part="caption"] {
     box-sizing: border-box;
-    padding: var(--vu-space-3) var(--table-cell-pad-inline);
+    padding: var(--vu-space-2-5) var(--table-cell-pad-inline);
     text-align: start;
     font-weight: var(--vu-font-weight-semibold);
     line-height: var(--vu-line-height-snug);
@@ -141,11 +156,24 @@ export const tableStyles = css`
   }
 
   [part~="header-cell"] {
+    position: relative;
     background: var(--table-header-bg);
     border-block-end: var(--table-line);
     color: var(--vu-color-muted);
+    font-size: var(--table-head-font-size);
     font-weight: var(--vu-font-weight-medium);
     white-space: nowrap;
+  }
+  /* A short rule between column names. */
+  :host(:not([gridlines])) [part~="header-cell"]:not(.select-cell, :last-child)::after {
+    content: "";
+    position: absolute;
+    inset-block-start: calc(50% - var(--vu-space-2));
+    inset-inline-end: 0;
+    inline-size: var(--vu-border-width);
+    block-size: var(--vu-space-4);
+    background: var(--vu-color-separator);
+    pointer-events: none;
   }
   :host([variant="ghost"]:not([stickyheader])) [part~="header-cell"] {
     background: none;
@@ -156,8 +184,27 @@ export const tableStyles = css`
     z-index: 1;
   }
 
+  :host([variant="elevated"]) [part~="header-cell"] {
+    border-block-end: 0;
+  }
+  :host([variant="elevated"]) tbody > tr > * {
+    background-color: var(--table-bg);
+  }
+  :host([variant="elevated"]) tbody > tr:first-child > :first-child {
+    border-start-start-radius: var(--table-body-radius);
+  }
+  :host([variant="elevated"]) tbody > tr:first-child > :last-child {
+    border-start-end-radius: var(--table-body-radius);
+  }
+  :host([variant="elevated"]) tbody > tr:last-child > :first-child {
+    border-end-start-radius: var(--table-body-radius);
+  }
+  :host([variant="elevated"]) tbody > tr:last-child > :last-child {
+    border-end-end-radius: var(--table-body-radius);
+  }
+
   tbody th {
-    font-weight: var(--vu-font-weight-medium);
+    font-weight: var(--vu-font-weight-normal);
   }
   tbody > tr:not(:last-child) > * {
     border-block-end: var(--table-line);
@@ -169,6 +216,9 @@ export const tableStyles = css`
     border-inline-end: var(--table-line);
   }
 
+  tbody > .row {
+    --row-hover-bg: color-mix(in oklab, var(--table-bg) 40%, var(--vu-color-default));
+  }
   ${rowStates({ row: "tbody > .row", selected: "tbody > .row.selected", indicator: false })}
 
   :host([striped]) tbody > .row:nth-child(even):not(.selected) {
@@ -185,8 +235,23 @@ export const tableStyles = css`
   :host(:not([hover], [interactive])) tbody > .row {
     --row-hover-bg: var(--row-bg);
   }
-  :host(:not([interactive])) tbody > .row {
-    --row-press-tint: transparent;
+
+  /* The cells of the raised body paint their own fill (it carries the corners), so the row's
+     stripe, hover and selected fills are drawn on them instead of behind them. */
+  :host([variant="elevated"]) tbody > .row {
+    --cell-tint: var(--row-bg);
+    background-color: transparent;
+  }
+  :host([variant="elevated"]) tbody > .row:active {
+    --cell-tint: var(--row-hover-bg);
+  }
+  @media (hover: hover) {
+    :host([variant="elevated"]) tbody > .row:hover {
+      --cell-tint: var(--row-hover-bg);
+    }
+  }
+  :host([variant="elevated"]) tbody > .row > * {
+    background-image: linear-gradient(var(--cell-tint) 0 0);
   }
 
   /* Sort button */
@@ -287,6 +352,16 @@ export const tableStyles = css`
     padding: var(--vu-space-2) var(--table-cell-pad-inline);
     border-block-start: var(--table-line);
   }
+  /* The default grey is the frame's own colour: controls on the frame use a step more. */
+  :host([variant="elevated"]) slot[name="footer"]::slotted(*) {
+    --vu-color-default: color-mix(in oklab, var(--vu-color-foreground) 10%, var(--table-header-bg));
+    --vu-color-default-strong: var(--vu-color-default);
+    --vu-color-default-strong-hover: color-mix(
+      in oklab,
+      var(--vu-color-foreground) 14%,
+      var(--table-header-bg)
+    );
+  }
   ${collapseWhenSlotMissing("footer", '[part="footer"]')}
 
   .visually-hidden {
@@ -322,6 +397,9 @@ export const tableStyles = css`
       border: 0;
       background: none;
       inline-size: auto;
+    }
+    :host([stacked]:not([gridlines])) [part~="header-cell"]:not(.select-cell, :last-child)::after {
+      content: none;
     }
     /* Headers without a control are repeated beside each value. */
     :host([stacked]) .plain {

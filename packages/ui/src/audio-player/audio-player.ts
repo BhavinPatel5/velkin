@@ -511,7 +511,7 @@ export class VuAudioPlayer extends LitElement {
       @vu-close=${stop}
       @vu-open-change=${stop}
     >
-      <vu-button slot="trigger" part="rate" variant="ghost" size="sm">
+      <vu-button slot="trigger" part="rate" variant="soft" size="sm">
         <span class="rate"
           ><span class="visually-hidden"
             >${msg("Playback speed", { desc: "Audio player speed menu; the speed follows." })}

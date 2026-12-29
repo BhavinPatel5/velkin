@@ -216,15 +216,21 @@ export const chatComposerStyles = css`
     cursor: default;
   }
 
-  /* Highlighted row: the shared menu highlight (accent fill, label flips). */
+  /* Highlighted row: the shared menu highlight (neutral fill). */
   .option[aria-selected="true"] {
-    background: var(--vu-color-accent);
-    color: var(--vu-color-accent-foreground);
+    background: var(--vu-color-default);
   }
 
   .option-icon {
     flex: 0 0 auto;
     color: var(--vu-color-muted);
+  }
+
+  .option-text {
+    display: flex;
+    align-items: baseline;
+    gap: var(--vu-space-2);
+    min-inline-size: 0;
   }
 
   .option-label {

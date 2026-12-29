@@ -16,7 +16,7 @@ export const notificationStyles = css`
     z-index: var(--vu-z-toast);
     font-family: var(--vu-font-sans);
     pointer-events: none;
-    --nt-item-width: 20rem;
+    --nt-item-width: min(28.75rem, calc(100vw - 2rem));
     --nt-stack-hover-gap: var(--vu-space-2);
     --nt-stack-fan-limit: 3;
     --nt-stack-peek: var(--vu-space-3);
@@ -30,7 +30,7 @@ export const notificationStyles = css`
        inherit from ancestors such as vu-notification-provider. */
     /* Toast density — one step under Role D dismiss (sm CSM). */
     --nt-close-size: var(--vu-space-6);
-    --nt-close-icon-size: var(--vu-font-size-xs);
+    --nt-close-icon-size: var(--vu-font-size-sm);
     --icon-button-size: var(--nt-close-size);
     --icon-button-icon-size: var(--nt-close-icon-size);
   }
@@ -147,7 +147,7 @@ export const notificationStyles = css`
     --overlay-surface-bg: color-mix(in oklab, var(--nt-item-bg) var(--nt-fill), transparent);
     --overlay-surface-fg: var(--nt-item-fg);
     --overlay-surface-border: var(--nt-item-border);
-    --overlay-surface-pad: var(--vu-space-2-5) var(--vu-space-3);
+    --overlay-surface-pad: var(--vu-space-3) var(--vu-space-4);
 
     display: flex;
     flex-direction: column;
@@ -253,11 +253,17 @@ export const notificationStyles = css`
   }
 
   [part="item"] {
+    /* Height of the first text line: the title, or the message when there is no title. */
+    --nt-line: calc(var(--vu-font-size-sm) * var(--vu-line-height-snug));
     --nt-item-bg: var(--vu-color-overlay);
     --nt-item-fg: var(--vu-color-overlay-foreground);
     --nt-item-edge: var(--vu-color-overlay-edge);
     --nt-item-muted: var(--vu-color-muted);
     --nt-item-border: var(--vu-border-width) solid var(--nt-item-edge);
+  }
+
+  [part="item"]:has([part="message"]):not(:has([part="title"])) {
+    --nt-line: calc(var(--vu-font-size-sm) * var(--vu-line-height-normal));
   }
 
   :host([layout="stack"]) [part="item"] {
@@ -335,24 +341,24 @@ export const notificationStyles = css`
     gap: var(--vu-space-2-5);
   }
 
-  /* Spinner and icon trade places in here. */
+  /* Spinner and icon trade places in here, centred on the first text line. */
   .status {
     position: relative;
     display: flex;
+    align-items: center;
+    block-size: var(--nt-line);
     flex: none;
   }
 
   [part="icon"] {
     flex-shrink: 0;
-    font-size: var(--vu-font-size-xl);
+    font-size: var(--vu-font-size-md);
     line-height: 1;
-    margin-block-start: 1px;
     color: var(--nt-item-accent);
   }
 
   [part="spinner"] {
     flex-shrink: 0;
-    margin-block-start: 1px;
   }
 
   [part="copy"] {
@@ -365,13 +371,13 @@ export const notificationStyles = css`
   }
 
   [part="title"] {
-    font-weight: var(--vu-font-weight-semibold);
+    font-weight: var(--vu-font-weight-medium);
     font-size: var(--vu-font-size-sm);
     line-height: var(--vu-line-height-snug);
     display: flex;
     align-items: center;
     gap: var(--vu-space-1-5);
-    color: var(--nt-item-fg);
+    color: var(--nt-soft-fg);
   }
 
   [part="message"] {
@@ -420,7 +426,8 @@ export const notificationStyles = css`
 
   [part="close"] {
     position: absolute;
-    inset-block-start: var(--vu-space-1-5);
+    /* Centred on the first text line, which starts at the block padding of the card. */
+    inset-block-start: calc(var(--vu-space-3) + (var(--nt-line) - var(--nt-close-size)) / 2);
     inset-inline-end: var(--vu-space-1-5);
     line-height: 0;
     -webkit-tap-highlight-color: transparent;

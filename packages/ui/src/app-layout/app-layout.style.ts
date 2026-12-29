@@ -16,7 +16,7 @@ export const appLayoutStyles = css`
     background: var(--app-layout-bg);
 
     --app-layout-bg: var(--vu-color-background);
-    --app-layout-sidebar-bg: var(--vu-color-surface-secondary);
+    --app-layout-sidebar-bg: var(--vu-color-background);
     --app-layout-aside-bg: var(--vu-color-background);
     --app-layout-header-bg: var(--vu-color-background);
     --app-layout-divider-color: var(--vu-color-separator);

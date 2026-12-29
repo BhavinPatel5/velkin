@@ -12,7 +12,7 @@ import { drawnMarkStyles } from "../internals/styles/drawn-mark.css.js";
  * (the same contract as vu-context-menu rows), with an inset focus ring that never clips inside
  * the scrolling panel. Intent (`color`) tints the text and fills, never the focus ring.
  */
-/** Solid highlight recipe for a row selector (static author string). */
+/** Highlight recipe for a row selector (static author string). */
 function highlight(row: string, fill = "--di-hl-bg") {
   const r = unsafeCSS(row);
   const bg = unsafeCSS(fill);
@@ -20,7 +20,6 @@ function highlight(row: string, fill = "--di-hl-bg") {
     ${r} {
       background-color: var(${bg});
       color: var(--di-hl-fg);
-      box-shadow: none;
     }
 
     ${r} :is([part="hint"], [part="shortcut"]) {
@@ -47,7 +46,7 @@ export const dropdownItemStyles = css`
     ${menuOverlayCohesionHost}
     --di-gap: var(--vu-space-2-5);
     --di-pad-y: var(--menu-overlay-row-pad-block);
-    /* Menu rows take their height from the overlay size tokens (28px), not the list-row default. */
+    /* Menu rows take their height from the overlay size tokens (36px), not the list-row default. */
     --row-height: var(--menu-overlay-row-min-block-size);
     --di-pad-x: var(--menu-overlay-row-pad-inline);
     --di-fs: var(--menu-overlay-row-font-size);
@@ -58,11 +57,12 @@ export const dropdownItemStyles = css`
     --di-radius: var(--vu-radius-sm);
     --di-fg: var(--vu-color-overlay-foreground);
     --di-hover-bg: var(--menu-overlay-hover);
-    --di-selected-bg: var(--vu-color-accent-soft);
-    --di-selected-fg: var(--vu-color-accent-soft-foreground);
-    /* Menu highlight: hover / keyboard focus fills the row solid and flips the label. */
-    --di-hl-bg: var(--vu-color-accent);
-    --di-hl-fg: var(--vu-color-accent-foreground);
+    --di-selected-bg: transparent;
+    --di-selected-fg: var(--di-fg);
+    /* Menu highlight: hover takes the neutral fill; the label keeps its colour. */
+    --di-hl-bg: var(--vu-color-default);
+    --di-hl-fg: var(--di-fg);
+    --di-focus-bg: transparent;
     /* A menu whose own highlight moves under the rows makes the fill transparent and lets the
        secondary text change with it. */
     --di-hover-fill: var(--di-hl-bg);
@@ -70,6 +70,7 @@ export const dropdownItemStyles = css`
 
     --row-fg: var(--di-fg);
     --row-hover-bg: var(--di-hover-bg);
+    --row-press-scale: 0.98;
     --row-selected-bg: var(--di-selected-bg);
     --row-selected-fg: var(--di-selected-fg);
     --row-selected-hover-bg: color-mix(
@@ -100,11 +101,8 @@ export const dropdownItemStyles = css`
   /* Intent text uses the -text tokens (>= 4.5:1 on the overlay in both modes). */
   :host([color="danger"]) {
     --di-fg: var(--vu-color-danger-text);
-    --di-hover-bg: var(--vu-color-danger-soft-hover);
     --di-selected-bg: var(--vu-color-danger-soft);
     --di-selected-fg: var(--vu-color-danger-soft-foreground);
-    --di-hl-bg: var(--vu-color-danger);
-    --di-hl-fg: var(--vu-color-danger-foreground);
   }
 
   ${rowStates({
@@ -113,11 +111,11 @@ export const dropdownItemStyles = css`
     indicator: false,
   })}
 
-  /* Menu highlight: the row under the pointer or holding keyboard focus
-     fills solid with its intent colour and the label, icon, hint and shortcut turn to the paired
-     foreground. Selected-but-not-highlighted rows keep the soft tint. */
+  /* Menu highlight: the row under the pointer takes the neutral fill, whatever its colour;
+     the row with keyboard focus takes the ring alone. */
   ${highlight(
     ':host(:not([disabled])) [part="base"]:not([aria-disabled="true"]):not(.peer-hover):focus-visible',
+    "--di-focus-bg",
   )}
 
   /* One highlight per menu: while the pointer is over another row of this panel, the
@@ -175,6 +173,11 @@ export const dropdownItemStyles = css`
     cursor: pointer;
   }
 
+  /* Two lines fill the row, so they need the space above and below that one line gets from it. */
+  [part="base"]:has([part="hint"].has-text) {
+    padding-block: max(var(--di-pad-y), var(--vu-space-1-5));
+  }
+
   :host([selected]) [part="hint"] {
     color: color-mix(in oklab, var(--di-selected-fg) 82%, transparent);
   }
@@ -214,6 +217,12 @@ export const dropdownItemStyles = css`
     flex: 0 0 var(--di-icon-size);
     font-size: var(--di-icon-size);
     color: inherit;
+  }
+
+  /* A quiet disclosure mark, as the shortcut text in the same column. */
+  .submenu-chevron {
+    color: var(--vu-color-muted);
+    font-size: 0.875em;
   }
 
   /* Submenu chevron points toward the inline end. */

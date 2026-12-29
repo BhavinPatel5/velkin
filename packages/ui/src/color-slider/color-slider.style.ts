@@ -35,14 +35,14 @@ export const colorSliderStyles = css`
 
     --color-slider-radius: var(--vu-radius-full);
     /* Same thumb as a default (md) vu-slider: 24px white-ringed knob on a 12px gradient rail. */
-    --color-slider-track-thickness: var(--color-slider-thickness, var(--vu-space-3));
-    --color-slider-thumb-size: var(--vu-space-6);
+    --color-slider-track-thickness: var(--color-slider-thickness, var(--vu-space-5));
+    --color-slider-thumb-size: var(--vu-space-4);
     --color-slider-check: var(--vu-space-2-5);
 
     --value-thumb-size: var(--color-slider-thumb-size);
     --value-thumb-bg: var(--color-slider-thumb-color, transparent);
     --value-thumb-ring-color: var(--vu-white);
-    --value-thumb-ring-width: var(--vu-border-width-emphasis);
+    --value-thumb-ring-width: 3px;
     --value-thumb-shadow:
       0 0 0 var(--vu-border-width) color-mix(in oklab, var(--vu-black) 40%, transparent),
       var(--vu-shadow-raised);

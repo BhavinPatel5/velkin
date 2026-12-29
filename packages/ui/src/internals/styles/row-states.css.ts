@@ -15,8 +15,9 @@ export const rowStateTokens = css`
     --row-bg: transparent;
     --row-fg: currentColor;
     --row-hover-bg: var(--surface-tone-hover, var(--vu-color-surface-hover));
-    /* Press is a currentColor tint layered over hover / selected (never a black mix). */
-    --row-press-tint: var(--vu-color-active-tint);
+    /* Press keeps the hover fill; rows that stand alone (menu, list, option) also shrink a little
+       by raising this from 1. Table rows and full-width headers stay put. */
+    --row-press-scale: 1;
     --row-selected-bg: var(--vu-color-accent-soft);
     --row-selected-fg: var(--vu-color-accent-soft-foreground);
     --row-selected-hover-bg: var(--vu-color-accent-soft-hover, var(--vu-color-accent-soft));
@@ -27,7 +28,8 @@ export const rowStateTokens = css`
     --row-transition:
       background-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
       color var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      box-shadow var(--vu-duration-normal) var(--vu-ease-out-cubic);
+      box-shadow var(--vu-duration-normal) var(--vu-ease-out-cubic),
+      scale var(--vu-duration-press) var(--vu-ease-out-fluid);
   }
 
   :host([size="sm"]) {
@@ -91,7 +93,8 @@ export function rowStates(selectors: RowStateSelectors): CSSResult {
     }
 
     ${row}:active {
-      background-image: linear-gradient(var(--row-press-tint), var(--row-press-tint));
+      background-color: var(--row-hover-bg);
+      scale: var(--row-press-scale);
     }
 
     ${selected} {
@@ -109,7 +112,7 @@ export function rowStates(selectors: RowStateSelectors): CSSResult {
 
     ${disabled} {
       --row-hover-bg: var(--row-bg);
-      --row-press-tint: transparent;
+      --row-press-scale: 1;
       opacity: var(--vu-opacity-disabled-control);
       cursor: var(--vu-cursor-disabled, not-allowed);
     }
@@ -117,6 +120,7 @@ export function rowStates(selectors: RowStateSelectors): CSSResult {
     @media (prefers-reduced-motion: reduce) {
       ${row} {
         transition-duration: var(--vu-duration-instant);
+        --row-press-scale: 1;
       }
     }
 

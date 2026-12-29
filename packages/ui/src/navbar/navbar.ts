@@ -131,7 +131,7 @@ const NAVBAR_INDICATORS: readonly VuNavbarIndicator[] = ["pill", "none"];
  * @property {VuNavbarItem[]} items - Full menu item model.
  * @property {VuNavbarVariant} variant - Bar surface: `flat` (default bar material) or `transparent` (over media heroes; gains the solid surface when stuck). Default: `"flat"`.
  * @property {VuNavbarSize} size - Bar height and link padding scale; also relays into flyout panels. Default: `"md"`.
- * @property {VuNavbarIndicator} indicator - Current-page top-level link affordance: `pill` (tinted pill) or `none`. Default: `"pill"`.
+ * @property {VuNavbarIndicator} indicator - Current-page top-level link affordance: `none` (full-strength text) or `pill` (adds a tinted pill). Default: `"none"`.
  * @property {boolean} contained - Centers the bar row with a max inline width. Default: `false`.
  * @property {string | null} activeRoute - Active route for highlighting (`activeroute` attr). Consumer-controlled unless `trackLocation` is set.
  * @property {boolean} trackLocation - Opt-in: sync `activeRoute` to `location.pathname` on connect, popstate, hashchange, and `history.pushState` / `replaceState` (installs a reference-counted history patch while any tracking navbar is connected) (`tracklocation` attr). Default: `false`.
@@ -198,7 +198,7 @@ export class VuNavbar extends LitElement {
   @property({ type: String, reflect: true }) size: VuNavbarSize = "md";
 
   /** Current-page top-level link affordance: `pill` (tinted pill) or `none`. */
-  @property({ type: String, reflect: true }) indicator: VuNavbarIndicator = "pill";
+  @property({ type: String, reflect: true }) indicator: VuNavbarIndicator = "none";
 
   /** Centers the bar row with a max inline width. */
   @property({ type: Boolean, reflect: true }) contained = false;
@@ -473,8 +473,8 @@ export class VuNavbar extends LitElement {
       this.variant = "flat";
     }
     if (changed.has("indicator") && !NAVBAR_INDICATORS.includes(this.indicator)) {
-      devWarnInvalidPropValue(this, "indicator", this.indicator, NAVBAR_INDICATORS, "pill");
-      this.indicator = "pill";
+      devWarnInvalidPropValue(this, "indicator", this.indicator, NAVBAR_INDICATORS, "none");
+      this.indicator = "none";
     }
     navbarWillUpdate(this._lifecycleHost, changed);
   }

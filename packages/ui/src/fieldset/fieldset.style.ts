@@ -15,8 +15,8 @@ export const fieldsetStyles = css`
     min-inline-size: 0;
     font-family: var(--vu-font-sans);
     color: var(--vu-color-foreground);
-    --fieldset-pad: var(--vu-space-3-5);
-    --fieldset-gap: var(--vu-space-4);
+    --fieldset-pad: var(--vu-space-4);
+    --fieldset-gap: var(--vu-space-6);
     --fieldset-column-min: 12rem;
     --fieldset-legend-size: var(--vu-font-size-md);
   }
@@ -26,13 +26,13 @@ export const fieldsetStyles = css`
   }
 
   :host([size="sm"]) {
-    --fieldset-pad: var(--vu-space-2-5);
-    --fieldset-gap: var(--vu-space-3);
+    --fieldset-pad: var(--vu-space-3);
+    --fieldset-gap: var(--vu-space-4);
     --fieldset-legend-size: var(--vu-font-size-sm);
   }
   :host([size="lg"]) {
-    --fieldset-pad: var(--vu-space-5);
-    --fieldset-gap: var(--vu-space-5);
+    --fieldset-pad: var(--vu-space-6);
+    --fieldset-gap: var(--vu-space-8);
     --fieldset-legend-size: var(--vu-font-size-lg);
   }
   :host([variant="ghost"]) {
@@ -48,7 +48,7 @@ export const fieldsetStyles = css`
     border-radius: var(--vu-radius-surface);
   }
   :host([variant="elevated"]) [part="base"] {
-    border: var(--vu-border-width) solid var(--vu-color-border);
+    border: var(--vu-border-width) solid transparent;
     background: var(--vu-color-surface);
     color: var(--vu-color-surface-foreground);
     box-shadow: var(--vu-shadow-surface);
@@ -60,7 +60,7 @@ export const fieldsetStyles = css`
 
   [part="legend"] {
     font-size: var(--fieldset-legend-size);
-    font-weight: var(--vu-font-weight-semibold);
+    font-weight: var(--vu-font-weight-medium);
     line-height: var(--vu-line-height-snug);
     overflow-wrap: anywhere;
   }

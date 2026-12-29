@@ -10,15 +10,15 @@ export const colorFieldStyles = css`
   ${textFieldLayoutStyles}
 
   :host {
-    --color-field-swatch-size: 1.25rem;
-    --color-field-swatch-radius: var(--vu-radius-xs);
+    --color-field-swatch-size: 1rem;
+    --color-field-swatch-radius: var(--vu-radius-full);
     inline-size: 12.5rem;
   }
   :host([size="sm"]) {
-    --color-field-swatch-size: 1rem;
+    --color-field-swatch-size: 0.875rem;
   }
   :host([size="lg"]) {
-    --color-field-swatch-size: 1.5rem;
+    --color-field-swatch-size: 1.25rem;
   }
   :host([channel]) {
     inline-size: 6rem;

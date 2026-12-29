@@ -409,6 +409,10 @@ function renderDropdown(host: ComboboxRenderHost): TemplateResult {
         aria-multiselectable=${host.multiple ? "true" : nothing}
         aria-busy=${host.loading ? "true" : "false"}
         aria-label=${host.placeholderText}
+        ?data-keyboard=${host.keyboardActive}
+        @pointermove=${() => {
+          host.keyboardActive = false;
+        }}
         @pointerover=${onListPointerOver}
         @pointerleave=${(e: Event) => resetListHighlight(e.currentTarget as HTMLElement)}
       >

@@ -18,9 +18,9 @@ export const chatSourcesStyles = [
       align-items: center;
       gap: var(--vu-space-1-5);
       padding: var(--vu-space-1) var(--vu-space-2);
-      border: 0;
+      border: var(--vu-border-width) solid var(--vu-color-border);
       border-radius: var(--vu-radius-full);
-      background: var(--vu-color-fill-secondary);
+      background: transparent;
       color: var(--vu-color-muted);
       font: inherit;
       font-size: var(--vu-font-size-xs);
@@ -30,7 +30,7 @@ export const chatSourcesStyles = [
 
     @media (hover: hover) {
       [part="trigger"]:hover {
-        background: var(--vu-color-fill);
+        background: var(--vu-color-default);
         color: var(--vu-color-foreground);
       }
     }
@@ -68,7 +68,7 @@ export const chatSourcesStyles = [
       margin-block-start: var(--vu-space-2);
       padding: var(--vu-space-1);
       border: var(--vu-border-width) solid var(--vu-color-border);
-      border-radius: var(--vu-radius-md);
+      border-radius: var(--vu-radius-xl);
       background: var(--vu-color-surface);
       font-size: var(--vu-font-size-sm);
     }
@@ -82,6 +82,7 @@ export const chatSourcesStyles = [
 
     [part="source"] {
       display: flex;
+      align-items: baseline;
       gap: var(--vu-space-2);
       padding: var(--vu-space-2);
     }

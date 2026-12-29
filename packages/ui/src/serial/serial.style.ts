@@ -32,7 +32,7 @@ export const serialStyles = css`
     /* Monotonic gap scale: cells sm 4 / md 6 / lg 8, groups sm 8 / md 12 / lg 16. */
     --serial-gap: var(--vu-space-1-5);
     --serial-group-gap: var(--vu-space-3);
-    --serial-field-gap: var(--vu-csm-field-gap);
+    --serial-field-gap: var(--vu-space-1);
 
     --serial-bg: var(--fc-bg);
     --serial-fg: var(--fc-fg);
@@ -74,7 +74,7 @@ export const serialStyles = css`
   .serial-label {
     display: block;
     color: var(--vu-color-foreground);
-    font-weight: var(--vu-font-weight-normal);
+    font-weight: var(--vu-font-weight-medium);
     font-size: inherit;
     line-height: var(--vu-line-height-snug);
     text-align: start;

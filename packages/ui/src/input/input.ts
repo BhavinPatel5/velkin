@@ -879,6 +879,7 @@ export class VuInput extends FormControlBase {
       isInvalid: this._isInvalid,
       isFileInput: this.type === "file",
       isTextarea: this.type === "textarea",
+      isSearch: this.type === "search",
       isPassword: this.type === "password",
       isNumberInput: this.type === "number",
       isPickerType: this._opensNativePicker,

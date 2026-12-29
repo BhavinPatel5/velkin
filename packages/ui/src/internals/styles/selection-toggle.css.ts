@@ -16,9 +16,10 @@ export const selectionToggleTokens = css`
     --toggle-bg-hover: var(--vu-color-field-hover);
     /* Idle edge: the 3:1 control border. */
     --toggle-border-color: var(--vu-color-control-border);
-    --toggle-border-color-hover: var(--vu-color-field-border-hover);
+    --toggle-border-color-hover: var(--toggle-border-color);
     --toggle-checked-bg: var(--toggle-accent);
     --toggle-checked-bg-hover: var(--toggle-accent-hover);
+    --toggle-checked-bg-press: var(--toggle-accent-hover);
     --toggle-checked-border-color: var(--toggle-accent);
     /* Outline variants keep their intent edge on hover by overriding this alone. */
     --toggle-checked-border-color-hover: var(--toggle-checked-bg-hover);
@@ -77,6 +78,7 @@ export function selectionToggle(parts: SelectionToggleParts): CSSResult {
   }
   const on = unsafeCSS(onList.join(", "));
   const onHover = unsafeCSS(onHoverList.join(", "));
+  const onPress = unsafeCSS(onHoverList.join(", ").replaceAll(":hover", ":active"));
   const glyph = parts.glyph
     ? css`
         ${control} ${unsafeCSS(parts.glyph)} {
@@ -138,6 +140,10 @@ export function selectionToggle(parts: SelectionToggleParts): CSSResult {
 
     ${unsafeCSS(INTERACTIVE)} ${control}:active ${visual} {
       scale: var(--toggle-press-scale);
+    }
+    ${onPress} {
+      background-color: var(--toggle-checked-bg-press);
+      border-color: var(--toggle-checked-bg-press);
     }
 
     ${input}:focus-visible + ${control} ${visual} {

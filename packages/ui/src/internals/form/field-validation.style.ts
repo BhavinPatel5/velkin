@@ -3,8 +3,8 @@ import { css } from "lit";
 /**
  * Shared hint + error typography for form field components (counter, checkbox, input-like).
  *
- * Owns the **single** invalid focus ring: same geometry as the theme `--vu-focus-ring` (one 3px
- * band touching the edge, no gap), danger colour; `fieldChromeVariantStyles` does not redefine it.
+ * Owns the **single** invalid focus ring: the theme `--vu-focus-ring` geometry in the danger
+ * colour; `fieldChromeVariantStyles` does not redefine it.
  * Error lines carry a leading error badge so invalid never relies on colour alone (rule 20).
  */
 export const fieldValidationStyles = css`
@@ -12,13 +12,14 @@ export const fieldValidationStyles = css`
     --fc-interaction-color: var(--vu-color-accent);
     --field-error-fg: var(--vu-color-danger-text);
     --field-error-icon-size: calc(1em + var(--vu-space-half));
-    --field-invalid-focus-ring: 0 0 0 3px
-      color-mix(in oklab, var(--vu-color-danger) 80%, transparent);
+    --field-invalid-focus-ring:
+      0 0 0 2px var(--vu-color-background), 0 0 0 4px var(--vu-color-danger);
   }
 
   :host([validationactive][showerrors]:is(:invalid, [invalid])) {
     --fc-interaction-color: var(--vu-color-danger);
     --vu-focus-ring: var(--field-invalid-focus-ring);
+    --field-shell-ring-color: var(--vu-color-danger);
   }
 
   :host([validationactive][showerrors]:is(:invalid, [invalid])) .input-label,
@@ -92,18 +93,18 @@ export const fieldValidationStyles = css`
     content: "!" / "";
     flex: none;
     display: inline-grid;
-    place-items: center;
+    place-content: center;
     box-sizing: border-box;
     inline-size: var(--field-error-icon-size);
     block-size: var(--field-error-icon-size);
+    /* The font stays the message's own: 1em and 1lh then give the box that sits level with the
+       first line, whatever size a field uses. */
     margin-block: calc((1lh - var(--field-error-icon-size)) / 2);
     border-radius: var(--vu-radius-full);
     background: var(--field-error-fg);
     color: var(--vu-color-background);
     font-family: var(--vu-font-sans);
-    font-size: var(--vu-font-size-2xs);
     font-weight: var(--vu-font-weight-bold);
-    line-height: var(--vu-line-height-none);
   }
 
   /* Same bidi rule as the hint: an English message in an RTL page keeps its full stop at the end. */

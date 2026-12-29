@@ -20,7 +20,7 @@ const usageChartBaseStyles = css`
     margin: 0;
     padding: var(--vu-space-4);
     border: var(--vu-border-width) solid var(--vu-color-border);
-    border-radius: var(--vu-radius-lg);
+    border-radius: var(--vu-radius-xl);
     background: var(--vu-color-surface);
   }
 

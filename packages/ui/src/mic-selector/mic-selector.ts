@@ -382,8 +382,8 @@ export class VuMicSelector extends LitElement {
     return html`<vu-button
       part="mute"
       iconOnly
-      radius="md"
-      variant=${on || this.muted ? "soft" : "outline"}
+      radius="full"
+      variant="soft"
       color=${this.muted ? "danger" : "default"}
       size=${this.size}
       .label=${name}
@@ -411,8 +411,8 @@ export class VuMicSelector extends LitElement {
         slot="trigger"
         part="trigger"
         block
-        variant="outline"
-        radius="md"
+        variant="soft"
+        radius="full"
         size=${this.size}
         .disabled=${blocked}
       >
@@ -448,8 +448,8 @@ export class VuMicSelector extends LitElement {
           () =>
             html`<vu-button
               part="allow"
-              variant="outline"
-              radius="md"
+              variant="soft"
+              radius="full"
               size=${this.size}
               ?disabled=${this.disabled}
               ?loading=${this._opening}

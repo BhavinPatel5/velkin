@@ -15,13 +15,12 @@ export const breadcrumbItemStyles = css`
     min-inline-size: 0;
 
     --breadcrumb-link-gap: var(--vu-space-1-25);
-    /* Inactive links / separators: opacity tokens (subtle 0.75, muted 0.45). */
-    --breadcrumb-link-opacity: var(--vu-opacity-subtle);
-    --breadcrumb-separator-opacity: var(--vu-opacity-muted);
+    font-weight: var(--vu-font-weight-medium);
+    --breadcrumb-separator-opacity: 1;
   }
 
   /* Links are compact chrome items: a 24px target (WCAG 2.5.8 without the spacing exception),
-     family hover / press tints, outer focus ring, control radius. */
+     outer focus ring, control radius. */
   :host,
   :host([size]) {
     --chrome-item-block-size: var(--vu-target-min);
@@ -49,7 +48,7 @@ export const breadcrumbItemStyles = css`
   [part="separator"] {
     display: inline-flex;
     align-items: center;
-    color: var(--vu-color-foreground);
+    color: var(--vu-color-muted);
     opacity: var(--breadcrumb-separator-opacity);
     user-select: none;
     font-size: 1em;
@@ -58,10 +57,14 @@ export const breadcrumbItemStyles = css`
   /* Always a chevron (path-control style); chevron-forward mirrors itself in RTL (vu-icon),
      so it points toward the leaf. */
   [part="separator"] vu-icon {
-    font-size: 0.875em;
+    font-size: 0.75em;
   }
   :host([first]) [part="separator"] {
     display: none;
+  }
+  /* The first label lines up with the content edge; its hit area extends past it. */
+  :host([first]) [part="link"] {
+    margin-inline-start: calc(var(--chrome-item-px) * -1);
   }
   :host([first]) [part="separator"][hidden] {
     display: none;
@@ -84,27 +87,28 @@ export const breadcrumbItemStyles = css`
 
   a[part="link"] {
     cursor: pointer;
-    color: color-mix(
-      in oklab,
-      var(--vu-color-foreground) calc(var(--breadcrumb-link-opacity) * 100%),
-      transparent
-    );
+    color: var(--vu-color-muted);
   }
 
   ${chromeItem({ item: 'a[part="link"]' })}
 
+  /* A crumb is a link: hover underlines it, the press firms the line up. */
+  a[part="link"] {
+    --chrome-item-hover-bg: transparent;
+    --chrome-item-press-scale: 1;
+    text-underline-offset: 0.25em;
+  }
   @media (hover: hover) {
-    a[part="link"]:hover {
-      color: var(--vu-color-foreground);
+    a[part="link"]:hover [part="content"] {
+      text-decoration: underline color-mix(in oklab, var(--vu-color-muted) 50%, transparent);
     }
   }
-  a[part="link"]:is(:active, :focus-visible) {
-    color: var(--vu-color-foreground);
+  a[part="link"]:active [part="content"] {
+    text-decoration: underline var(--vu-color-muted);
   }
 
   :host([current]) [part="link"] {
     color: var(--vu-color-foreground);
-    font-weight: var(--vu-font-weight-semibold);
     cursor: default;
   }
 
@@ -127,6 +131,9 @@ export const breadcrumbItemStyles = css`
     text-overflow: ellipsis;
     white-space: nowrap;
     min-inline-size: 0;
+    /* Room for the hover underline inside the clip, without changing the layout. */
+    padding-block-end: 0.25em;
+    margin-block-end: -0.25em;
   }
 
   [part="start"] {
@@ -150,7 +157,6 @@ export const breadcrumbItemStyles = css`
   @media (prefers-contrast: more) {
     :host {
       --breadcrumb-separator-opacity: 1;
-      --breadcrumb-link-opacity: 1;
     }
     a[part="link"]:focus-visible {
       box-shadow: none;

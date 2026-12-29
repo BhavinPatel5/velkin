@@ -37,7 +37,7 @@ export const rangeStyles = css`
     inline-size: 100%;
     font-family: var(--vu-font-sans);
     font-size: var(--vu-csm-field-font-size);
-    font-weight: var(--vu-font-weight-normal);
+    font-weight: var(--vu-font-weight-medium);
     line-height: var(--vu-line-height-snug);
     letter-spacing: var(--vu-letter-spacing-normal);
     -webkit-tap-highlight-color: transparent;
@@ -45,27 +45,33 @@ export const rangeStyles = css`
     --range-from-pct: 0%;
     --range-to-pct: 100%;
     --range-highlight-size: 0%;
-    /* A 4px rail at every size; the thumb carries the size (20 / 24 / 28). */
-    --range-track-size: var(--vu-space-1);
-    --value-thumb-size: var(--vu-space-6);
+    /* A 20px rail (16 / 24 at sm / lg) whose fill runs into a white pill inset by 2px: the thumb's
+       ring is the fill colour, so the two read as one shape. */
+    --range-track-size: var(--vu-space-5);
+    --value-thumb-size: calc(var(--range-track-size) * 1.4);
+    --value-thumb-ring-width: var(--vu-border-width-emphasis);
+    --value-thumb-ring-color: var(--range-fill-bg);
+    --value-thumb-shadow: 0 0 0 0 transparent;
+    --value-thumb-hover-ring: 0 0 0 0 transparent;
+    --value-thumb-press-scale: 1;
     --range-thumb-size: var(--value-thumb-size);
     /* Native thumb = pointer target: never under the 24px minimum, centred on the visual. */
     --range-hit: max(var(--range-thumb-size), var(--vu-target-min));
     --value-thumb-w: var(--range-hit);
-    --range-field-gap: var(--vu-csm-field-gap);
+    --range-field-gap: var(--vu-space-1);
 
-    --range-track-bg: var(--vu-color-surface-tertiary);
+    --range-track-bg: var(--vu-color-default);
     --range-fill-bg: var(--vu-color-accent);
     --range-rail-radius: var(--vu-radius-full);
     --range-rail-edge: transparent;
   }
 
   :host([size="sm"]) {
-    --value-thumb-size: var(--vu-space-5);
+    --range-track-size: var(--vu-space-4);
   }
 
   :host([size="lg"]) {
-    --value-thumb-size: var(--vu-space-7);
+    --range-track-size: var(--vu-space-6);
   }
 
   :host([disabled]) {
@@ -92,7 +98,7 @@ export const rangeStyles = css`
   .range-label {
     display: block;
     color: var(--vu-color-foreground);
-    font-weight: var(--vu-font-weight-normal);
+    font-weight: var(--vu-font-weight-medium);
     font-size: inherit;
     line-height: var(--vu-line-height-snug);
     text-align: start;
@@ -124,7 +130,6 @@ export const rangeStyles = css`
   }
   /* Hidden only when it holds nothing: no label (string or slotted) and no value summary, so a
      string label stays visible with showvalue="false". */
-  :host(:not(:has([slot="label"]))) .range-header:not(:has([part="text"], [part="value"])),
   :host([data-vu-slots]:not([data-vu-slots~="label"]))
     .range-header:not(:has([part="text"], [part="value"])) {
     display: none;
@@ -173,21 +178,10 @@ export const rangeStyles = css`
     translate: 0 -50%;
     border-radius: var(--range-rail-radius);
     background-color: var(--range-track-bg);
-    transition: scale var(--vu-duration-normal) var(--vu-ease-pop);
     /* Outline edge drawn as an inset ring so the fill keeps the full track width. */
     box-shadow: inset 0 0 0 var(--vu-border-width) var(--range-rail-edge);
     overflow: hidden;
     pointer-events: none;
-  }
-
-  /* Expressive motion only: the rail swells to twice its size while it is held. */
-  :host([dragging]) .range-rail {
-    scale: 1 calc(1 + var(--vu-motion-amount, 0));
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .range-rail {
-      transition-duration: var(--vu-duration-instant);
-    }
   }
 
   .range-highlight {
@@ -328,6 +322,7 @@ export const rangeStyles = css`
   })}
 
   .range-thumb-visual {
+    block-size: var(--range-track-size);
     pointer-events: none;
   }
 

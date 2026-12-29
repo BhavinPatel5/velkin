@@ -10,7 +10,7 @@ export const emptyStateStyles = css`
     text-align: center;
     --empty-state-pad: var(--vu-space-8);
     --empty-state-gap: var(--vu-space-1);
-    --empty-state-media-size: 3rem;
+    --empty-state-media-size: 3.5rem;
     --empty-state-heading-size: var(--vu-font-size-lg);
     --empty-state-text-size: var(--vu-font-size-md);
   }
@@ -22,7 +22,7 @@ export const emptyStateStyles = css`
   :host([size="sm"]) {
     --empty-state-pad: var(--vu-space-4);
     --empty-state-gap: var(--vu-space-half);
-    --empty-state-media-size: 2.25rem;
+    --empty-state-media-size: 2.5rem;
     --empty-state-heading-size: var(--vu-font-size-md);
     --empty-state-text-size: var(--vu-font-size-sm);
   }
@@ -64,10 +64,10 @@ export const emptyStateStyles = css`
     place-items: center;
     inline-size: var(--empty-state-media-size);
     block-size: var(--empty-state-media-size);
-    border-radius: var(--vu-radius-lg);
-    background: var(--vu-color-fill-secondary);
-    color: var(--vu-color-muted);
-    font-size: calc(var(--empty-state-media-size) / 2);
+    border-radius: var(--vu-radius-full);
+    background: var(--vu-color-default);
+    color: var(--vu-color-foreground);
+    font-size: calc(var(--empty-state-media-size) * 0.45);
   }
 
   [part="heading"] {

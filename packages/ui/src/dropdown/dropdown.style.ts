@@ -92,6 +92,10 @@ export const dropdownStyles = css`
     right: auto;
     bottom: auto;
     inline-size: var(--dropdown-width, max-content);
+    min-inline-size: min(
+      var(--dropdown-width, var(--menu-overlay-min-inline-size)),
+      var(--dropdown-viewport-max)
+    );
     max-inline-size: var(--dropdown-viewport-max);
     margin: 0;
     outline: none;
@@ -103,7 +107,7 @@ export const dropdownStyles = css`
   /* width="trigger": at least the trigger width, grows for long rows. */
   :host([width="trigger"]) [part="body"] {
     inline-size: max-content;
-    min-inline-size: var(--dropdown-width, auto);
+    min-inline-size: var(--dropdown-width, var(--menu-overlay-min-inline-size));
   }
 
   [part="body-scroll"] {

@@ -34,7 +34,7 @@ export const integrationListStyles = css`
     padding: 0;
     overflow: hidden;
     border: var(--vu-border-width) solid var(--vu-color-border);
-    border-radius: var(--vu-radius-lg);
+    border-radius: var(--vu-radius-xl);
     background: var(--vu-color-surface);
     list-style: none;
   }

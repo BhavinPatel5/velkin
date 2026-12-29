@@ -50,7 +50,7 @@ export type { VuFormValidation } from "../internals/form/form-control-base.js";
  * @property {number} value - Current rating; `0` means none. Fractions such as `4.3` fill part of an icon. Default: `0`.
  * @property {number} max - How many icons to show. Default: `5`.
  * @property {string} icon - Icon name (`prefix:name`); empty draws a star. Default: `""`.
- * @property {string} emptyIcon - Icon for the unfilled part, e.g. an outline (attribute `emptyicon`); empty draws a star outline, or `icon` in grey when that is set. Default: `""`.
+ * @property {string} emptyIcon - Icon for the unfilled part, e.g. an outline (attribute `emptyicon`); empty draws the filled icon in grey. Default: `""`.
  * @property {VuRatingSize} size - Icon and label scale. Default: `"md"`.
  * @property {VuRatingColor} color - Colour of the filled icons. Default: `"warning"` (amber).
  * @property {string} label - Plain-text field label above the icons; use slot="label" for markup.
@@ -310,7 +310,7 @@ export class VuRating extends FormControlBase {
   private _renderGlyph(n: number, shown: number, keep = false) {
     const own = this.icon.trim();
     const icon = own || ICONS.rating;
-    const empty = this.emptyIcon.trim() || own || ICONS.ratingEmpty;
+    const empty = this.emptyIcon.trim() || own || ICONS.rating;
     const fill = Math.min(1, Math.max(0, shown - (n - 1)));
     if (fill > 0) this._widths[n - 1] = fill * 100;
     const delay = this._wave?.value === this._current ? this._wave.delays[n - 1] : 0;

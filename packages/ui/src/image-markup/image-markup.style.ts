@@ -1,6 +1,7 @@
 import { css } from "lit";
 import { forcedColorsFocusRing } from "../internals/styles/forced-colors.css.js";
 import { targetHitBox } from "../internals/styles/icon-button.css.js";
+import { pressFeedback, pressFeedbackTokens } from "../internals/styles/press-feedback.css.js";
 
 export const imageMarkupStyles = css`
   :host {
@@ -10,6 +11,8 @@ export const imageMarkupStyles = css`
     font-size: var(--vu-font-size-sm);
     color: var(--vu-color-foreground);
   }
+
+  ${pressFeedbackTokens}
 
   :host([hidden]) {
     display: none !important;
@@ -22,7 +25,7 @@ export const imageMarkupStyles = css`
     min-block-size: 0;
     overflow: hidden;
     border: var(--vu-border-width) solid var(--vu-color-border);
-    border-radius: var(--vu-radius-lg);
+    border-radius: var(--vu-radius-xl);
     background: var(--vu-color-surface);
   }
 
@@ -42,7 +45,7 @@ export const imageMarkupStyles = css`
     block-size: calc(var(--vu-spacing) * 7);
     padding: 0;
     border: 0;
-    border-radius: var(--vu-radius-sm);
+    border-radius: var(--vu-radius-full);
     background: transparent;
     color: var(--vu-color-muted);
     font-size: 1rem;
@@ -65,6 +68,8 @@ export const imageMarkupStyles = css`
       color: var(--vu-color-foreground);
     }
   }
+
+  ${pressFeedback(".tool:not(:disabled)")}
 
   .sep {
     inline-size: var(--vu-border-width);

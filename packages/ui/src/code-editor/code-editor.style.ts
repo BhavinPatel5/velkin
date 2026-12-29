@@ -184,7 +184,7 @@ export const codeEditorStyles = css`
     inline-size: min(28rem, calc(100% - var(--vu-space-4)));
     padding-inline: var(--vu-space-2);
     border: var(--vu-border-width) solid var(--vu-color-accent);
-    border-radius: var(--vu-radius-md);
+    border-radius: var(--vu-radius-xl);
     background: var(--vu-color-surface);
     box-shadow: var(--vu-shadow-2);
     font-size: var(--vu-font-size-xs);

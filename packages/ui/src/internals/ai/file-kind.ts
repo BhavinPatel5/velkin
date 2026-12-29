@@ -102,7 +102,7 @@ export const panelRowStyles = css`
     block-size: 1.375rem;
     padding: 0;
     border: 0;
-    border-radius: var(--vu-radius-sm);
+    border-radius: var(--vu-radius-full);
     background: transparent;
     color: var(--vu-color-muted);
     cursor: pointer;
@@ -111,8 +111,10 @@ export const panelRowStyles = css`
   .row-btn:focus-visible,
   .icon-btn:focus-visible {
     outline: none;
-    border-radius: var(--vu-radius-sm);
     box-shadow: var(--vu-focus-ring);
+  }
+  .row-btn:focus-visible {
+    border-radius: var(--vu-radius-sm);
   }
 
   ${targetHitBox(".icon-btn")}

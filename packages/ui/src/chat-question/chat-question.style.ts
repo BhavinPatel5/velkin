@@ -23,7 +23,7 @@ export const chatQuestionStyles = css`
     gap: var(--vu-space-3);
     padding: var(--vu-space-3);
     border: var(--vu-border-width) solid var(--vu-color-border);
-    border-radius: var(--vu-radius-lg);
+    border-radius: var(--vu-radius-xl);
     background: var(--vu-color-surface);
     /* A question on its way in stays inside the card. */
     overflow-x: clip;
@@ -84,9 +84,16 @@ export const chatQuestionStyles = css`
 
   .lead {
     flex: 0 0 auto;
-    margin-block-start: 1px;
+    /* As tall as one line of the text beside it, so the icon is centred on the first line. */
+    block-size: 1lh;
     color: var(--vu-color-accent-text);
-    font-size: 1.1rem;
+    font-size: inherit;
+    line-height: inherit;
+  }
+
+  .lead::part(icon) {
+    inline-size: 1.1rem;
+    block-size: 1.1rem;
   }
 
   [part="question"] {
@@ -99,10 +106,10 @@ export const chatQuestionStyles = css`
     font-size: var(--vu-font-size-xs);
   }
 
-  /* One grouped list: full-bleed rows with hairlines that start at the label. */
+  /* Rows reach a little past the text, so the highlight has room around the label. */
   .options {
     display: grid;
-    margin-inline: calc(var(--vu-space-3) * -1);
+    margin-inline: calc(var(--vu-space-2) * -1);
   }
 
   [part="option"] {
@@ -110,27 +117,16 @@ export const chatQuestionStyles = css`
     display: flex;
     align-items: flex-start;
     gap: var(--vu-space-2);
-    padding: var(--vu-space-2-5) var(--vu-space-3);
+    padding: var(--vu-space-1-5) var(--vu-space-2);
+    border-radius: var(--vu-radius-md);
     cursor: pointer;
     transition: background-color var(--vu-duration-fast) var(--vu-ease-out-cubic);
-  }
-
-  [part="option"]:not(:first-child)::before {
-    content: "";
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline: calc(var(--vu-space-3) + 1rem + var(--vu-space-2)) 0;
-    border-block-start: var(--vu-border-width) solid var(--vu-color-separator);
   }
 
   @media (hover: hover) {
     [part="option"]:hover {
       background: var(--vu-color-fill-secondary);
     }
-  }
-
-  [part="option"].checked {
-    background: color-mix(in oklab, var(--vu-color-accent) 8%, transparent);
   }
 
   [part="option"] input {
@@ -151,6 +147,7 @@ export const chatQuestionStyles = css`
     display: inline-grid;
     flex: 0 0 auto;
     place-items: center;
+    box-sizing: border-box;
     inline-size: 1rem;
     block-size: 1rem;
     /* Centred on the label's first line. */
@@ -174,7 +171,7 @@ export const chatQuestionStyles = css`
   }
 
   .options.multiple .box {
-    border-radius: var(--vu-radius-xs);
+    border-radius: var(--vu-radius-sm);
   }
 
   .checked .box {
@@ -194,8 +191,15 @@ export const chatQuestionStyles = css`
     font-size: var(--vu-font-size-xs);
   }
 
+  /* As tall as one line of the label. */
   .key {
+    display: grid;
     flex: 0 0 auto;
+    place-items: center;
+    block-size: 1lh;
+  }
+
+  .key span {
     min-inline-size: 1.25rem;
     padding: 1px var(--vu-space-1);
     border-radius: var(--vu-radius-xs);
@@ -206,7 +210,7 @@ export const chatQuestionStyles = css`
   }
 
   [part="other"] {
-    margin: var(--vu-space-1) var(--vu-space-3) 0;
+    margin: var(--vu-space-1) var(--vu-space-2) 0;
     block-size: calc(var(--vu-spacing) * 8);
     padding-inline: var(--vu-space-2-5);
     border: var(--vu-border-width) solid var(--vu-color-field-border);
@@ -249,8 +253,8 @@ export const chatQuestionStyles = css`
   .dots {
     display: flex;
     flex-wrap: wrap;
-    /* The first dot lines up with the question icon, not with its hit box. */
-    margin-inline-start: calc((var(--vu-space-2) - var(--vu-target-min)) / 2);
+    /* The bar of the first question lines up with the question icon, not with its hit box. */
+    margin-inline-start: calc((var(--vu-space-5) - var(--vu-target-min)) / 2);
   }
 
   /* A 24px target around a small dot. */
@@ -271,33 +275,33 @@ export const chatQuestionStyles = css`
   [part="step"]::before {
     content: "";
     box-sizing: border-box;
-    inline-size: var(--vu-space-2);
-    block-size: var(--vu-space-2);
-    border: 1.5px solid var(--vu-color-muted);
+    inline-size: var(--vu-space-1-5);
+    block-size: var(--vu-space-1-5);
     border-radius: var(--vu-radius-full);
+    background: var(--vu-color-default);
     transition:
       background-color var(--vu-duration-fast) var(--vu-ease-out-cubic),
-      border-color var(--vu-duration-fast) var(--vu-ease-out-cubic),
       scale var(--vu-duration-fast) var(--vu-ease-out-cubic);
   }
 
   [part="step"].answered::before {
-    background: var(--vu-color-muted);
-  }
-
-  [part="step"][aria-current="step"]::before {
-    border-color: var(--vu-color-accent);
-    scale: 1.25;
-  }
-
-  [part="step"].answered[aria-current="step"]::before {
-    background: var(--vu-color-accent);
+    background: color-mix(in oklab, var(--vu-color-muted) 45%, transparent);
   }
 
   @media (hover: hover) {
     [part="step"]:hover::before {
-      border-color: var(--vu-color-accent);
+      background: color-mix(in oklab, var(--vu-color-muted) 45%, transparent);
     }
+
+    [part="step"].answered:hover::before {
+      background: var(--vu-color-muted);
+    }
+  }
+
+  /* The question on screen is a short bar among the dots. */
+  [part="step"][aria-current="step"]::before {
+    inline-size: var(--vu-space-5);
+    background: var(--vu-color-muted);
   }
 
   [part="step"]:active::before {
@@ -313,6 +317,10 @@ export const chatQuestionStyles = css`
   ${forcedColorsIndicator('[part="step"].answered[aria-current="step"]::before')}
 
   @media (forced-colors: active) {
+    [part="step"]::before {
+      border: 1px solid CanvasText;
+    }
+
     [part="step"][aria-current="step"]::before {
       border-color: Highlight;
     }

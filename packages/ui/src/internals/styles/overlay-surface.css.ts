@@ -4,7 +4,7 @@ import { css, unsafeCSS, type CSSResult } from "lit";
  * Role C′ floating surface: dropdown, context-menu, popover, tooltip, dialog, drawer, tutorial,
  * notification / toast, date + colour picker panels, combobox listbox.
  *
- * One recipe: overlay fill (glass-aware), paired foreground, hairline `--vu-color-overlay-edge` stroke, overlay
+ * One recipe: overlay fill (glass-aware), paired foreground, `--vu-color-overlay-edge` stroke, overlay
  * shadow, overlay radius and a padding scale (`--vu-overlay-pad`, sm / md / lg).
  * Menu hosts that already import `menuOverlayCohesionHost` alias the menu tokens instead:
  * `--overlay-surface-bg: var(--menu-overlay-bg)` etc. (rule 61).

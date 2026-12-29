@@ -26,7 +26,7 @@ export const stepsSharedStyles = css`
     font-weight: var(--vu-font-weight-semibold, 600);
     line-height: var(--vu-line-height-none, 1);
     font-size: var(--steps-node-fs, var(--vu-font-size-sm));
-    background: var(--vu-color-surface);
+    background: transparent;
     transition:
       border-color var(--steps-anim-ms, var(--vu-duration-normal))
         var(--steps-anim-ease, var(--vu-ease-out-cubic)),
@@ -38,8 +38,8 @@ export const stepsSharedStyles = css`
   }
 
   /*
-   * Step-state recipe (industry pattern): complete = filled accent + check; current = filled
-   * accent + number (aria-current names it); upcoming = thin outline; error = danger
+   * Step-state recipe: complete = filled accent + check; current = accent outline + accent
+   * number (aria-current names it); upcoming = grey outline, muted label; error = danger
    * fill + paired fg and wins over "current" (an errored step is usually the current one).
    */
   .node.completed {
@@ -51,8 +51,7 @@ export const stepsSharedStyles = css`
   .node.process,
   .step-btn[aria-current="step"] .node:where(:not(.error):not(.completed)) {
     border-color: var(--vu-color-accent);
-    color: var(--vu-color-accent-foreground);
-    background: var(--vu-color-accent);
+    color: var(--vu-color-accent-text);
   }
 
   .node.error {
@@ -62,7 +61,10 @@ export const stepsSharedStyles = css`
   }
 
   .node.wait {
-    border-color: var(--vu-color-control-border);
+    border-color: var(--vu-color-border);
+    color: var(--vu-color-muted);
+  }
+  .step-btn:not([aria-current="step"]):has(.node.wait) .label {
     color: var(--vu-color-muted);
   }
 
@@ -171,20 +173,19 @@ export const stepsSharedStyles = css`
     font: inherit;
     border-radius: var(--vu-control-radius-sm);
     transition:
-      background-color var(--vu-duration-normal) var(--vu-ease-out-cubic),
-      translate var(--vu-duration-fast) var(--vu-ease-out-cubic);
+      opacity var(--vu-duration-normal) var(--vu-ease-out-cubic),
+      scale var(--vu-duration-fast) var(--vu-ease-out-cubic);
   }
 
-  /* Family hover / press: currentColor tint + 1px nudge. */
+  /* Hover dims the step, press shrinks it: no fill behind a step. */
   @media (hover: hover) {
     .step-btn:hover:not([aria-disabled="true"]):not([aria-current="step"]) {
-      background-color: var(--vu-color-hover-tint);
+      opacity: 0.8;
     }
   }
 
   .step-btn:active:not([aria-disabled="true"]) {
-    background-color: var(--vu-color-active-tint);
-    translate: 0 1px;
+    scale: 0.98;
   }
 
   .step-btn[aria-disabled="true"] {
@@ -288,7 +289,7 @@ export const stepsSharedStyles = css`
     }
 
     .step-btn:active:not([aria-disabled="true"]) {
-      translate: none;
+      scale: none;
     }
   }
 
@@ -312,7 +313,7 @@ export const stepsStyles = css`
     --steps-node-size: var(--vu-space-6);
     --steps-node-fs: var(--vu-font-size-sm);
     --steps-icon-size: var(--vu-space-4);
-    --steps-node-border: var(--vu-border-width);
+    --steps-node-border: var(--vu-border-width-emphasis);
     --steps-dot-size: var(--vu-space-2);
     --steps-label-fs: var(--vu-font-size-sm);
     --steps-sub-fs: var(--vu-font-size-xs);
@@ -411,6 +412,11 @@ export const stepsStyles = css`
     align-items: flex-start;
   }
 
+  /* The first line is as tall as the number's circle, so both share one centre. */
+  :host([orientation="vertical"]) .label {
+    line-height: var(--steps-node-size);
+  }
+
   :host([orientation="vertical"]) .v-item.last {
     margin-bottom: 0;
   }
@@ -462,7 +468,7 @@ export const stepsStyles = css`
     --steps-node-size: var(--vu-space-5);
     --steps-node-fs: var(--vu-font-size-xs);
     --steps-icon-size: var(--vu-space-3);
-    --steps-node-border: var(--vu-border-width);
+    --steps-node-border: var(--vu-border-width-emphasis);
     --steps-dot-size: var(--vu-space-1-5);
     --steps-label-fs: var(--vu-font-size-xs);
     --steps-sub-fs: var(--vu-font-size-xs);
@@ -476,7 +482,7 @@ export const stepsStyles = css`
     --steps-node-size: var(--vu-space-6);
     --steps-node-fs: var(--vu-font-size-sm);
     --steps-icon-size: var(--vu-space-4);
-    --steps-node-border: var(--vu-border-width);
+    --steps-node-border: var(--vu-border-width-emphasis);
     --steps-dot-size: var(--vu-space-2);
     --steps-label-fs: var(--vu-font-size-sm);
     --steps-sub-fs: var(--vu-font-size-xs);
@@ -490,7 +496,7 @@ export const stepsStyles = css`
     --steps-node-size: var(--vu-control-height-sm);
     --steps-node-fs: var(--vu-font-size-md);
     --steps-icon-size: var(--vu-space-5);
-    --steps-node-border: var(--vu-border-width);
+    --steps-node-border: var(--vu-border-width-emphasis);
     --steps-dot-size: var(--vu-space-2-5);
     --steps-label-fs: var(--vu-font-size-md);
     --steps-sub-fs: var(--vu-font-size-sm);
@@ -548,7 +554,7 @@ export const stepsStyles = css`
 
   @media (hover: hover) {
     .dot-btn:hover:not(:disabled):not([aria-disabled="true"]):not([aria-current="step"]) {
-      background: color-mix(in oklab, var(--vu-color-muted) 70%, var(--vu-color-accent));
+      background: color-mix(in oklab, var(--vu-color-muted) 70%, var(--vu-color-foreground));
     }
     .dot-btn[aria-current="step"]:hover:not(:disabled):not([aria-disabled="true"]) {
       background: var(--vu-color-accent-hover);

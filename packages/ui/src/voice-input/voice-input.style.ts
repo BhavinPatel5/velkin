@@ -1,8 +1,11 @@
 import { css } from "lit";
 import { forcedColorsFocusRing } from "../internals/styles/forced-colors.css.js";
 import { waveBars } from "../internals/audio/wave-bars.js";
+import { pressFeedback, pressFeedbackTokens } from "../internals/styles/press-feedback.css.js";
 
 export const voiceInputStyles = css`
+  ${pressFeedbackTokens}
+
   :host {
     display: inline-flex;
     vertical-align: middle;
@@ -97,8 +100,8 @@ export const voiceInputStyles = css`
   }
 
   .stop {
-    background: var(--vu-color-foreground);
-    color: var(--vu-color-background);
+    background: var(--vu-color-accent);
+    color: var(--vu-color-accent-foreground);
   }
 
   @media (hover: hover) {
@@ -106,7 +109,13 @@ export const voiceInputStyles = css`
       background: var(--vu-color-fill);
       color: var(--vu-color-foreground);
     }
+
+    .stop:hover {
+      background: var(--vu-color-accent-hover);
+    }
   }
+
+  ${pressFeedback(".mic, .round")}
 
   .mic:focus-visible,
   .round:focus-visible {

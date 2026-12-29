@@ -18,11 +18,11 @@ export const badgeStyles = css`
     --badge-ring: var(--vu-color-danger);
 
     /* Pill/dot scale — fixed block-size + matching min-inline keeps single digits circular. */
-    --badge-min-size: var(--vu-space-5);
-    --badge-px: var(--vu-space-1-5);
-    --badge-font-size: var(--vu-font-size-xs);
-    /* Status dots are a separate, smaller scale than count pills: 8 / 10 / 12px. */
-    --badge-dot-size: var(--vu-space-2-5);
+    --badge-min-size: var(--vu-space-4);
+    --badge-px: var(--vu-space-1);
+    --badge-font-size: 0.625rem;
+    /* Status dots are a separate, smaller scale than count pills: 8 / 12 / 16px. */
+    --badge-dot-size: var(--vu-space-3);
     /* Corner inset: 0 on boxes; 14.6% (= 1 - 1/sqrt 2) puts the badge on a circle's 45deg point. */
     --badge-overlap-inset: 0%;
 
@@ -33,16 +33,16 @@ export const badgeStyles = css`
 
   :host([size="sm"]) {
     --badge-dot-size: var(--vu-space-2);
-    --badge-min-size: var(--vu-space-4);
-    --badge-px: var(--vu-space-1);
-    --badge-font-size: var(--vu-font-size-xs);
+    --badge-min-size: var(--vu-space-3-5);
+    --badge-px: var(--vu-space-0-75);
+    --badge-font-size: 0.5625rem;
   }
 
   :host([size="lg"]) {
-    --badge-dot-size: var(--vu-space-3);
-    --badge-min-size: var(--vu-space-6);
+    --badge-dot-size: var(--vu-space-4);
+    --badge-min-size: var(--vu-space-5);
     --badge-px: var(--vu-space-1-5);
-    --badge-font-size: var(--vu-font-size-sm);
+    --badge-font-size: var(--vu-font-size-xs);
   }
 
   :host([disabled]) {
@@ -98,9 +98,8 @@ export const badgeStyles = css`
     border-radius: var(--vu-radius-full);
     font-family: var(--vu-font-sans);
     font-size: var(--badge-font-size);
-    font-weight: var(--vu-font-weight-semibold);
+    font-weight: var(--vu-font-weight-medium);
     line-height: 1;
-    letter-spacing: var(--vu-letter-spacing-tight);
     white-space: nowrap;
     user-select: none;
     pointer-events: none;

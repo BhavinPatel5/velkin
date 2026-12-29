@@ -39,7 +39,7 @@ export const chatAttachmentStyles = css`
     padding-inline-end: var(--vu-space-1);
     background: var(--vu-color-surface);
     border: var(--vu-border-width) solid var(--vu-color-border);
-    border-radius: var(--vu-radius-lg);
+    border-radius: var(--vu-radius-xl);
     animation: attachment-enter var(--vu-duration-enter) var(--vu-ease-out-cubic) both;
   }
 
@@ -54,7 +54,7 @@ export const chatAttachmentStyles = css`
     gap: var(--vu-space-2-5);
     min-inline-size: 0;
     padding-inline-end: var(--vu-space-1-5);
-    border-radius: calc(var(--vu-radius-lg) - var(--vu-space-1-5));
+    border-radius: calc(var(--vu-radius-xl) - var(--vu-space-1-5));
     color: inherit;
     text-decoration: none;
   }
@@ -91,8 +91,8 @@ export const chatAttachmentStyles = css`
     display: grid;
     place-items: center;
     font-size: calc(var(--attachment-lead) * 0.5);
-    color: var(--vu-color-accent-soft-foreground);
-    background: var(--vu-color-accent-soft);
+    color: var(--vu-color-muted);
+    background: var(--vu-color-default);
   }
 
   :host([status="failed"]) .file-fallback {
@@ -108,6 +108,12 @@ export const chatAttachmentStyles = css`
   ::slotted([slot="preview"]) {
     object-fit: cover;
     overflow: hidden;
+  }
+
+  /* No line box around the thumbnail, which would push it up. */
+  [part="preview"] {
+    display: flex;
+    flex: none;
   }
 
   :host:not(:has([slot="preview"])) [part="preview"] {

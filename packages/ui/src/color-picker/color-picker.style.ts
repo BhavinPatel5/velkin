@@ -28,7 +28,7 @@ export const colorPickerStyles = css`
 
     --color-picker-area-size: var(--color-picker-width);
     --color-picker-trigger-size: var(--vu-csm-field-min-block-size);
-    --color-picker-trigger-radius: var(--vu-radius-sm);
+    --color-picker-trigger-radius: var(--vu-radius-full);
 
     --color-picker-popover-padding: var(--vu-space-3);
 
@@ -129,7 +129,7 @@ export const colorPickerStyles = css`
     inline-size: var(--color-picker-trigger-size);
     block-size: var(--color-picker-trigger-size);
     padding: 0;
-    border: var(--vu-border-width) solid var(--vu-color-control-border);
+    border: var(--vu-border-width) solid var(--vu-color-border);
     border-radius: var(--color-picker-trigger-radius);
     cursor: pointer;
     color: inherit;
@@ -282,6 +282,7 @@ export const colorPickerStyles = css`
   }
 
   [part="preview"] {
+    border-radius: var(--vu-radius-full);
     inline-size: var(--color-picker-row-height);
     flex: 0 0 auto;
     background:

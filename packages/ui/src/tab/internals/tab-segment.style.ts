@@ -1,5 +1,4 @@
 import { css } from "lit";
-import { pressFeedback, pressFeedbackTokens } from "../../internals/styles/press-feedback.css.js";
 import { forcedColorsSelected } from "../../internals/styles/forced-colors.css.js";
 
 /**
@@ -8,8 +7,6 @@ import { forcedColorsSelected } from "../../internals/styles/forced-colors.css.j
  * the fallbacks are the vu-tab md defaults, so an orphan item still matches the family.
  */
 export const tabSegmentStyles = css`
-  ${pressFeedbackTokens}
-
   .btn {
     position: relative;
     z-index: 1;
@@ -19,8 +16,8 @@ export const tabSegmentStyles = css`
     border-radius: var(--tab-segment-radius, var(--vu-control-radius-sm));
     box-sizing: border-box;
     font: inherit;
-    font-weight: var(--vu-font-weight-normal);
-    color: var(--vu-color-foreground, currentColor);
+    font-weight: var(--vu-font-weight-medium);
+    color: var(--vu-color-muted);
     cursor: pointer;
     display: inline-flex;
     align-items: center;
@@ -31,7 +28,7 @@ export const tabSegmentStyles = css`
         var(--tab-anim-ease, var(--vu-ease-out-cubic)),
       background-color var(--tab-anim-ms, var(--vu-duration-normal))
         var(--tab-anim-ease, var(--vu-ease-out-cubic)),
-      var(--press-transition);
+      opacity var(--vu-duration-fast) var(--vu-ease-out-cubic);
     outline: none;
     padding: var(--tab-item-pad, 0 var(--vu-space-3-5));
     min-width: var(--tab-item-min-w, var(--vu-control-height-md));
@@ -46,25 +43,16 @@ export const tabSegmentStyles = css`
     height: var(--tab-item-min-h, calc(var(--vu-control-height-md) - var(--vu-space-1)));
   }
 
-  /* Unselected segments get the family currentColor hover tint (not just a colour shift). */
   @media (hover: hover) {
     .btn:hover:not(:disabled):not([aria-disabled="true"]):not([aria-checked="true"]) {
-      background-color: var(--tab-hover-bg, var(--vu-color-hover-tint));
+      background-color: var(--tab-hover-bg, transparent);
+      opacity: 0.7;
     }
   }
 
-  /* Unselected segments are regular, the selected one is medium. */
   .btn[aria-checked="true"] {
-    color: var(--tab-active-fg, currentColor);
-    font-weight: var(--vu-font-weight-medium);
+    color: var(--tab-active-fg, var(--vu-color-segment-foreground));
   }
-
-  /* Family press: 1px nudge (rule 71), reset under reduced motion. */
-  ${pressFeedback(".btn", {
-    mode: "nudge",
-    transition: false,
-    inert: '.btn:is(:disabled, [aria-disabled="true"])',
-  })}
 
   .btn:focus-visible {
     outline: none;

@@ -40,7 +40,7 @@ export type {
  *
  * @property {boolean} multiple - When false, at most one item may be open at a time (extra open items are closed, keeping the first). Default: `true`.
  * @property {boolean} collapsible - With `multiple={false}`, allows closing the last open panel. Default: `true`.
- * @property {VuAccordionVariant} variant - Visual variant of the container (`solid` \| `light` \| `split`). Default: `"solid"`.
+ * @property {VuAccordionVariant} variant - Visual variant of the container (`solid` \| `light` \| `split`). Default: `"light"`.
  * @property {VuAccordionSize} size - Header/body density (`sm` \| `md` \| `lg`). Default: `"md"`.
  * @property {boolean} disabled - Disables interaction for all direct items. Default: `false`.
  * @property {boolean} flush - Removes the dividing line between items in the `light` and `solid` variants. Default: `false`.
@@ -75,7 +75,7 @@ export class VuAccordion extends LitElement {
 
   /** Visual variant applied to the container. */
   @property({ type: String, reflect: true })
-  variant: VuAccordionVariant = "solid";
+  variant: VuAccordionVariant = "light";
 
   /** Header/body density scale. */
   @property({ type: String, reflect: true })
@@ -105,7 +105,7 @@ export class VuAccordion extends LitElement {
     super.willUpdate(changed);
     if (changed.has("variant") && !ACCORDION_VARIANTS.includes(this.variant)) {
       devWarnInvalidPropValue(this, "variant", this.variant, ACCORDION_VARIANTS, "solid");
-      this.variant = "solid";
+      this.variant = "light";
     }
   }
 
