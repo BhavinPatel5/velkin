@@ -197,9 +197,9 @@ export class VuCounter extends FormControlBase {
   @property({ type: Boolean, reflect: true }) showErrors = false;
 
   /** Iconify id for the decrease button. */
-  @property({ type: String }) iconDecrease = ICONS.decrement;
+  @property({ type: String }) iconDecrease: string = ICONS.decrement;
   /** Iconify id for the increase button. */
-  @property({ type: String }) iconIncrease = ICONS.increment;
+  @property({ type: String }) iconIncrease: string = ICONS.increment;
   /** Baseline for `reset()` when `defaultvalue` is unset. */
   @property({ type: Number }) defaultNumber = 0;
   /** Accessible name for the decrease button. */

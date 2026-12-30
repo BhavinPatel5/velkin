@@ -3,6 +3,15 @@
 What changed in `@velkin/ui` and `@velkin/ui-pro`, which share one version number. Components marked
 (Pro) are in `@velkin/ui-pro`. The React and Vue packages follow the same names.
 
+## 0.4.2 - 2026-12-30
+
+### Fixes
+
+- `@velkin/react`: installing it no longer makes `npm audit` report `parse5`. Lit's server rendering for React comes built in, with the fixed version. The `overrides` for `@lit-labs/ssr` in an app are no longer needed.
+- `vu-chat`: keeps following the end after a message is removed, replaced or gets shorter while a reply grows.
+- `vu-message-queue`: the button keeps its width when it changes between Pause and Resume.
+- `vu-counter`, `vu-theme-switcher`, `vu-file-picker` (Pro), `vu-tree` (Pro): in TypeScript the icon settings accept every icon name, not only the default one.
+
 ## 0.4.1 - 2026-12-30
 
 ### Fixes

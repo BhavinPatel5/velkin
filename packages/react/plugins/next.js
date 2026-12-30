@@ -7,6 +7,11 @@ import { velkinReact } from "./webpack-plugin.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PREPEND_LOADER = path.join(here, "lit-ssr-prepend-loader.cjs");
+/** Makes React render the shadow DOM of components on the server, and Lit take it over in the browser. */
+const SSR_ENABLE = {
+  server: path.join(here, "../dist/ssr/enable-lit-ssr.js"),
+  client: path.join(here, "ssr-enable.js"),
+};
 
 const TRANSPILE = [
   "@velkin/ui",
@@ -52,15 +57,8 @@ function dedupeLit(config, siteRoot) {
   ];
 }
 
-/** Folder of `@lit-labs/ssr-client`, from `@lit-labs/ssr-react`, as pnpm does not link it anywhere else. */
-function hydrateSupport(siteRoot) {
-  const ssrReact = pkgRoot(siteRoot, "@lit-labs/ssr-react");
-  const ssrClient = ssrReact && pkgRoot(ssrReact, "@lit-labs/ssr-client");
-  return ssrClient;
-}
-
-function injectLitSsr(config, isServer, siteRoot) {
-  const imports = ["@lit-labs/ssr-react/enable-lit-ssr.js"];
+function injectLitSsr(config, isServer) {
+  const imports = [isServer ? SSR_ENABLE.server : SSR_ENABLE.client];
   if (isServer) imports.unshift("@velkin/ui/ssr");
   config.module ??= { rules: [] };
   config.module.rules ??= [];
@@ -70,7 +68,7 @@ function injectLitSsr(config, isServer, siteRoot) {
    * before any client file of the app, so the import goes into the file of `LitElement` itself.
    * Each build of Lit needs the support of the same build: their private names differ.
    */
-  const support = isServer ? null : hydrateSupport(siteRoot);
+  const support = isServer ? null : pkgRoot(here, "@lit-labs/ssr-client");
   if (support) {
     const file = "lit-element-hydrate-support.js";
     config.module.rules.unshift(
@@ -172,7 +170,7 @@ export function defineVelkin(nextConfig = {}, options = {}) {
       const { isServer, nextRuntime } = ctx;
       if (isServer || nextRuntime === "nodejs") preferLitNodeConditions(config);
       dedupeLit(config, siteRoot);
-      injectLitSsr(config, isServer, siteRoot);
+      injectLitSsr(config, isServer);
       aliasDeepExports(config, siteRoot, options.litLocalizeRuntime);
       if (!isServer && options.autoImport !== false) applyClientPlugins(config);
       const prev = nextConfig.webpack;

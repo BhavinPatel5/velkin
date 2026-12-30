@@ -148,6 +148,8 @@ export class VuChat extends LitElement {
   /** The reader moved up from the end, even slightly: growing content must not pull them back. */
   private _movedUp = false;
   private _lastScrollTop = 0;
+  /** A shorter log lowered `scrollTop`; the `scroll` event for it is still to come. */
+  private _clamped = false;
   private _sizeObserver: ResizeObserver | null = null;
   /** Observed elements; false until the first report, which every observation starts with. */
   private _observed = new Map<Element, boolean>();
@@ -185,18 +187,31 @@ export class VuChat extends LitElement {
     const scroller = this._messages ?? this._log;
     if (!scroller) return;
     const moved = scroller.scrollTop - this._lastScrollTop;
+    const clamped = this._clamped && moved === 0;
+    this._clamped = false;
     this._lastScrollTop = scroller.scrollTop;
     if (moved < 0) this._movedUp = true;
     if (isNearScrollEnd(scroller, 2)) this._movedUp = false;
-    // On the way down to the end (our own smooth scroll) the log is still following.
-    const following = this.autoscroll && !this.virtualize && this._nearBottom && moved > 0;
+    // On the way down to the end (our own smooth scroll) or after a clamp the log still follows.
+    const following =
+      this.autoscroll && !this.virtualize && this._nearBottom && (moved > 0 || clamped);
     this._nearBottom = following || isNearScrollEnd(scroller);
     this._showJump = !this._nearBottom;
     this._measureOverflow();
   };
 
+  /** Lower but at the end, before any `scroll` event: the log got shorter, the reader did not move. */
+  private _noteClamp(): void {
+    const scroller = this._messages;
+    if (!scroller || scroller.scrollTop >= this._lastScrollTop) return;
+    if (!isNearScrollEnd(scroller, 2)) return;
+    this._lastScrollTop = scroller.scrollTop;
+    this._clamped = true;
+  }
+
   /** A streamed reply grows without adding a message or firing `scroll`. */
   private _onContentResize = (entries: ResizeObserverEntry[]): void => {
+    this._noteClamp();
     this._measureOverflow();
     let grew = false;
     for (const { target } of entries) {
@@ -231,6 +246,15 @@ export class VuChat extends LitElement {
     }
   }
 
+  /** A removed message reports no resize, so ask for a report after the next layout. */
+  private _reportNextLayout(): void {
+    const observer = this._sizeObserver;
+    if (!observer || !this._messages) return;
+    observer.unobserve(this._messages);
+    this._observed.set(this._messages, false);
+    observer.observe(this._messages);
+  }
+
   private _startTracking(): void {
     this._messages?.addEventListener("scroll", this._onScroll, { passive: true });
     this._lastScrollTop = this._messages?.scrollTop ?? 0;
@@ -242,6 +266,7 @@ export class VuChat extends LitElement {
     this.requestUpdate();
     this._observeSizes();
     this._arrivals.changed(assignedChatMessages(this._messagesSlot), this._messages);
+    this._reportNextLayout();
     if (this.autoscroll && this._nearBottom && canUseRaf()) {
       requestAnimationFrame(() => this.scrollToBottom());
     }

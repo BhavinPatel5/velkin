@@ -61,6 +61,25 @@ it("lets LitElement take over server HTML, whichever file loads it first", () =>
   expect(importsOf("/site/node_modules/lit-element/decorators.js", false)).toEqual([]);
 });
 
+it("gives each side its own server rendering support, both from this package", () => {
+  for (const isServer of [true, false]) {
+    const rule = configure({}, isServer).module.rules.find(({ test }) =>
+      test.test("/app/page.tsx"),
+    );
+    const enable = rule!.options.imports.at(-1)!;
+    expect(enable.startsWith(realpathSync(path.resolve(import.meta.dirname, "..")))).toBe(true);
+    expect(path.basename(enable)).toBe(isServer ? "enable-lit-ssr.js" : "ssr-enable.js");
+  }
+});
+
+/* It needs parse5 7, which has a known security problem and no fixed release. */
+it("does not install Lit's server rendering in apps", () => {
+  const file = path.resolve(import.meta.dirname, "../package.json");
+  const { dependencies } = JSON.parse(fs.readFileSync(file, "utf8"));
+  expect(Object.keys(dependencies)).not.toContain("@lit-labs/ssr-react");
+  expect(Object.keys(dependencies)).not.toContain("@lit-labs/ssr");
+});
+
 it("adds both client plugins", () => {
   expect(configure({}).plugins.map((plugin) => plugin.name)).toEqual(["velkin", "velkin-react"]);
 });

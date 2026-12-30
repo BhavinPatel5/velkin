@@ -39,6 +39,8 @@ export const messageQueueStyles = css`
   }
 
   .pause {
+    display: inline-grid;
+    justify-items: end;
     padding: 2px var(--vu-space-1-5);
     border: 0;
     border-radius: var(--vu-radius-full);
@@ -46,6 +48,14 @@ export const messageQueueStyles = css`
     color: var(--vu-color-accent-text);
     font: inherit;
     cursor: pointer;
+  }
+
+  /* The other word takes its width too, so the button stays the same when it changes. */
+  .pause::after {
+    content: attr(data-other);
+    block-size: 0;
+    overflow: hidden;
+    visibility: hidden;
   }
 
   .pause:focus-visible {

@@ -1,6 +1,6 @@
 {
   "name": "@velkin/react",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "React wrappers for @velkin/ui web components",
   "type": "module",
   "main": "dist/index.js",
@@ -23,12 +23,19 @@
     "plugins/theme-init.d.ts",
     "plugins/theme-head.js",
     "plugins/theme-head.d.ts",
+    "plugins/ssr-enable.js",
     "plugins/ssr-client.js",
     "plugins/ssr-client.d.ts",
     "plugins/lit-ssr-prepend-loader.cjs",
     "README.md",
     "LICENSE"
   ],
+  "imports": {
+    "#ssr-enable": {
+      "node": "./dist/ssr/enable-lit-ssr.js",
+      "default": "./plugins/ssr-enable.js"
+    }
+  },
   "exports": {
     ".": {
       "import": "./dist/index.js",
@@ -87,9 +94,13 @@
     "build:plugins": "tsup --config tsup.plugins.config.ts"
   },
   "dependencies": {
-    "@velkin/ui": "^0.4.1",
-    "@lit-labs/ssr-react": "^0.3.4",
-    "@lit/react": "^1.0.8"
+    "@velkin/ui": "^0.4.2",
+    "@lit-labs/ssr-client": "^1.1.8",
+    "@lit-labs/ssr-dom-shim": "^1.6.0",
+    "@lit/react": "^1.0.8",
+    "lit": "^3.2.1",
+    "lit-element": "^4.1.1",
+    "lit-html": "^3.2.1"
   },
   "peerDependencies": {
     "react": "^17 || ^18 || ^19",
@@ -101,6 +112,10 @@
     }
   },
   "devDependencies": {
+    "@lit-labs/ssr": "^4.1.0",
+    "@lit-labs/ssr-react": "^0.3.4",
+    "@parse5/tools": "^0.7.0",
+    "parse5": "^8.1.1",
     "vite": "^8.4.6",
     "webpack": "^5.114.4",
     "rollup": "^5.2.1"

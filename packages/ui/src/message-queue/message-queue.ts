@@ -167,6 +167,8 @@ export class VuMessageQueue extends LitElement {
   }
 
   override render() {
+    const pause = msg("Pause", { desc: "Accessible name for the video pause control." });
+    const resume = msg("Resume", { desc: "Resume sending queued messages." });
     if (!this.items.length) return nothing;
     const count = this.items.length;
     return html`
@@ -194,13 +196,10 @@ export class VuMessageQueue extends LitElement {
             type="button"
             class="pause"
             aria-pressed=${this.paused ? "true" : "false"}
+            data-other=${this.paused ? pause : resume}
             @click=${this._togglePause}
           >
-            ${
-              this.paused
-                ? msg("Resume", { desc: "Resume sending queued messages." })
-                : msg("Pause", { desc: "Accessible name for the video pause control." })
-            }
+            ${this.paused ? resume : pause}
           </button>
         </div>
         <ol>

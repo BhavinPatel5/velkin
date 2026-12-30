@@ -1,6 +1,6 @@
 # @velkin/vue
 
-Vue wrappers for `@velkin/ui`. Version **0.4.1**.
+Vue wrappers for `@velkin/ui`. Version **0.4.2**.
 
 ## Install
 

@@ -1,6 +1,6 @@
 # @velkin/ui
 
-Lit custom elements for Velkin UI (`vu-*` tags). Version **0.4.1**.
+Lit custom elements for Velkin UI (`vu-*` tags). Version **0.4.2**.
 
 ## Install
 

@@ -82,15 +82,15 @@ export class VuThemeSwitcher extends LitElement {
 
   /** Iconify id for dark preference. */
   @property({ type: String })
-  darkIcon = ICONS.themeDark;
+  darkIcon: string = ICONS.themeDark;
 
   /** Iconify id for light preference. */
   @property({ type: String })
-  lightIcon = ICONS.themeLight;
+  lightIcon: string = ICONS.themeLight;
 
   /** Iconify id for system preference. */
   @property({ type: String })
-  systemIcon = ICONS.themeSystem;
+  systemIcon: string = ICONS.themeSystem;
 
   /** `button` cycles on click; `switch` shows all three options. */
   @property({ type: String, reflect: true })
