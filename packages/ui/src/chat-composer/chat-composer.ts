@@ -94,7 +94,7 @@ export type {
  * @csspart actions - Extra actions in the toolbar.
  * @csspart send - Send button.
  *
- * @cssproperty --chat-composer-radius - Composer corner radius. Default: `var(--vu-control-radius-md)`.
+ * @cssproperty --chat-composer-radius - Composer corner radius. Default: the send button's radius plus the room beside it.
  */
 @customElement("vu-chat-composer")
 @localized()

@@ -122,7 +122,7 @@ const PAGE_STEP = 8;
  * @csspart error-message - Validation error region.
  * @csspart error-line - One validation message.
  *
- * @cssproperty --phone-input-panel-inline-size - Smallest width of the country picker. Default: `18rem`.
+ * @cssproperty --phone-input-panel-inline-size - Smallest width of the country picker. Default: `20rem`.
  * @cssproperty --phone-input-panel-max-height - Tallest the country list gets before it scrolls.
  *
  * @fires {CustomEvent<VuPhoneInputChangeDetail>} vu-input - Fired on every edit of the number and when the country changes.

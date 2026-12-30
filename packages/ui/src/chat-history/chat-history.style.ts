@@ -20,6 +20,8 @@ export const chatHistoryStyles = css`
     position: relative;
     isolation: isolate;
     display: grid;
+    /* A long title is cut; it must not widen the list. */
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--vu-space-1);
     padding: var(--vu-space-2);
   }
@@ -76,6 +78,7 @@ export const chatHistoryStyles = css`
 
   ul {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1px;
     margin: 0;
     padding: 0;

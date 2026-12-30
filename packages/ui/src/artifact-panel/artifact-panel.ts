@@ -261,65 +261,67 @@ export class VuArtifactPanel extends LitElement {
                 </div>`
               : nothing
           }
-          ${
-            this.view === "preview" && this.devices
-              ? html`<vu-tab
-                  class="devices"
-                  size="sm"
-                  iconOnly
-                  label=${msg("Preview width", { desc: "Preview width options group." })}
-                  .states=${[
-                    {
-                      value: "desktop",
-                      icon: ICONS.deviceDesktop,
-                      ariaLabel: msg("Desktop Width", { desc: "Preview width option." }),
-                    },
-                    {
-                      value: "tablet",
-                      icon: ICONS.deviceTablet,
-                      ariaLabel: msg("Tablet Width", { desc: "Preview width option." }),
-                    },
-                    {
-                      value: "mobile",
-                      icon: ICONS.devicePhone,
-                      ariaLabel: msg("Phone Width", { desc: "Preview width option." }),
-                    },
-                  ]}
-                  .value=${this.device}
-                  @vu-change=${(e: CustomEvent<{ value: string }>) => {
-                    e.stopPropagation();
-                    this.device = e.detail.value as VuArtifactDevice;
-                  }}
-                ></vu-tab>`
-              : nothing
-          }
-          ${
-            this.view === "preview" && this.annotatable
-              ? html`<button
-                  type="button"
-                  class="icon-btn annotate"
-                  aria-pressed=${this._annotating ? "true" : "false"}
-                  aria-label=${msg("Annotate", { desc: "Mark an area of the preview to ask about." })}
-                  title=${msg("Annotate", { desc: "Mark an area of the preview to ask about." })}
-                  @click=${() => (this._annotating = !this._annotating)}
-                >
-                  <vu-icon icon=${ICONS.region} aria-hidden="true"></vu-icon>
-                </button>`
-              : nothing
-          }
-          <vu-tab
-            class="views"
-            size="sm"
-            label=${msg("View", { desc: "Label for opening a full-size file preview." })}
-            .states=${views.map(([v, label]) => ({ value: v, label, disabled: v === "compare" && !previous }))}
-            .value=${this.view}
-            @pointerdown=${() => (this._pointer = true)}
-            @keydown=${() => (this._pointer = false)}
-            @vu-change=${(e: CustomEvent<{ value: string }>) => {
-              e.stopPropagation();
-              this._setView(e.detail.value as VuArtifactView);
-            }}
-          ></vu-tab>
+          <div class="tools">
+            ${
+              this.view === "preview" && this.devices
+                ? html`<vu-tab
+                    class="devices"
+                    size="sm"
+                    iconOnly
+                    label=${msg("Preview width", { desc: "Preview width options group." })}
+                    .states=${[
+                      {
+                        value: "desktop",
+                        icon: ICONS.deviceDesktop,
+                        ariaLabel: msg("Desktop Width", { desc: "Preview width option." }),
+                      },
+                      {
+                        value: "tablet",
+                        icon: ICONS.deviceTablet,
+                        ariaLabel: msg("Tablet Width", { desc: "Preview width option." }),
+                      },
+                      {
+                        value: "mobile",
+                        icon: ICONS.devicePhone,
+                        ariaLabel: msg("Phone Width", { desc: "Preview width option." }),
+                      },
+                    ]}
+                    .value=${this.device}
+                    @vu-change=${(e: CustomEvent<{ value: string }>) => {
+                      e.stopPropagation();
+                      this.device = e.detail.value as VuArtifactDevice;
+                    }}
+                  ></vu-tab>`
+                : nothing
+            }
+            ${
+              this.view === "preview" && this.annotatable
+                ? html`<button
+                    type="button"
+                    class="icon-btn annotate"
+                    aria-pressed=${this._annotating ? "true" : "false"}
+                    aria-label=${msg("Annotate", { desc: "Mark an area of the preview to ask about." })}
+                    title=${msg("Annotate", { desc: "Mark an area of the preview to ask about." })}
+                    @click=${() => (this._annotating = !this._annotating)}
+                  >
+                    <vu-icon icon=${ICONS.region} aria-hidden="true"></vu-icon>
+                  </button>`
+                : nothing
+            }
+            <vu-tab
+              class="views"
+              size="sm"
+              label=${msg("View", { desc: "Label for opening a full-size file preview." })}
+              .states=${views.map(([v, label]) => ({ value: v, label, disabled: v === "compare" && !previous }))}
+              .value=${this.view}
+              @pointerdown=${() => (this._pointer = true)}
+              @keydown=${() => (this._pointer = false)}
+              @vu-change=${(e: CustomEvent<{ value: string }>) => {
+                e.stopPropagation();
+                this._setView(e.detail.value as VuArtifactView);
+              }}
+            ></vu-tab>
+          </div>
           ${
             this.closable
               ? this._iconButton(

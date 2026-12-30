@@ -152,12 +152,14 @@ export class VuFileChanges extends LitElement {
       </button>
       ${
         decision !== "pending"
-          ? html`<span class="decision"
-              >${decision === "kept" ? renderDrawnMark("check", true) : nothing}${
-                decision === "kept"
-                  ? msg("Kept", { desc: "Diff change was kept." })
-                  : msg("Undone", { desc: "Diff change was undone." })
-              }</span
+          ? html`<span class="outcome"
+              ><span class="decision"
+                >${decision === "kept" ? renderDrawnMark("check", true) : nothing}${
+                  decision === "kept"
+                    ? msg("Kept", { desc: "Diff change was kept." })
+                    : msg("Undone", { desc: "Diff change was undone." })
+                }</span
+              ></span
             >`
           : this.reviewable
             ? html`<span class="row-actions">

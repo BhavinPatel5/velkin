@@ -9,6 +9,8 @@ export const chatToolStyles = [
   css`
     :host {
       display: block;
+      /* In a grid or a row, wide content scrolls or is cut inside; it must not widen the page. */
+      min-inline-size: 0;
       box-sizing: border-box;
       font-family: var(--vu-font-sans);
       color: var(--vu-color-foreground);

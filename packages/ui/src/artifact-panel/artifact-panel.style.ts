@@ -18,6 +18,9 @@ export const artifactPanelStyles = css`
   }
 
   [part="base"] {
+    container-type: inline-size;
+    /* Width of a panel in a row or an inline box, where nothing else gives it one. */
+    contain-intrinsic-inline-size: 40rem;
     display: flex;
     flex-direction: column;
     block-size: 100%;
@@ -30,15 +33,62 @@ export const artifactPanelStyles = css`
 
   [part="header"] {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: var(--vu-space-2);
-    padding: var(--vu-space-1-5) var(--vu-space-2) var(--vu-space-1-5) var(--vu-space-3);
+    padding: var(--vu-space-1-5) var(--vu-space-1-5) var(--vu-space-1-5) var(--vu-space-3);
     border-block-end: var(--vu-border-width) solid var(--vu-color-separator);
   }
 
+  .versions,
+  .tools,
+  .icon-btn {
+    flex: none;
+  }
+
+  .tools {
+    display: flex;
+    align-items: center;
+    gap: var(--vu-space-2);
+  }
+
+  .views {
+    margin-inline-start: auto;
+  }
+
+  /* Without room for one row, the tools get their own; the close button stays at the title. */
+  @container (max-width: 36rem) {
+    [part="header"] {
+      flex-wrap: wrap;
+    }
+
+    .tools {
+      order: 1;
+      flex: 1 1 100%;
+      flex-wrap: wrap;
+    }
+  }
+
+  /* The views go below the other tools: all start at the same edge. */
+  @container (max-width: 24rem) {
+    .views {
+      margin-inline-start: 0;
+    }
+  }
+
+  @container (max-width: 46rem) {
+    [part="header"]:has(.devices, .annotate) {
+      flex-wrap: wrap;
+    }
+
+    [part="header"]:has(.devices, .annotate) .tools {
+      order: 1;
+      flex: 1 1 100%;
+      flex-wrap: wrap;
+    }
+  }
+
   .title {
-    flex: 1 1 auto;
+    flex: 1 1 6rem;
     min-inline-size: 0;
     overflow: hidden;
     font-weight: var(--vu-font-weight-semibold);

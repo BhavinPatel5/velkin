@@ -9,6 +9,8 @@ export const codeDiffStyles = [
   css`
     :host {
       display: block;
+      /* In a grid or a row, wide content scrolls or is cut inside; it must not widen the page. */
+      min-inline-size: 0;
       box-sizing: border-box;
       font-family: var(--vu-font-sans);
       color: var(--vu-color-foreground);
@@ -37,20 +39,25 @@ export const codeDiffStyles = [
     }
 
     [part="base"] {
+      container-type: inline-size;
+      /* Width of a diff in a row or an inline box, where nothing else gives it one. */
+      contain-intrinsic-inline-size: 40rem;
       background: var(--vu-color-surface);
       border: var(--vu-border-width) solid var(--vu-color-border);
       border-radius: var(--vu-radius-xl);
       overflow: hidden;
     }
 
-    /* Actions wrap onto a second row before the file name or counts get squeezed (long labels). */
+    /* The file name is cut first. Only when it has no room left do the actions move below it. */
     [part="header"] {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: var(--vu-space-1) var(--vu-space-2-5);
-      min-block-size: calc(var(--vu-space-1) * 9);
-      padding: var(--vu-space-half) var(--vu-space-1) var(--vu-space-half) var(--vu-space-3);
+      min-block-size: calc(var(--vu-space-1) * 10);
+      box-sizing: border-box;
+      /* The same room above, beside and below the buttons. */
+      padding: var(--vu-space-1) var(--vu-space-1) var(--vu-space-1) var(--vu-space-3);
       border-block-end: var(--vu-border-width) solid var(--vu-color-separator);
       font-size: var(--vu-font-size-xs);
       color: var(--vu-color-muted);
@@ -58,11 +65,11 @@ export const codeDiffStyles = [
 
     [part="filename"] {
       display: inline-flex;
-      flex: 0 1 auto;
-      min-inline-size: min(8rem, 100%);
+      flex: 1 1 5rem;
+      min-inline-size: 0;
+      max-inline-size: max-content;
       align-items: center;
       gap: var(--vu-space-1-5);
-      min-inline-size: 0;
       color: var(--vu-color-foreground);
       font-weight: var(--vu-font-weight-medium);
     }
@@ -129,6 +136,13 @@ export const codeDiffStyles = [
       color: var(--vu-color-foreground);
     }
 
+    /* Two columns are not readable here, so the way to them only takes room. */
+    @container (max-width: 26rem) {
+      [part="view-toggle"]:not([pressed]) {
+        display: none;
+      }
+    }
+
     [part="body"] {
       max-block-size: var(--diff-max-block);
       overflow: auto;
@@ -154,7 +168,8 @@ export const codeDiffStyles = [
       display: flex;
       align-items: center;
       gap: var(--vu-space-2);
-      min-block-size: calc(var(--vu-space-1) * 8);
+      box-sizing: border-box;
+      min-block-size: calc(var(--vu-space-1) * 9);
       padding-inline: var(--vu-space-3) var(--vu-space-1);
       background: color-mix(in oklab, var(--vu-color-foreground) 4%, transparent);
       font-family: var(--vu-font-sans);
@@ -163,7 +178,11 @@ export const codeDiffStyles = [
     }
 
     .range {
+      min-inline-size: 0;
+      overflow: hidden;
       font-family: var(--vu-font-mono);
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .decision {
@@ -223,6 +242,7 @@ export const codeDiffStyles = [
 
     .hunk-actions {
       display: flex;
+      flex: none;
       gap: var(--vu-space-half);
       margin-inline-start: auto;
     }

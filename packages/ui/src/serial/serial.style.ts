@@ -101,7 +101,6 @@ export const serialStyles = css`
     display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: center;
     gap: var(--serial-group-gap);
     inline-size: fit-content;
     max-inline-size: 100%;

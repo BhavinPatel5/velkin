@@ -104,14 +104,14 @@ export class VuContextMeter extends LitElement {
     }
   }
 
-  /** Radial tick on the ring where compaction starts (the ring is drawn from the top). */
+  /** Radial tick, as wide as the ring, where compaction starts (the ring is drawn from the top). */
   private _compactTick() {
     const at = Math.min(Math.max(this.compactAt, 0), 1);
     if (!at) return nothing;
     const a = at * 2 * Math.PI;
     const p = (r: number) => [10 + r * Math.cos(a), 10 + r * Math.sin(a)].map((v) => v.toFixed(2));
-    const [x1, y1] = p(5.25);
-    const [x2, y2] = p(9.75);
+    const [x1, y1] = p(6.25);
+    const [x2, y2] = p(8.75);
     return svg`<line class="compact" x1=${x1} y1=${y1} x2=${x2} y2=${y2}></line>`;
   }
 

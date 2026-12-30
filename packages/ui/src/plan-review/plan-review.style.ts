@@ -10,8 +10,12 @@ export const planReviewStyles = css`
 
   :host {
     display: block;
+    /* In a grid or a row, wide content scrolls or is cut inside; it must not widen the page. */
+    min-inline-size: 0;
     font-family: var(--vu-font-sans);
     font-size: var(--vu-font-size-sm);
+    /* Not the looser lines of the message around it. */
+    line-height: 1.25;
     color: var(--vu-color-foreground);
   }
 
@@ -104,12 +108,18 @@ export const planReviewStyles = css`
     padding-block: var(--vu-space-1);
   }
 
+  .editing .num {
+    margin-block-start: 0;
+  }
+
   .num {
     display: inline-grid;
     flex: 0 0 auto;
     place-items: center;
     inline-size: 1.25rem;
     block-size: 1.25rem;
+    /* Centred on the first line of the step. */
+    margin-block-start: calc((var(--vu-font-size-sm) * 1.25 - 1.25rem) / 2);
     border-radius: var(--vu-radius-full);
     background: var(--vu-color-fill-secondary);
     color: var(--vu-color-muted);

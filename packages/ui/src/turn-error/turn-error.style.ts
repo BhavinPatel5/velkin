@@ -125,4 +125,9 @@ export const turnErrorStyles = css`
     gap: var(--vu-space-1-5);
     margin-block-start: var(--vu-space-1);
   }
+
+  /* A button without a fill starts with its text, level with the lines above. */
+  .actions > vu-button[variant="ghost"]:first-child {
+    margin-inline-start: calc(-1 * var(--vu-space-3));
+  }
 `;

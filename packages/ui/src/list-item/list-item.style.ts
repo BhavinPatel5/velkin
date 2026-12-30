@@ -247,6 +247,9 @@ export const listItemStyles = css`
     font-size: var(--li-fs);
     color: currentColor;
   }
+  .check:not([part]) {
+    visibility: hidden;
+  }
 
   /* Rows that navigate (href) end with a tertiary disclosure chevron, as in lists. */
   .chevron {

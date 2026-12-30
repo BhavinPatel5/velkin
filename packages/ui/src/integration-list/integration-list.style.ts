@@ -66,13 +66,21 @@ export const integrationListStyles = css`
 
   .body {
     display: grid;
-    flex: 1 1 9rem;
+    flex: 1 1 6rem;
     gap: 2px;
     min-inline-size: 0;
   }
 
   .name {
     font-weight: var(--vu-font-weight-medium);
+  }
+
+  /* An address or a command stays on one line; the whole text is in its title. */
+  .name,
+  .description {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .description,

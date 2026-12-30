@@ -9,12 +9,15 @@ export const terminalOutputStyles = [
   css`
     :host {
       display: block;
+      /* In a grid or a row, wide content scrolls or is cut inside; it must not widen the page. */
+      min-inline-size: 0;
       box-sizing: border-box;
       font-family: var(--vu-font-sans);
       color: var(--vu-color-foreground);
       --step-mark-size: 16px;
       --term-font-size: var(--vu-font-size-xs);
       --term-line: 1.125rem;
+      --term-header: calc(var(--vu-space-1) * 9);
       --term-max-block: 18rem;
     }
 
@@ -44,7 +47,7 @@ export const terminalOutputStyles = [
       align-items: center;
       gap: var(--vu-space-2);
       inline-size: 100%;
-      min-block-size: calc(var(--vu-space-1) * 9);
+      min-block-size: var(--term-header);
       padding-inline: var(--vu-space-3);
       border: 0;
       background: transparent;
@@ -136,8 +139,10 @@ export const terminalOutputStyles = [
 
     .stop {
       position: absolute;
-      inset-block-start: var(--vu-space-1);
+      /* Level with the first line, however high the header is. */
+      inset-block-start: calc(var(--term-header) / 2);
       inset-inline-end: var(--vu-space-1);
+      translate: 0 -50%;
     }
 
     .stop vu-icon {

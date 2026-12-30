@@ -20,16 +20,19 @@ export const checkpointStyles = css`
 
   [part="base"] {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     justify-content: center;
     gap: var(--vu-space-2);
     min-block-size: calc(var(--vu-spacing) * 7);
   }
 
+  /* Only the question and the notice go to a second row. */
+  [part="base"]:has([part="confirm"], .undone) {
+    flex-wrap: wrap;
+  }
+
   .rule {
     flex: 1 1 0;
-    min-inline-size: var(--vu-space-4);
     block-size: var(--vu-border-width);
     background: var(--vu-color-separator);
   }
@@ -53,12 +56,34 @@ export const checkpointStyles = css`
     font-weight: var(--vu-font-weight-medium);
   }
 
+  [part="marker"] vu-icon {
+    flex: none;
+  }
+
+  .name,
+  .meta {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* The detail is cut first, then the time, and the name last. */
+  .meta {
+    flex-shrink: 1000;
+  }
+
+  .meta + .meta {
+    flex-shrink: 1000000;
+  }
+
   .meta::before {
     content: "·";
     margin-inline-end: var(--vu-space-1-5);
   }
 
   [part="restore"] {
+    flex: none;
+    white-space: nowrap;
     padding: var(--vu-space-half) var(--vu-space-1-5);
     border: 0;
     border-radius: var(--vu-radius-full);
@@ -98,6 +123,8 @@ export const checkpointStyles = css`
   }
 
   .done {
+    flex: none;
+    white-space: nowrap;
     display: inline-flex;
     align-items: center;
     gap: var(--vu-space-1);

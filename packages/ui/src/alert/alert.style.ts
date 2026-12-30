@@ -295,6 +295,14 @@ export const alertStyles = css`
     -webkit-tap-highlight-color: transparent;
   }
 
+  /* Buttons that would squeeze the text into a narrow column move below it. */
+  :host([data-vu-slots~="actions"]) [part="alert"] {
+    flex-wrap: wrap;
+  }
+  :host([data-vu-slots~="actions"]) [part="stack"] {
+    flex-basis: min(14rem, calc(100% - var(--alert-icon-size) - var(--alert-gap)));
+  }
+
   /* User preferences */
   @media (prefers-reduced-motion: reduce) {
     [part="alert"] {

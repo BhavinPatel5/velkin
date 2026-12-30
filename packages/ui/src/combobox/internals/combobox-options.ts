@@ -39,6 +39,23 @@ export function getOptionLabel(option: VuComboboxOption): string {
   return JSON.stringify(option);
 }
 
+const longestLabels = new WeakMap<VuComboboxOption[], string>();
+
+/** The longest label of all options (not only the filtered ones), so the panel keeps its width. */
+export function longestOptionLabel(options: VuComboboxOption[]): string {
+  if (!Array.isArray(options)) return "";
+  let longest = longestLabels.get(options);
+  if (longest === undefined) {
+    longest = "";
+    for (const option of options) {
+      const label = getOptionLabel(option);
+      if (label.length > longest.length) longest = label;
+    }
+    longestLabels.set(options, longest);
+  }
+  return longest;
+}
+
 /** Stable comparable key for an option value. */
 export function optionKey(option: VuComboboxOption): string {
   const val = getOptionValue(option);

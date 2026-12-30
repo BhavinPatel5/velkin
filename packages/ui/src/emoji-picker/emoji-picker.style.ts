@@ -207,7 +207,7 @@ export const emojiPickerStyles = css`
     align-items: center;
     justify-content: space-between;
     gap: var(--vu-space-2);
-    min-block-size: 2.25rem;
+    min-block-size: 2.75rem;
     padding-block-start: var(--vu-space-1-5);
     border-block-start: var(--vu-border-width) solid var(--vu-color-border);
   }

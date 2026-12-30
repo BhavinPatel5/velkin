@@ -119,8 +119,8 @@ export class VuIntegrationList extends LitElement {
     return html`<li part="item" data-status=${it.status}>
       <span class="icon" aria-hidden="true"><vu-icon icon=${it.icon || ICONS.plug}></vu-icon></span>
       <div class="body">
-        <span class="name">${it.name}</span>
-        ${it.description ? html`<span class="description">${it.description}</span>` : nothing}
+        <span class="name" title=${it.name}>${it.name}</span>
+        ${it.description ? html`<span class="description" title=${it.description}>${it.description}</span>` : nothing}
         <span class="meta">
           <span class="status"
             ><span class="state" data-status=${it.status}

@@ -162,10 +162,17 @@ export function renderListItemRow(host: ListItemRenderHost): TemplateResult {
   const chevron = host._isLink
     ? html`<vu-icon class="chevron" aria-hidden="true" .icon=${ICONS.chevronRight}></vu-icon>`
     : nothing;
-  /* A selected option ends with a checkmark (choice lists), not just a tint. */
+  /* A selected option ends with a checkmark (choice lists), not just a tint. The other options
+     keep its place free, so nothing in the row moves on selection. */
+  const selected = a11y.ariaSelected === "true";
   const check =
-    a11y.ariaSelected === "true"
-      ? html`<vu-icon class="check" part="check" aria-hidden="true" .icon=${ICONS.check}></vu-icon>`
+    selected || a11y.ariaSelected === "false"
+      ? html`<vu-icon
+          class="check"
+          part=${selected ? "check" : nothing}
+          aria-hidden="true"
+          .icon=${ICONS.check}
+        ></vu-icon>`
       : nothing;
   const content = html`
     ${renderSwipeActions(host, "start")} ${renderSwipeToggle(host, "start")} ${renderStart(host)}

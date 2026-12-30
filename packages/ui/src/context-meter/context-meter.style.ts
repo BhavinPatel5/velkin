@@ -22,6 +22,11 @@ export const contextMeterStyles = css`
     display: none !important;
   }
 
+  /* Not a line of text, which has room for descenders and would push the ring up. */
+  vu-tooltip {
+    display: flex;
+  }
+
   .meter {
     display: inline-flex;
     align-items: center;
@@ -63,8 +68,7 @@ export const contextMeterStyles = css`
   .compact {
     stroke: var(--vu-color-foreground);
     stroke-width: 1.25;
-    stroke-linecap: round;
-    opacity: 0.55;
+    opacity: 0.7;
   }
 
   .track {

@@ -9,6 +9,8 @@ export const modelSelectorStyles = css`
     display: inline-flex;
     align-items: center;
     gap: var(--vu-space-1);
+    /* In a full row the label is cut, so the selector does not push others away. */
+    min-inline-size: 0;
     max-inline-size: 100%;
     font-family: var(--vu-font-sans);
     vertical-align: middle;
@@ -33,6 +35,10 @@ export const modelSelectorStyles = css`
   .chevron {
     color: var(--vu-color-muted);
     font-size: 0.85em;
+  }
+
+  vu-dropdown {
+    min-inline-size: 0;
   }
 
   /* Section headings inside the menu (same recipe as the context menu's). */

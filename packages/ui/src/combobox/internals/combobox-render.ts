@@ -15,6 +15,7 @@ import { msg, str } from "../../internals/utils/localize.js";
 import {
   getFieldInputValue,
   getOptionLabel,
+  longestOptionLabel,
   optionKey,
   type ComboboxOptionsHost,
 } from "./combobox-options.js";
@@ -417,6 +418,9 @@ function renderDropdown(host: ComboboxRenderHost): TemplateResult {
         @pointerleave=${(e: Event) => resetListHighlight(e.currentTarget as HTMLElement)}
       >
         <div class="row-glide" role="presentation"></div>
+        <div class="panel-sizer" role="presentation" aria-hidden="true">
+          ${longestOptionLabel(host.options)}
+        </div>
         ${when(host.multiple && !host.loading && host.filteredOptions.length, () => {
           const selectAllClasses = classMap({
             "dropdown-item": true,

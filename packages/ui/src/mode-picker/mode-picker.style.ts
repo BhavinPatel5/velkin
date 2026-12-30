@@ -8,6 +8,8 @@ export const modePickerStyles = css`
   :host {
     display: inline-flex;
     vertical-align: middle;
+    /* In a full row the label is cut, so the picker does not push others away. */
+    min-inline-size: 0;
     max-inline-size: 100%;
     font-family: var(--vu-font-sans);
   }
@@ -26,6 +28,10 @@ export const modePickerStyles = css`
   .chevron {
     color: var(--vu-color-muted);
     font-size: 0.85em;
+  }
+
+  vu-dropdown {
+    min-inline-size: 0;
   }
 
   /* A mode that plans reads in the accent; one that acts without asking stays visibly amber. */

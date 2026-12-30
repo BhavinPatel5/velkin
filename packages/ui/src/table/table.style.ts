@@ -154,6 +154,9 @@ export const tableStyles = css`
   .end {
     text-align: end;
   }
+  .short {
+    white-space: nowrap;
+  }
 
   [part~="header-cell"] {
     position: relative;
@@ -389,6 +392,8 @@ export const tableStyles = css`
       gap: var(--vu-space-1) var(--vu-space-3);
       padding: var(--vu-space-2) var(--table-cell-pad-inline);
       background: var(--table-header-bg);
+    }
+    :host([stacked]:not([variant="elevated"])) thead:not(.plain-only) > tr {
       border-block-end: var(--table-line);
     }
     :host([stacked]) [part~="header-cell"] {
@@ -401,6 +406,16 @@ export const tableStyles = css`
     :host([stacked]:not([gridlines])) [part~="header-cell"]:not(.select-cell, :last-child)::after {
       content: none;
     }
+    /* No columns below them: the arrows show that these are buttons to sort by. */
+    :host([stacked]) [part~="sort-button"] {
+      flex-direction: row;
+    }
+    :host([stacked]) .sort-icon {
+      opacity: 0.6;
+    }
+    :host([stacked]) [aria-sort] .sort-icon {
+      opacity: 1;
+    }
     /* Headers without a control are repeated beside each value. */
     :host([stacked]) .plain {
       position: absolute;
@@ -411,21 +426,42 @@ export const tableStyles = css`
     }
     :host([stacked]) thead.plain-only > tr {
       padding: 0;
-      border: 0;
     }
     :host([stacked]) tbody > .row {
-      padding-block: var(--vu-space-2);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      padding-block: var(--vu-space-3);
+    }
+    /* The row is the sheet here, so it has the background and the round corners, not its cells. */
+    :host([stacked][variant="elevated"]) tbody > .row {
+      background: linear-gradient(var(--cell-tint) 0 0) var(--table-bg);
+    }
+    :host([stacked][variant="elevated"]) tbody > .row > * {
+      background: none;
+      border-radius: 0;
+    }
+    :host([stacked][variant="elevated"]) tbody > .row:first-child {
+      border-start-start-radius: var(--table-body-radius);
+      border-start-end-radius: var(--table-body-radius);
+    }
+    :host([stacked][variant="elevated"]) tbody > .row:last-child {
+      border-end-start-radius: var(--table-body-radius);
+      border-end-end-radius: var(--table-body-radius);
     }
     :host([stacked]:not([flush])) tbody > .row:not(:last-child) {
       border-block-end: var(--table-line);
     }
     :host([stacked]) tbody > .row > * {
       display: flex;
+      flex: 1 0 100%;
       gap: var(--vu-space-3);
       justify-content: space-between;
       align-items: center;
-      inline-size: auto;
-      padding-block: var(--vu-space-1);
+      box-sizing: border-box;
+      /* Same line height with and without a chip. */
+      min-block-size: var(--vu-space-8);
+      padding-block: var(--vu-space-half);
       border: 0;
       text-align: end;
       overflow-wrap: anywhere;
@@ -437,6 +473,24 @@ export const tableStyles = css`
       color: var(--vu-color-muted);
       font-weight: var(--vu-font-weight-medium);
       text-align: start;
+    }
+    /* The checkbox shares a line with the first value. */
+    :host([stacked]) tbody > .row > .select-cell {
+      flex: none;
+      inline-size: auto;
+    }
+    :host([stacked]) tbody > .row > .select-cell + * {
+      flex: 1 1 0;
+      padding-inline-start: var(--vu-space-3);
+    }
+    /* The row header is the title of the entry, so it needs no label. */
+    :host([stacked]) tbody > .row > th {
+      justify-content: flex-start;
+      font-weight: var(--vu-font-weight-semibold);
+      text-align: start;
+    }
+    :host([stacked]) th > .cell-label {
+      display: none;
     }
   }
 

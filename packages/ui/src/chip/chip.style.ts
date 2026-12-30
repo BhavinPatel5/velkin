@@ -196,6 +196,17 @@ export const chipStyles = css`
     justify-content: center;
   }
 
+  /* A toggle chip is as wide without its checkmark as with it, so the chips beside it stay put. */
+  :host(:not([icononly])) .chip:has(> button[part="control"]) {
+    padding-inline-start: calc(var(--chip-px) - var(--vu-space-half));
+  }
+  :host(:not([icononly])) .chip:not(:has(> [part="close"])):has(> button[part="control"]) {
+    padding-inline-end: calc(var(--chip-px) - var(--vu-space-half));
+  }
+  :host(:not([icononly], [selected])) button[part="control"] {
+    padding-inline: calc((var(--chip-icon-size) + var(--chip-gap)) / 2);
+  }
+
   /* Selected (filter tokens): never a colour change alone — a leading checkmark comes
      with it. A neutral chip turns accent-tinted; a coloured soft chip (already
      tinted at rest) turns to its solid fill; a solid chip deepens. */

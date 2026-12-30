@@ -430,12 +430,14 @@ export class VuTable extends LitElement {
     const content = column.render
       ? column.render(cellValue(column, row), row)
       : cellText(column, row);
-    const align = column.align ?? "start";
+    // Names, dates and numbers stay on one line; the table scrolls instead. Longer text wraps.
+    const isShort = typeof content === "string" && content.length <= 24;
+    const classes = classMap({ [column.align ?? "start"]: true, short: isShort });
     return column.rowHeader
-      ? html`<th part="cell" role="rowheader" scope="row" class=${align}>
+      ? html`<th part="cell" role="rowheader" scope="row" class=${classes}>
           ${label}<span class="cell-value">${content}</span>
         </th>`
-      : html`<td part="cell" role="cell" class=${align}>
+      : html`<td part="cell" role="cell" class=${classes}>
           ${label}<span class="cell-value">${content}</span>
         </td>`;
   }

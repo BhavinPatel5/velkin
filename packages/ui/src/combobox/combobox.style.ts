@@ -54,6 +54,7 @@ export const comboboxStyles = css`
     --cbx-gap: var(--vu-csm-field-gap);
     --cbx-input-min-inline: 5.5rem;
     --cbx-panel-max-height: calc(var(--vu-spacing) * 50);
+    --cbx-panel-max-inline-size: calc(var(--vu-spacing) * 80);
 
     ${menuOverlayCohesionHost}
     --cbx-dropdown-pad: var(--menu-overlay-pad);
@@ -450,11 +451,6 @@ export const comboboxStyles = css`
     z-index: var(--vu-z-popover);
   }
 
-  /* The ghost trigger is only as wide as its text: its menu keeps a width options can be read in. */
-  :host([variant="ghost"]) .dropdown {
-    inline-size: var(--cbx-panel-min-inline-size, var(--menu-overlay-min-inline-size));
-  }
-
   .dropdown-scroller {
     display: flex;
     flex-direction: column;
@@ -462,6 +458,26 @@ export const comboboxStyles = css`
     max-height: var(--cbx-panel-max-height);
     overflow-y: auto;
     ${menuPanelInnerClip}
+  }
+
+  /* Virtual rows give the panel no width. This line does: the longest label, without height. */
+  .panel-sizer {
+    flex: none;
+    box-sizing: border-box;
+    block-size: 0;
+    max-inline-size: var(--cbx-panel-max-inline-size);
+    margin-block-end: calc(-1 * var(--vu-space-half));
+    /* Room for the row padding and the checkbox or check mark. */
+    padding-inline: var(--menu-overlay-row-pad-inline)
+      calc(var(--menu-overlay-row-pad-inline) + var(--vu-space-7));
+    overflow: hidden;
+    visibility: hidden;
+    font-size: var(--menu-overlay-row-font-size);
+    white-space: nowrap;
+  }
+  /* The ghost trigger is only as wide as its text: its menu keeps a width options can be read in. */
+  :host([variant="ghost"]) .panel-sizer {
+    min-inline-size: var(--cbx-panel-min-inline-size, var(--menu-overlay-min-inline-size));
   }
 
   .dropdown-scroller [data-virtualize-content] {
@@ -566,6 +582,8 @@ export const comboboxStyles = css`
     display: flex;
     flex-direction: column;
     gap: var(--vu-space-half);
+    /* Rows of two or more lines need space between them. */
+    padding-block: var(--vu-space-1-5);
   }
 
   .highlighted-text {

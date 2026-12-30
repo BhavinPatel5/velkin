@@ -7,6 +7,8 @@ export const codeBlockStyles = [
   css`
     :host {
       display: block;
+      /* In a grid or a row, wide content scrolls or is cut inside; it must not widen the page. */
+      min-inline-size: 0;
       box-sizing: border-box;
       font-family: var(--vu-font-sans);
       color: var(--vu-color-foreground);
@@ -58,7 +60,10 @@ export const codeBlockStyles = [
       display: flex;
       align-items: center;
       gap: var(--vu-space-2);
-      min-block-size: calc(var(--vu-space-1) * 9);
+      box-sizing: border-box;
+      min-block-size: calc(var(--vu-space-1) * 10);
+      /* The same room above, beside and below the buttons. */
+      padding-block: var(--vu-space-1);
       padding-inline: var(--cb-pad) var(--vu-space-1);
       font-size: var(--vu-font-size-xs);
       color: var(--vu-color-muted);

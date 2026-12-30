@@ -69,8 +69,9 @@ export const voiceInputStyles = css`
     align-items: center;
     gap: var(--vu-space-2);
     min-inline-size: 0;
-    block-size: calc(var(--vu-spacing) * 9);
-    padding-inline: var(--vu-space-1);
+    /* As tall as the microphone button it replaces. */
+    block-size: calc(var(--vu-spacing) * 8);
+    padding-inline: var(--vu-space-half);
     border-radius: var(--vu-radius-full);
     background: var(--vu-color-fill-secondary);
   }

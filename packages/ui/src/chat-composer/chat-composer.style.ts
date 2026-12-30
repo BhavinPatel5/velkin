@@ -20,10 +20,19 @@ export const chatComposerStyles = css`
     --chat-composer-fg: var(--fc-fg);
     --chat-composer-border: var(--fc-border);
     --chat-composer-shadow: var(--fc-shadow);
-    --chat-composer-radius: var(--vu-csm-field-radius);
-    --chat-composer-pad: var(--vu-csm-field-py) var(--vu-csm-field-px);
+    /* The corner runs around the round send button: its radius plus the room beside it. */
+    --_inset: var(--vu-space-2);
+    --chat-composer-radius: min(
+      var(--vu-csm-action-min-block-size) / 2 + var(--_inset) + var(--vu-border-width),
+      var(--vu-radius) * 4
+    );
+    --chat-composer-pad: var(--_inset);
     --chat-composer-gap: var(--vu-csm-field-gap);
     --chat-composer-font: var(--vu-csm-field-font-size);
+  }
+
+  :host([size="sm"]) {
+    --_inset: var(--vu-space-1-5);
   }
 
   :host([hidden]) {
@@ -72,9 +81,14 @@ export const chatComposerStyles = css`
     gap: var(--vu-space-2);
   }
 
+  /* Clear of the round corners. */
+  [part="attachments"],
+  [part="context"] {
+    padding: var(--vu-space-1) var(--vu-space-1) 0;
+  }
+
   ${collapseWhenSlotMissing("attachments", '[part="attachments"]')}
 
-  [part="start"],
   [part="end"],
   [part="actions"] {
     display: contents;
@@ -102,11 +116,9 @@ export const chatComposerStyles = css`
     font-size: var(--chat-composer-font);
     line-height: var(--vu-line-height-md, 1.5);
     max-block-size: 12rem;
-    /* One line sits level with the round button, which ends above the room below the toolbar. */
-    padding-block: max(
-      var(--vu-space-1),
-      (var(--vu-csm-action-min-block-size) + 2 * var(--vu-space-half) - 1lh) / 2
-    );
+    /* One line is as high as the round button, so both share a centre. */
+    padding-block: max(var(--vu-space-1), (var(--vu-csm-action-min-block-size) - 1lh) / 2);
+    padding-inline: var(--vu-space-2);
     caret-color: var(--vu-color-accent);
   }
 
@@ -115,16 +127,27 @@ export const chatComposerStyles = css`
     opacity: 1;
   }
 
+  /* As high as the send button: smaller tools sit on the centre line of the row. */
+  [part="start"],
   [part="toolbar"] {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: flex-end;
     gap: var(--vu-space-1);
-    flex: none;
+    min-block-size: var(--vu-csm-action-min-block-size);
     max-inline-size: 100%;
+  }
+
+  [part="start"] {
+    min-inline-size: 0;
+  }
+
+  ${collapseWhenSlotMissing("start", '[part="start"]')}
+
+  [part="toolbar"] {
+    flex: none;
+    justify-content: flex-end;
     margin-inline-start: auto;
-    padding-block-end: var(--vu-space-half);
   }
 
   [hidden] {

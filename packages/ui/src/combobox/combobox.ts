@@ -162,6 +162,7 @@ const DEFAULT_PLACEHOLDER = "Select an option";
  * @cssproperty --cbx-radius - Trigger corner radius. Default: scales with `size` (8 / 10 / 12px at the default theme radius, via `--fc-radius`).
  * @cssproperty --cbx-panel-max-height - Max height of the options scroller. Default `200px` (50 spacing units).
  * @cssproperty --cbx-panel-min-inline-size - Width of the `ghost` options panel when the trigger is narrower. Default `12rem`.
+ * @cssproperty --cbx-panel-max-inline-size - The panel grows with the longest label up to this width. Default `20rem`.
  * @cssproperty --cbx-input-min-inline - Min width of the filter input beside chips. Default `5.5rem`.
  *
  * @fires {CustomEvent<VuComboboxChangeDetail>} vu-change - Fired whenever selection changes.

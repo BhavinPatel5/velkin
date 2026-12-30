@@ -22,7 +22,7 @@ export const phoneInputStyles = css`
 
   :host {
     inline-size: 17rem;
-    --phone-input-panel-inline-size: 18rem;
+    --phone-input-panel-inline-size: 20rem;
     --phone-input-panel-max-height: calc(var(--vu-spacing) * 64);
 
     ${menuOverlayCohesionHost}

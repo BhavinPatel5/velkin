@@ -8,6 +8,8 @@ export const messageQueueStyles = css`
   :host {
     position: relative;
     display: block;
+    /* Stands on the straight part of the composer's edge, between its round corners. */
+    margin-inline: var(--vu-space-5);
     font-family: var(--vu-font-sans);
     font-size: var(--vu-font-size-xs);
     color: var(--vu-color-foreground);
@@ -21,8 +23,8 @@ export const messageQueueStyles = css`
     padding: var(--vu-space-1);
     border: var(--vu-border-width) solid var(--vu-color-border);
     border-block-end: 0;
-    border-start-start-radius: var(--vu-radius-lg);
-    border-start-end-radius: var(--vu-radius-lg);
+    border-start-start-radius: var(--vu-radius-xl);
+    border-start-end-radius: var(--vu-radius-xl);
     background: var(--vu-color-surface-secondary);
   }
 

@@ -406,8 +406,9 @@ export const buttonStyles = css`
     overflow: visible;
     line-height: 1;
   }
+  /* Wins over the icon-only rule: an empty label box would push the icon off centre by its gap. */
   [part="label"][hidden] {
-    display: none;
+    display: none !important;
   }
 
   /* Slotted icons inherit color and clamp to the icon-size channel. */

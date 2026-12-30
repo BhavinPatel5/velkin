@@ -9,6 +9,8 @@ export const fileChangesStyles = css`
 
   :host {
     display: block;
+    /* In a grid or a row, wide content scrolls or is cut inside; it must not widen the page. */
+    min-inline-size: 0;
     box-sizing: border-box;
     font-family: var(--vu-font-sans);
     color: var(--vu-color-foreground);
@@ -38,27 +40,32 @@ export const fileChangesStyles = css`
 
   [part="header"] {
     display: flex;
-    /* In a narrow panel the buttons move below the title instead of off the edge. */
+    /* The title is cut first. Only when it has no room left do the buttons move below it. */
     flex-wrap: wrap;
     align-items: center;
     gap: var(--vu-space-1) var(--vu-space-2-5);
     min-block-size: calc(var(--vu-space-1) * 10);
     padding-block: var(--vu-space-1);
-    padding-inline: var(--vu-space-3) var(--vu-space-1-5);
+    padding-inline: var(--vu-space-3) var(--vu-space-1);
     box-sizing: border-box;
     border-block-end: var(--vu-border-width) solid var(--vu-color-separator);
     font-size: var(--fc-font-size);
   }
 
   [part="title"] {
+    flex: 1 1 4rem;
     min-inline-size: 0;
-    overflow-wrap: anywhere;
+    max-inline-size: max-content;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-weight: var(--vu-font-weight-semibold);
   }
 
   [part="stats"],
   .counts {
     display: inline-flex;
+    flex: none;
     /* The smaller mono digits stand on the baseline of the name beside them. */
     position: relative;
     inset-block-start: 1px;
@@ -216,9 +223,22 @@ export const fileChangesStyles = css`
     text-decoration-color: color-mix(in oklab, var(--vu-color-danger-text) 60%, transparent);
   }
 
+  /* As wide as two buttons in every row, so the counts stay in one column. */
+  .outcome,
+  .row-actions {
+    box-sizing: border-box;
+    flex: 0 0 auto;
+    min-inline-size: calc(2 * var(--vu-control-height-sm) + var(--vu-space-half));
+  }
+
+  .outcome {
+    display: flex;
+    justify-content: flex-end;
+    padding-inline-end: var(--vu-space-2);
+  }
+
   .row-actions {
     display: flex;
-    flex: 0 0 auto;
     gap: var(--vu-space-half);
     opacity: 0;
     transition: opacity var(--vu-duration-fast) var(--vu-ease-out-cubic);
@@ -245,8 +265,8 @@ export const fileChangesStyles = css`
     flex: 0 0 auto;
     align-items: center;
     gap: var(--vu-space-1);
-    margin-inline-end: var(--vu-space-2);
     padding: 0 var(--vu-space-1-5);
+    white-space: nowrap;
     border-radius: var(--vu-radius-full);
     background: var(--vu-color-fill-secondary);
     font-size: var(--vu-font-size-xs);
@@ -284,6 +304,11 @@ export const fileChangesStyles = css`
     /* A block tab is as wide as its parent, which leaves no room for the margin. */
     inline-size: auto;
     margin: var(--vu-space-2) var(--vu-space-3) var(--vu-space-1);
+    --tab-item-pad: 0 var(--vu-space-1-5);
+  }
+  /* Each as wide as its name, so in a narrow panel a long one is not cut beside a short one. */
+  .scopes::part(base) {
+    flex: 1 1 max-content;
   }
 
   /* Signed counts ("+5", "−4") keep the sign in front in right-to-left layouts. */

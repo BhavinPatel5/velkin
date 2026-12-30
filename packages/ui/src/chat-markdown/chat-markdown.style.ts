@@ -4,6 +4,8 @@ import { forcedColorsFocusRing } from "../internals/styles/forced-colors.css.js"
 export const chatMarkdownStyles = css`
   :host {
     display: block;
+    /* In a grid or a row, wide content scrolls or is cut inside; it must not widen the page. */
+    min-inline-size: 0;
     box-sizing: border-box;
     font-family: var(--vu-font-sans);
     font-size: var(--vu-font-size-md);

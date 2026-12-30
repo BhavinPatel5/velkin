@@ -3,6 +3,39 @@
 What changed in `@velkin/ui` and `@velkin/ui-pro`, which share one version number. Components marked
 (Pro) are in `@velkin/ui-pro`. The React and Vue packages follow the same names.
 
+## 0.4.1 - 2026-12-30
+
+### Fixes
+
+- `vu-file-changes`, `vu-code-diff`: in a narrow panel the title or file name is cut first, so the header stays on one row. `vu-code-diff` hides its Split button below 26rem.
+- `vu-integration-list`: names and descriptions stay on one line, with the whole text in their title, and the actions stay beside them down to phone width.
+- `vu-alert`: buttons that would squeeze the text move below it.
+- `vu-mode-picker`, `vu-model-selector`: a long label is cut when the row is full, instead of pushing others out.
+- `vu-terminal-output`: the stop button is level with the command; `--term-header` sets the height of the header.
+- `vu-chat-composer`: the space around the content is the same on all sides, the outer corner follows the round send button, and buttons, text and send button share one centre line. `vu-message-queue` lines up with it.
+- `vu-button`: the icon of an icon-only button is exactly in the centre.
+- `vu-code-block`, `vu-code-diff`, `vu-terminal-output`, `vu-chat-tool`, `vu-file-changes`, `vu-chat-question`, `vu-plan-review`, `vu-chat-markdown`: wide content no longer makes a chat wider than the screen.
+- `vu-code-block`, `vu-code-diff`, `vu-file-changes`: the buttons in the header have even space around them, and the counts of all files line up.
+- `vu-artifact-panel`: in a narrow panel the tools move below the title as a group.
+- `vu-checkpoint`: stays on one line; the detail is cut first.
+- `vu-chat-question`, `vu-plan-review`: the space between lines no longer depends on the message around them.
+- `vu-chat-history`: a long title is cut instead of widening the list.
+- `vu-table`: short values stay on one line. With `stacked` each row is one sheet: its row header is the title beside the checkbox, and the header above shows its sort arrows.
+- `vu-combobox`: the options panel grows with its longest label up to `--cbx-panel-max-inline-size` (20rem), so options are not cut or broken below a narrow field.
+- `vu-chip`, `vu-listitem`: selecting no longer changes the width; the place of the checkmark is always there.
+- `vu-date-calendar`: every month has six rows, and the month and year pickers have the size of the days, so the calendar, `vu-date-picker` and the mini month of `vu-scheduler` no longer jump.
+- `vu-emoji-picker`: the row at the bottom keeps its height when an emoji is shown in it.
+- `vu-voice-input`: the recording bar is as tall as the button it replaces.
+- `vu-phone-input`: the country picker is 20rem wide, so every country fits on one line.
+- `vu-context-meter`: the ring is level with the buttons beside it, and the mark for `compactAt` stays inside it.
+- `vu-turn-error`, `vu-file-viewer`: a text button below a text starts where the text starts.
+- `vu-serial`: groups that wrap start at the left.
+- `vu-kanban` (Pro): cards in a list are as wide as their column allows. While dragging, the gap no longer jumps back and forth, and the floating copy of a slotted card keeps the page styles of its content.
+- `vu-data-table` (Pro): selecting rows no longer moves the table. The count and "Clear selection" are in the footer, or without `pagination` in a row that is always there.
+- `vu-data-table` (Pro): wrapped cells no longer show the spaces and line breaks of their template, which made rows far too high.
+- `vu-scheduler`, `vu-scheduler-month`, `vu-scheduler-time-grid` (Pro): the toolbar keeps the title and paging in one line, weekdays are centred in their row, and event titles are no longer broken inside a word.
+- `vu-advanced-filter` (Pro): the three fields have the same width, so the operator is not cut.
+
 ## 0.4.0 - 2026-12-29
 
 ### Breaking changes
